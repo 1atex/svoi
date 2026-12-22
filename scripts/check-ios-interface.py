@@ -14,7 +14,7 @@ selected_tests = []
 if subscription_only:
     selected_tests = ['testSubscriptionCollapseAndRemoval']
 elif connection_only:
-    selected_tests = ['testConnectionAndServerSelection', 'testConnectionDetailsAreOpenedOnDemand', 'testLargeTextAndLandscape']
+    selected_tests = ['testQuickActions', 'testConnectionAndServerSelection', 'testConnectionDetailsAreOpenedOnDemand', 'testLargeTextAndLandscape']
 test_arguments = ['-only-testing:SVOIInterfaceTests/InterfaceTests/' + name for name in selected_tests]
 subprocess.run(['xcodegen', 'generate'], cwd=root / 'apple/ios-client', check=True)
 runtimes = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'runtimes', '-j']))['runtimes']

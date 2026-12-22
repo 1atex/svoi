@@ -14,7 +14,7 @@ struct SvoiApp: App {
           VPNShortcuts.shared.install()
           #if SVOI_UI_PREVIEW
           if let value = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--shortcut=") }),
-             let action = VPNAction(rawValue: String(value.dropFirst(11))) { VPNShortcuts.shared.enqueue(action) }
+             let action = VPNAction(rawValue: String(value.dropFirst("--shortcut=".count))) { VPNShortcuts.shared.enqueue(action) }
           #endif
           await model.initialize()
         }
@@ -62,6 +62,11 @@ struct SvoiRoot: View {
         }
         .toolbarBackground(colors.canvas, for: .tabBar, .navigationBar)
         .toolbarBackground(.visible, for: .tabBar, .navigationBar)
+        .task(id: [shortcuts.pending?.rawValue ?? "", phase == .active ? "active" : "inactive", importing ? "import" : ""]) {
+          await Task.yield()
+          if !Task.isCancelled { handleShortcut() }
+        }
+        .sheet(isPresented: $choosingServer) { QuickServerPicker(model: model, vpn: vpn) }
         .sheet(isPresented: $importing) { ImportSheet(model: model, profile: importProfile) }
       } else {
         VStack(spacing: 24) {
@@ -75,12 +80,6 @@ struct SvoiRoot: View {
         }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity).background(colors.canvas)
       }
     }
-    .onChange(of: shortcuts.pending) { _ in handleShortcut() }
-    .onChange(of: model.ready) { _ in handleShortcut() }
-    .onChange(of: phase) { _ in handleShortcut() }
-    .onChange(of: importing) { _ in handleShortcut() }
-    .onChange(of: choosingServer) { _ in handleShortcut() }
-    .sheet(isPresented: $choosingServer) { QuickServerPicker(model: model, vpn: vpn) }
     .environment(\.svoiIconStyle, iconStyle).tint(accent).environment(\.svoiAccent, accent).environment(\.svoiColors, colors).background(colors.canvas)
     #if SVOI_UI_PREVIEW
     .environment(\.sizeCategory, ProcessInfo.processInfo.arguments.contains("--large-type") ? .accessibilityExtraExtraExtraLarge : .large)
@@ -90,7 +89,7 @@ struct SvoiRoot: View {
   private func handleShortcut() {
     guard model.ready, phase == .active, shortcuts.pending != nil else { return }
     if importing { importing = false; return }
-    if choosingServer { choosingServer = false; return }
+    if choosingServer { choosingServer = false }
     guard let action = shortcuts.take() else { return }
     tab = 0
     switch action {

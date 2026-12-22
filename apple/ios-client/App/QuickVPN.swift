@@ -130,7 +130,7 @@ struct QuickServerPicker: View {
                 Text(latency).font(.caption.monospacedDigit()).foregroundStyle(SvoiPalette.muted)
               }
             }.frame(minHeight: 48).contentShape(Rectangle())
-          }.disabled(vpn.busy || model.preparingVPN)
+          }.buttonStyle(.plain).disabled(vpn.busy || model.preparingVPN)
             .accessibilityIdentifier("quick-\(server.id)").listRowBackground(colors.surface)
         }
       }
@@ -138,6 +138,6 @@ struct QuickServerPicker: View {
       .navigationTitle("Сменить сервер").navigationBarTitleDisplayMode(.inline)
       .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Сервер, протокол или подписка")
       .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
-    }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+    }.presentationDetents([.large]).presentationDragIndicator(.visible)
   }
 }

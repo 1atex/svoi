@@ -8,7 +8,9 @@ final class InterfaceTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] + arguments
     app.launch()
-    XCTAssertTrue(app.tabBars.buttons["Подключение"].waitForExistence(timeout: 15))
+    if !arguments.contains("--shortcut=servers") {
+      XCTAssertTrue(app.tabBars.buttons["Подключение"].waitForExistence(timeout: 15))
+    }
     return app
   }
 
@@ -21,12 +23,17 @@ final class InterfaceTests: XCTestCase {
 
   func testQuickActions() {
     let app = launch(["--shortcut=servers", "--connected"])
-    let server = app.buttons["quick-nl"]
-    XCTAssertTrue(server.waitForExistence(timeout: 8))
+    let server = app.descendants(matching: .any).matching(identifier: "quick-nl").firstMatch
+    guard server.waitForExistence(timeout: 15) else {
+      capture("quick-action-failure")
+      XCTFail(String(app.debugDescription.prefix(3200)))
+      return
+    }
     capture("quick-servers")
     server.tap()
-    XCTAssertTrue(app.buttons["selected-server"].waitForExistence(timeout: 5))
-    XCTAssertTrue(app.buttons["selected-server"].label.contains("Автоматический"))
+    let selected = app.buttons["selected-server"]
+    let switched = expectation(for: NSPredicate(format: "label CONTAINS %@", "Автоматический"), evaluatedWith: selected)
+    wait(for: [switched], timeout: 8)
     XCTAssertEqual(app.buttons["vpn-toggle"].label, "Отключить VPN")
     app.terminate()
     let off = launch(["--connected", "--shortcut=disconnect"])
