@@ -38,7 +38,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: svoi-ios-${{ github.ref_name }}-${{ inputs.package_only && 'package' || inputs.connection_only && 'connection' || 'preview' }}
+  group: svoi-ios-checks-${{ github.ref_name }}-${{ inputs.package_only && 'package' || inputs.connection_only && 'connection' || 'preview' }}
   cancel-in-progress: true
 jobs:
   visual:
@@ -47,10 +47,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: bash scripts/ci-xcodegen.sh
       - name: Prepare interface assets
-        run: |
-          command -v xcodegen >/dev/null || brew install xcodegen
-          python3 scripts/prepare-ios-resources.py
+        run: python3 scripts/prepare-ios-resources.py
       - name: Check final typography
         run: python3 scripts/check-ios-interface.py pro --snapshots
       - uses: actions/upload-artifact@v4
@@ -63,7 +63,7 @@ jobs:
   interface:
     if: inputs.package_only != true
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -71,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
-        run: command -v xcodegen >/dev/null || brew install xcodegen
+        run: bash scripts/ci-xcodegen.sh
       - name: Prepare interface assets
         run: python3 scripts/prepare-ios-resources.py
       - name: Check small and large iPhones
@@ -101,7 +101,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Install XcodeGen
-        run: command -v xcodegen >/dev/null || brew install xcodegen
+        run: bash scripts/ci-xcodegen.sh
       - name: Prepare and check backend
         run: |
           python3 scripts/prepare-xray-patch.py

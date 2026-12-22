@@ -29,7 +29,7 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
     print(f'Checking {name}: {device["name"]} on {runtime}', flush=True)
     try:
         subprocess.run(['xcrun', 'simctl', 'boot', udid], check=True)
-        subprocess.run(['xcrun', 'simctl', 'bootstatus', udid, '-b'], check=True, timeout=180)
+        subprocess.run(['xcrun', 'simctl', 'bootstatus', udid, '-b'], check=True, stdout=subprocess.DEVNULL, timeout=600)
         subprocess.run(['xcrun', 'simctl', 'status_bar', udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100'], check=True)
         if '--snapshots' in sys.argv:
             with (output / f'{name}.log').open('w') as log:
@@ -66,11 +66,16 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
                 cwd=root, stdout=log, stderr=subprocess.STDOUT, timeout=600)
         if result.exists():
             subprocess.run(['xcrun', 'xcresulttool', 'export', 'attachments', '--path', str(result), '--output-path', str(output / name)], check=True)
+        transcript = (output / f'{name}.log').read_text()
+        print('\n'.join(line for line in transcript.splitlines() if 'Test Case' in line or 'error:' in line or 'Executed ' in line), flush=True)
         if test.returncode:
-            print((output / f'{name}.log').read_text()[-20000:])
+            print(transcript[-20000:])
             raise SystemExit(test.returncode)
     finally:
-        subprocess.run(['xcrun', 'simctl', 'io', udid, 'screenshot', str(output / f'{name}-last-screen.png')], check=False, timeout=30)
+        try:
+            subprocess.run(['xcrun', 'simctl', 'io', udid, 'screenshot', str(output / f'{name}-last-screen.png')], check=False, timeout=90)
+        except subprocess.TimeoutExpired:
+            print('Diagnostic screenshot timed out', flush=True)
         subprocess.run(['xcrun', 'simctl', 'shutdown', udid], check=False, timeout=30)
 print('PASS: subscription collapse, cancellation and removal' if subscription_only else
       'PASS: connection, switching servers, IP details, Dynamic Type and landscape' if connection_only else
