@@ -1,4 +1,6 @@
 import argparse
+import base64
+import hashlib
 import difflib
 import json
 from pathlib import Path
@@ -49,6 +51,8 @@ def matrix(releases):
             if len(matches) != 1:
                 raise ValueError('Incomplete latest release: ' + tag + ' ' + name)
             asset = matches[0]
+            if asset.get('state') != 'uploaded':
+                raise ValueError('Asset upload incomplete')
             if type(asset.get('size')) is not int or asset['size'] <= 0:
                 raise ValueError('Invalid asset size')
             if not re.fullmatch(r'sha256:[0-9a-f]{64}', asset.get('digest') or ''):
@@ -58,6 +62,39 @@ def matrix(releases):
             selected.append(dict(label=title, name=name, url=asset['browser_download_url'], size=asset['size'], sha256=asset['digest'][7:]))
         result.append(dict(platform=platform, label=label, version=version, tag=tag, url=release['html_url'], assets=selected))
     return result
+
+def verify_desktop(directory, tag):
+    platform = 'linux' if tag.startswith('linux-v') else 'windows'
+    _, prefix, _, packages = next(row for row in PLATFORMS if row[0] == platform)
+    version = tag.removeprefix(prefix + 'v')
+    version_key(version)
+    if tag != prefix + 'v' + version:
+        raise ValueError('Invalid release tag')
+    names = [template.format(v=version) for _, template in packages]
+    expected = set(names) | {name + '.sha256' for name in names}
+    if platform == 'windows':
+        manifest = f'SVOI-{version}-windows-x64-update.json'
+        expected.add(manifest)
+    if {p.name for p in directory.iterdir()} != expected:
+        raise ValueError('Missing or unexpected release files')
+    digests = {}
+    for name in names:
+        path = directory / name
+        with path.open('rb') as binary:
+            digest = hashlib.file_digest(binary, 'sha256').hexdigest()
+        if path.stat().st_size == 0 or (directory / (name + '.sha256')).read_text().split() != [digest, name]:
+            raise ValueError('Checksum mismatch for ' + name)
+        digests[name] = digest
+    if platform == 'windows':
+        document = json.loads((directory / manifest).read_text())
+        payload = json.loads(base64.b64decode(document['payload'], validate=True))
+        installer = names[0]
+        if (len(base64.b64decode(document['signature'], validate=True)) != 64
+                or payload['version'] != version or payload['asset'] != installer
+                or payload['platform'] != 'windows-x64' or payload['sha256'] != digests[installer]
+                or payload['size'] != (directory / installer).stat().st_size):
+            raise ValueError('Manifest does not describe this installer')
+
 
 def render(readme, entries):
     rows = ['| Платформа | Версия | Загрузка |', '| :--- | :--- | :--- |']
@@ -88,8 +125,13 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--releases', type=Path)
     parser.add_argument('--readme', type=Path, default=Path('README.md'))
-    parser.add_argument('--output', type=Path, required=True)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument('--output', type=Path)
+    mode.add_argument('--verify-desktop', nargs=2, metavar=('DIRECTORY', 'TAG'))
     args = parser.parse_args()
+    if args.verify_desktop:
+        verify_desktop(Path(args.verify_desktop[0]), args.verify_desktop[1])
+        return
     releases = json.loads(args.releases.read_text(encoding='utf-8')) if args.releases else fetch()
     entries = matrix(releases)
     original = args.readme.read_text(encoding='utf-8')
