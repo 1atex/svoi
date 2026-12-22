@@ -4,9 +4,11 @@ class ConnectionSearch extends StatelessWidget {
   const ConnectionSearch({
     super.key,
     required this.controller,
+    this.focusNode,
     required this.onChanged,
     required this.onClear,
   });
+  final FocusNode? focusNode;
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
@@ -16,29 +18,49 @@ class ConnectionSearch extends StatelessWidget {
     data: _buttonTheme(context),
     child: Semantics(
       label: 'Поиск серверов',
-      child: ShadInput(
-        key: const ValueKey('desktop-server-search'),
-        controller: controller,
-        onChanged: onChanged,
-        placeholder: const Text('Найти сервер, страну или протокол'),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        leading: const SizedBox(
-          width: 24,
-          height: 20,
-          child: Center(child: SvoiIcon(LucideIcons.search, size: 17)),
+      child: LayoutBuilder(
+        builder: (context, bounds) => CallbackShortcuts(
+          bindings: {
+            if (controller.text.isNotEmpty)
+              const SingleActivator(LogicalKeyboardKey.escape): onClear,
+          },
+          child: ShadInput(
+            focusNode: focusNode,
+            key: const ValueKey('desktop-server-search'),
+            controller: controller,
+            onChanged: onChanged,
+            placeholder: Text(
+              bounds.maxWidth < MediaQuery.textScalerOf(context).scale(315)
+                  ? 'Найти сервер'
+                  : 'Найти сервер, страну или протокол',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: MediaQuery.textScalerOf(context).scale(14) > 18
+                  ? 8
+                  : 12,
+            ),
+            leading: const SizedBox(
+              width: 24,
+              height: 20,
+              child: Center(child: SvoiIcon(LucideIcons.search, size: 17)),
+            ),
+            trailing: controller.text.isEmpty
+                ? null
+                : SizedBox(
+                    width: 28,
+                    height: 24,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      tooltip: 'Очистить поиск',
+                      onPressed: onClear,
+                      icon: const SvoiIcon(LucideIcons.x, size: 16),
+                    ),
+                  ),
+          ),
         ),
-        trailing: controller.text.isEmpty
-            ? null
-            : SizedBox(
-                width: 28,
-                height: 24,
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  tooltip: 'Очистить поиск',
-                  onPressed: onClear,
-                  icon: const SvoiIcon(LucideIcons.x, size: 16),
-                ),
-              ),
       ),
     ),
   );
@@ -68,39 +90,68 @@ class ConnectionPreviewPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = appColors(context);
+    final expressive = isExpressive(context);
+    Widget block(
+      Widget child, {
+      bool first = false,
+      bool last = false,
+      double vertical = 0,
+    }) {
+      if (!expressive) return child;
+      return Material(
+        color: first ? Color.lerp(p.canvas, p.surface, .65) : p.surface,
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(first ? 32 : 6),
+          bottom: Radius.circular(last ? 24 : 6),
+        ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: vertical),
+          child: child,
+        ),
+      );
+    }
+
+    final separator = expressive
+        ? const SizedBox(height: 3)
+        : const Divider(height: 1);
     return ShadTheme(
       data: _buttonTheme(context),
       child: SingleChildScrollView(
         key: const PageStorageKey('connection-preview-pane'),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        padding: expressive
+            ? const EdgeInsets.fromLTRB(12, 16, 16, 12)
+            : const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            RepaintBoundary(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Center(
-                  child: ConnectionArrival(
-                    running: view.running,
-                    busy: view.switching,
-                    session: DateTime.tryParse(
-                      c.connection.value['startedAt']?.toString() ?? '',
-                    ),
-                    foreground: c.visible,
-                    child: ConnectionDial(
+            block(
+              RepaintBoundary(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: ConnectionArrival(
                       running: view.running,
-                      verified: view.verified,
                       busy: view.switching,
-                      onPressed: toggle,
-                      hint: action,
-                      startedAt: DateTime.tryParse(
+                      session: DateTime.tryParse(
                         c.connection.value['startedAt']?.toString() ?? '',
                       ),
                       foreground: c.visible,
+                      child: ConnectionDial(
+                        running: view.running,
+                        verified: view.verified,
+                        busy: view.switching,
+                        onPressed: toggle,
+                        hint: action,
+                        startedAt: DateTime.tryParse(
+                          c.connection.value['startedAt']?.toString() ?? '',
+                        ),
+                        foreground: c.visible,
+                      ),
                     ),
                   ),
                 ),
               ),
+              first: true,
             ),
             AnimatedSize(
               duration: connectionMotion(context),
@@ -133,110 +184,133 @@ class ConnectionPreviewPane extends StatelessWidget {
                     )
                   : const SizedBox.shrink(),
             ),
-            const SizedBox(height: 8),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AnimatedSwitcher(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 300),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) => FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0, .18),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: child,
+            SizedBox(height: expressive ? 3 : 8),
+            block(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 300),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, .18),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: KeyedSubtree(
+                        key: ValueKey(
+                          '${server?.id}-${server?.protocol}-$pending',
+                        ),
+                        child: selection,
                       ),
                     ),
-                    child: KeyedSubtree(
-                      key: ValueKey(
-                        '${server?.id}-${server?.protocol}-$pending',
+                    if (pending) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        'Сейчас: $activeName',
+                        style: TextStyle(fontSize: 12, color: p.muted),
                       ),
-                      child: selection,
-                    ),
+                      const SizedBox(height: 10),
+                      controls,
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            separator,
+            if (!expressive) const SizedBox(height: 8),
+            block(PublicIPLine(c: c), vertical: 10),
+            if (!expressive) const SizedBox(height: 8),
+            separator,
+            block(
+              Theme(
+                data: Theme.of(context)
+                    .copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  key: const PageStorageKey('connection-parameters'),
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(top: 8, bottom: 16),
+                  iconColor: p.accent,
+                  collapsedIconColor: p.muted,
+                  title: const Text(
+                    'Параметры подключения',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                   ),
-                  if (pending) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      'Сейчас: $activeName',
+                  subtitle: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      '${coreLabel(c.connection.value['core'] as String?)} · ${modeLabel(c.mode.value, Map<String, dynamic>.from(c.preferences.value['routing'] ?? {}))}',
                       style: TextStyle(fontSize: 12, color: p.muted),
                     ),
-                    const SizedBox(height: 10),
-                    controls,
+                  ),
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: ScenarioLauncher(c: c),
+                    ),
+                    const SizedBox(height: 12),
+                    ModePicker(c: c, concise: true),
                   ],
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            const SizedBox(height: 8),
-            PublicIPLine(c: c),
-            const SizedBox(height: 8),
-            const Divider(height: 1),
-            Theme(
-              data: Theme.of(context)
-                  .copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                key: const PageStorageKey('connection-parameters'),
-                tilePadding: EdgeInsets.zero,
-                childrenPadding: const EdgeInsets.only(top: 8, bottom: 16),
-                iconColor: p.accent,
-                collapsedIconColor: p.muted,
-                title: const Text(
-                  'Параметры подключения',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                 ),
-                subtitle: Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '${coreLabel(c.connection.value['core'] as String?)} · ${modeLabel(c.mode.value, Map<String, dynamic>.from(c.preferences.value['routing'] ?? {}))}',
-                    style: TextStyle(fontSize: 12, color: p.muted),
-                  ),
-                ),
-                children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: ScenarioLauncher(c: c),
-                  ),
-                  const SizedBox(height: 12),
-                  ModePicker(c: c, concise: true),
-                ],
               ),
+              last: true,
             ),
-            const Divider(height: 1),
+            if (!expressive) const Divider(height: 1),
             const SizedBox(height: 12),
-            if (view.running)
+            if (expressive) ...[
+              if (view.running)
+                TextButton.icon(
+                  onPressed: c.busy.value || c.checking.value ? null : c.check,
+                  icon: const SvoiIcon(LucideIcons.refreshCw, size: 16),
+                  label: Text(
+                    c.checking.value
+                        ? 'Проверяем интернет…'
+                        : 'Проверить интернет',
+                  ),
+                ),
+              TextButton.icon(
+                onPressed: () => showDiagnostics(context, c),
+                icon: const SvoiIcon(LucideIcons.activity, size: 16),
+                label: const Text('Подробнее о соединении'),
+              ),
+            ] else ...[
+              if (view.running)
+                ShadButton.ghost(
+                  expands: true,
+                  enabled: !c.busy.value && !c.checking.value,
+                  onPressed: c.busy.value || c.checking.value ? null : c.check,
+                  leading: const SvoiIcon(LucideIcons.refreshCw, size: 16),
+                  child: Text(
+                    c.checking.value
+                        ? 'Проверяем интернет…'
+                        : 'Проверить интернет',
+                    style: const TextStyle(fontSize: 13),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ShadButton.ghost(
                 expands: true,
-                enabled: !c.busy.value && !c.checking.value,
-                onPressed: c.busy.value || c.checking.value ? null : c.check,
-                leading: const SvoiIcon(LucideIcons.refreshCw, size: 16),
-                child: Text(
-                  c.checking.value
-                      ? 'Проверяем интернет…'
-                      : 'Проверить интернет',
-                  style: const TextStyle(fontSize: 13),
+                onPressed: () => showDiagnostics(context, c),
+                leading: const SvoiIcon(LucideIcons.activity, size: 16),
+                child: const Text(
+                  'Подробнее о соединении',
+                  style: TextStyle(fontSize: 13),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ShadButton.ghost(
-              expands: true,
-              onPressed: () => showDiagnostics(context, c),
-              leading: const SvoiIcon(LucideIcons.activity, size: 16),
-              child: const Text(
-                'Подробнее о соединении',
-                style: TextStyle(fontSize: 13),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
+            ],
           ],
         ),
       ),

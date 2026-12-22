@@ -75,6 +75,7 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> {
       } else {
         _geometry = '';
       }
+      final expressive = isExpressive(context);
       final narrow = bounds.maxWidth < 600;
       final tabs = [
         (0, 'Подключение', LucideIcons.power),
@@ -153,6 +154,29 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> {
                     child: Stack(
                       alignment: Alignment.bottomCenter,
                       children: [
+                        if (expressive)
+                          Positioned.fill(
+                            child: AnimatedContainer(
+                              duration: connectionMotion(context),
+                              curve: Curves.easeOutCubic,
+                              margin: EdgeInsets.symmetric(
+                                vertical: 2,
+                                horizontal: widget.page == index ? 0 : 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: widget.page == index
+                                    ? Color.alphaBlend(
+                                        appColors(context).accent
+                                            .withValues(alpha: .17),
+                                        appColors(context).surface,
+                                      )
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(
+                                  widget.page == index ? 24 : 12,
+                                ),
+                              ),
+                            ),
+                          ),
                         Tooltip(
                           message: label,
                           child: TextButton(
@@ -171,7 +195,9 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> {
                                   : appColors(context).muted,
                               textStyle: tabStyle,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(9),
+                                borderRadius: BorderRadius.circular(
+                                  expressive ? 24 : 9,
+                                ),
                               ),
                             ),
                             onPressed: () => widget.onPage!(index),
@@ -187,23 +213,24 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> {
                             ),
                           ),
                         ),
-                        Positioned(
-                          bottom: 0,
-                          left: 10,
-                          right: 10,
-                          child: IgnorePointer(
-                            child: AnimatedContainer(
-                              duration: connectionMotion(context),
-                              height: 2,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(2),
-                                color: widget.page == index
-                                    ? appColors(context).accent
-                                    : Colors.transparent,
+                        if (!expressive)
+                          Positioned(
+                            bottom: 0,
+                            left: 10,
+                            right: 10,
+                            child: IgnorePointer(
+                              child: AnimatedContainer(
+                                duration: connectionMotion(context),
+                                height: 2,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(2),
+                                  color: widget.page == index
+                                      ? appColors(context).accent
+                                      : Colors.transparent,
+                                ),
                               ),
                             ),
                           ),
-                        ),
                       ],
                     ),
                   ),

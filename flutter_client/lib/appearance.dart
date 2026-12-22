@@ -15,33 +15,46 @@ class AppearanceStore extends ValueNotifier<AppAppearance> {
   AppearanceStore({this.file, AppAppearance initial = AppAppearance.dark})
     : super(initial);
   File? file;
+  bool _expressive = Platform.isWindows;
+  bool get expressive => _expressive;
+
+  Future<void> selectExpressive(bool active) {
+    _setExpressive(active);
+    return _save();
+  }
+
+  void _setExpressive(bool active) {
+    if (_expressive == active) return;
+    _expressive = active;
+    notifyListeners();
+  }
+
   Future<void> _writes = Future.value();
   final icons = ValueNotifier<UiIconStyle>(UiIconStyle.outline);
 
   Future<void> load(File source) async {
     file = source;
+    Map data;
     try {
-      final data = jsonDecode(await source.readAsString()) as Map;
-      icons.value =
-          UiIconStyle.values
-              .where((style) => style.name == data['icons'])
-              .firstOrNull ??
-          UiIconStyle.outline;
-      value =
-          AppAppearance.values
-              .where((choice) => choice.name == data['theme'])
-              .firstOrNull ??
-          AppAppearance.dark;
+      final decoded = jsonDecode(await source.readAsString());
+      data = decoded is Map ? decoded : const {};
     } on FileSystemException {
-      icons.value = UiIconStyle.outline;
-      value = AppAppearance.dark;
+      data = const {};
     } on FormatException {
-      icons.value = UiIconStyle.outline;
-      value = AppAppearance.dark;
-    } on TypeError {
-      icons.value = UiIconStyle.outline;
-      value = AppAppearance.dark;
+      data = const {};
     }
+    final style = data['expressive'];
+    _setExpressive(style is bool ? style : Platform.isWindows);
+    icons.value =
+        UiIconStyle.values
+            .where((style) => style.name == data['icons'])
+            .firstOrNull ??
+        UiIconStyle.outline;
+    value =
+        AppAppearance.values
+            .where((choice) => choice.name == data['theme'])
+            .firstOrNull ??
+        AppAppearance.dark;
   }
 
   Future<void> select(AppAppearance choice) {
@@ -57,7 +70,11 @@ class AppearanceStore extends ValueNotifier<AppAppearance> {
   Future<void> _save() {
     final target = file;
     if (target == null) return Future.value();
-    final text = jsonEncode({'theme': value.name, 'icons': icons.value.name});
+    final text = jsonEncode({
+      'theme': value.name,
+      'icons': icons.value.name,
+      'expressive': expressive,
+    });
     return _writes = _writes.catchError((Object _) {}).then((_) async {
       final temporary = File('${target.path}.tmp');
       await temporary.writeAsString(text, flush: true);
@@ -291,7 +308,11 @@ class SvoiColors extends ThemeExtension<SvoiColors> {
 SvoiColors appColors(BuildContext context) =>
     Theme.of(context).extension<SvoiColors>() ?? SvoiColors.dark;
 
-ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
+bool isExpressive(BuildContext context) =>
+    AppearanceScope.of(context)?.expressive ?? Platform.isWindows;
+
+ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark, bool? expressive}) {
+  final expressiveStyle = expressive ?? Platform.isWindows;
   final p = palette;
   final scheme =
       ColorScheme.fromSeed(
@@ -322,8 +343,17 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
   final control = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(9),
   );
+  final buttonShape = WidgetStateProperty.resolveWith<OutlinedBorder>(
+    (states) => !expressiveStyle
+        ? control
+        : RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(
+              states.contains(WidgetState.pressed) ? 12 : 32,
+            ),
+          ),
+  );
   final menu = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12),
+    borderRadius: BorderRadius.circular(expressiveStyle ? 18 : 12),
     side: BorderSide(color: p.edge),
   );
   const label = TextStyle(
@@ -427,8 +457,8 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: p.edge),
+        borderRadius: BorderRadius.circular(expressiveStyle ? 28 : 18),
+        side: expressiveStyle ? BorderSide.none : BorderSide(color: p.edge),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
@@ -449,15 +479,14 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
       checkmarkColor: p.accent,
       labelStyle: TextStyle(fontFamily: 'Segoe UI', fontSize: 12, color: p.ink),
       iconTheme: IconThemeData(color: p.muted, size: 15),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+      shape: expressiveStyle ? const StadiumBorder() : control,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(96, 42),
         textStyle: label,
-        shape: control,
-      ),
+      ).copyWith(shape: buttonShape),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
@@ -465,8 +494,7 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
         side: BorderSide(color: p.edge),
         minimumSize: const Size(96, 42),
         textStyle: label,
-        shape: control,
-      ),
+      ).copyWith(shape: buttonShape),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
@@ -480,15 +508,15 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
       prefixIconColor: p.muted,
       suffixIconColor: p.muted,
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(expressiveStyle ? 16 : 10),
         borderSide: BorderSide(color: p.accent, width: 1.4),
       ),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(expressiveStyle ? 16 : 10),
         borderSide: BorderSide(color: p.edge),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(expressiveStyle ? 16 : 10),
         borderSide: BorderSide(color: p.edge),
       ),
     ),
@@ -549,6 +577,29 @@ class AppearancePanel extends StatelessWidget {
       'Оформление',
 
       children: [
+        SwitchListTile(
+          key: const ValueKey('appearance-expressive'),
+          contentPadding: EdgeInsets.zero,
+          title: const Text(
+            'Material 3 Expressive',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          value: store.expressive,
+          onChanged: (active) async {
+            try {
+              await store.selectExpressive(active);
+            } catch (_) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Не удалось сохранить стиль интерфейса.'),
+                  ),
+                );
+              }
+            }
+          },
+        ),
+        const Divider(height: 24),
         IconStylePicker(store: store),
         const Divider(height: 32),
         const Text('Тема', style: TextStyle(fontWeight: FontWeight.w600)),

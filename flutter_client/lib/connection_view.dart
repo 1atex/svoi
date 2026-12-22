@@ -82,6 +82,8 @@ class ConnectionView {
                 : failure.text
           : error.isNotEmpty
           ? failure.action
+          : state['available'] != true
+          ? 'Проверьте установку ядра в параметрах подключения.'
           : 'Нажмите на кнопку включения, чтобы подключиться.',
   };
 }

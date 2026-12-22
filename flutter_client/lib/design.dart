@@ -13,13 +13,55 @@ ShadThemeData _buttonTheme(BuildContext context) => ShadThemeData(
             background: appColors(context).canvas,
             foreground: appColors(context).ink,
             border: appColors(context).edge,
+            ring: isExpressive(context)
+                ? appColors(context).accent.withValues(alpha: .75)
+                : null,
             secondary: appColors(context).raised,
             secondaryForeground: appColors(context).ink,
             muted: appColors(context).surface,
             mutedForeground: appColors(context).muted,
           ),
-  radius: BorderRadius.circular(10),
+  radius: BorderRadius.circular(isExpressive(context) ? 24 : 10),
 );
+
+OutlinedBorder? segmentShape(
+  BuildContext context,
+  int index,
+  int count,
+  bool selected,
+) {
+  if (!isExpressive(context)) return null;
+  final inner = Radius.circular(selected ? 14 : 5);
+  const outer = Radius.circular(24);
+  return RoundedRectangleBorder(
+    borderRadius: BorderRadius.horizontal(
+      left: index == 0 ? outer : inner,
+      right: index == count - 1 ? outer : inner,
+    ),
+  );
+}
+
+class SurfaceIcon extends StatelessWidget {
+  const SurfaceIcon(this.icon, {super.key, this.size = 20});
+  final IconData icon;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final glyph = SvoiIcon(icon, size: size, color: p.accent);
+    if (!isExpressive(context)) return glyph;
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        color: p.selected,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      alignment: Alignment.center,
+      child: glyph,
+    );
+  }
+}
 
 class AppButton extends StatelessWidget {
   const AppButton({
@@ -28,12 +70,13 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.onPressed,
     this.primary = false,
+    this.tonal = false,
     this.expand = false,
   });
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
-  final bool primary, expand;
+  final bool primary, expand, tonal;
   @override
   Widget build(BuildContext context) {
     final text = Text(
@@ -53,6 +96,23 @@ class AppButton extends StatelessWidget {
             ],
           )
         : text;
+    if (tonal && isExpressive(context)) {
+      final p = appColors(context);
+      return SizedBox(
+        height: 46,
+        width: expand ? double.infinity : null,
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: p.selected,
+            foregroundColor: p.accent,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+          ),
+          onPressed: onPressed,
+          icon: leading,
+          label: text,
+        ),
+      );
+    }
     return ShadTheme(
       data: _buttonTheme(context),
       child: primary

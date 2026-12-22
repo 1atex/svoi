@@ -60,7 +60,7 @@ class SettingsBody extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       minLeadingWidth: 20,
       horizontalTitleGap: 10,
-      leading: SvoiIcon(icon(name), size: 20, color: p.accent),
+      leading: SurfaceIcon(icon(name)),
       title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: hint == null
           ? null
@@ -103,10 +103,15 @@ class SettingsBody extends StatelessWidget {
               ),
             ),
             Material(
+              clipBehavior: Clip.antiAlias,
               color: appColors(context).surface,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: appColors(context).edge),
+                borderRadius: BorderRadius.circular(
+                  isExpressive(context) ? 24 : 14,
+                ),
+                side: isExpressive(context)
+                    ? BorderSide.none
+                    : BorderSide(color: appColors(context).edge),
               ),
               child: LayoutBuilder(
                 builder: (context, box) {

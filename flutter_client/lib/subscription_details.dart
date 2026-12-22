@@ -132,6 +132,9 @@ class SubscriptionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = appColors(context);
+    final tight =
+        MediaQuery.sizeOf(context).height < 650 &&
+        MediaQuery.textScalerOf(context).scale(14) > 18;
     final updated = source == null ? '' : subscriptionUpdated(source!);
     final m = source == null
         ? <String, dynamic>{}
@@ -165,16 +168,20 @@ class SubscriptionHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                  Tooltip(
+                    message: name,
+                    excludeFromSemantics: true,
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  if (caption.isNotEmpty)
+                  if (caption.isNotEmpty && (!tight || refreshing))
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
                       child: Tooltip(
@@ -268,30 +275,44 @@ class SubscriptionHeader extends StatelessWidget {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.only(top: 4, bottom: 4),
+        padding: EdgeInsets.only(
+          top: 4,
+          bottom: isExpressive(context) && !collapsed ? 2 : 4,
+        ),
         child: Material(
           color: source == null
               ? Colors.transparent
+              : isExpressive(context)
+              ? Color.lerp(p.surface, p.raised, .36)
               : p.brightness == Brightness.light
               ? p.surface
               : Color.lerp(p.canvas, p.surface, .48),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: source == null
+            borderRadius: isExpressive(context)
+                ? BorderRadius.vertical(
+                    top: const Radius.circular(20),
+                    bottom: Radius.circular(collapsed ? 20 : 5),
+                  )
+                : BorderRadius.circular(12),
+            side: source == null || isExpressive(context)
                 ? BorderSide.none
                 : BorderSide(color: Color.lerp(p.canvas, p.edge, .68)!),
           ),
           child: Padding(
             padding: source == null
                 ? EdgeInsets.zero
-                : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                : EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: tight ? 5 : 10,
+                  ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 LayoutBuilder(
                   builder: (context, bounds) =>
                       bounds.maxWidth < (onInspect == null ? 400 : 480) ||
-                          MediaQuery.textScalerOf(context).scale(14) > 19
+                          (MediaQuery.textScalerOf(context).scale(14) > 19 &&
+                              bounds.maxWidth < 590)
                       ? Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -520,7 +541,8 @@ class SubscriptionSummary extends StatelessWidget {
                       if (!hasTraffic) return date;
                       if (expiry.isEmpty) return bar;
                       return bounds.maxWidth < 470 ||
-                              MediaQuery.textScalerOf(context).scale(12) > 15
+                              bounds.maxWidth <
+                                  MediaQuery.textScalerOf(context).scale(430)
                           ? Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [bar, const SizedBox(height: 6), date],

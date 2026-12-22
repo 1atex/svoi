@@ -202,8 +202,10 @@ class WorkspaceTitle extends StatelessWidget {
               title,
               style: TextStyle(
                 color: appColors(context).ink,
-                fontWeight: FontWeight.w600,
-                fontSize: 22,
+                fontWeight: isExpressive(context)
+                    ? FontWeight.w700
+                    : FontWeight.w600,
+                fontSize: isExpressive(context) ? 24 : 22,
                 height: 1.3,
               ),
             ),

@@ -444,6 +444,17 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     const UINT dpi = GetDpiForWindow(hwnd);
     info->ptMinTrackSize.x = MulDiv(800, dpi, 96);
     info->ptMinTrackSize.y = MulDiv(600, dpi, 96);
+    MONITORINFO monitor{};
+    monitor.cbSize = sizeof(monitor);
+    if (GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &monitor)) {
+      const auto& work = monitor.rcWork;
+      if (info->ptMinTrackSize.x > work.right - work.left) {
+        info->ptMinTrackSize.x = work.right - work.left;
+      }
+      if (info->ptMinTrackSize.y > work.bottom - work.top) {
+        info->ptMinTrackSize.y = work.bottom - work.top;
+      }
+    }
     return 0;
   }
   if (message == WM_CLOSE && dart_ready_ && !allow_close_) {

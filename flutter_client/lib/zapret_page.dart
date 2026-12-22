@@ -57,7 +57,7 @@ class _ZapretPageState extends State<ZapretPage> {
                 spacing: 10,
                 children: [
                   Wrap(
-                    spacing: 8,
+                    spacing: isExpressive(context) ? 3 : 8,
                     runSpacing: 6,
                     children: [
                       for (final entry in [
@@ -66,6 +66,12 @@ class _ZapretPageState extends State<ZapretPage> {
                         (2, 'Журнал', LucideIcons.scrollText),
                       ])
                         ChoiceChip(
+                          shape: segmentShape(
+                            context,
+                            entry.$1,
+                            3,
+                            tab == entry.$1,
+                          ),
                           showCheckmark: false,
                           selected: tab == entry.$1,
                           avatar: SvoiIcon(

@@ -239,11 +239,12 @@ class _BootstrapState extends State<Bootstrap> with WidgetsBindingObserver {
         debugShowCheckedModeBanner: false,
         title: 'SVOI',
         theme: svoiTheme(
+          expressive: _appearance.expressive,
           palette: appearance == AppAppearance.system
               ? SvoiColors.light
               : SvoiColors.forAppearance(appearance),
         ),
-        darkTheme: svoiTheme(),
+        darkTheme: svoiTheme(expressive: _appearance.expressive),
         themeMode: appearance == AppAppearance.system
             ? ThemeMode.system
             : ThemeMode.light,
@@ -365,6 +366,7 @@ class SvoiShell extends StatefulWidget {
 
 class _SvoiShellState extends State<SvoiShell> {
   int page = 0;
+  final _serverSearch = FocusNode(debugLabel: 'server-search');
   late final TrayBridge _tray;
   bool _trayDialogOpen = false;
   @override
@@ -433,6 +435,7 @@ class _SvoiShellState extends State<SvoiShell> {
 
   @override
   void dispose() {
+    _serverSearch.dispose();
     _tray.dispose();
     widget.controller.approveZapretPause = null;
     super.dispose();
@@ -441,102 +444,116 @@ class _SvoiShellState extends State<SvoiShell> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
-    return OnboardingHost(
-      store: widget.releaseNotice,
-      controller: c,
-      visible: widget.onboardingVisible,
-      platform: Platform.isLinux ? 'linux' : 'windows',
-      child: Scaffold(
-        body: Stack(
-          children: [
-            const Positioned.fill(child: SeasonalBackdrop()),
-            Column(
-              children: [
-                DesktopTitlebar(
-                  page: page,
-                  onPage: (value) => setState(() => page = value),
-                  onProfiles: () => showDesktopSheet(
-                    context,
-                    'Профили и перенос',
-                    ProfilePage(c: c),
-                  ),
-                ),
-                const Divider(height: 1),
-                if (Platform.isWindows && !widget.demo)
-                  AvailableUpdateBanner(
-                    c: c,
-                    open: () => setState(() => page = 5),
-                  ),
-                if (widget.releaseNotice != null)
-                  ReleaseNoticeBanner(
-                    store: widget.releaseNotice!,
-                    platform: Platform.isLinux ? 'linux' : 'windows',
-                    open: (uri) => windowChannel.invokeMethod<void>(
-                      'openExternal',
-                      uri.toString(),
-                    ),
-                  ),
-                ValueListenableBuilder(
-                  valueListenable: c.message,
-                  builder: (context, message, _) => message.isEmpty
-                      ? const SizedBox.shrink()
-                      : Material(
-                          color: appColors(context).errorSurface,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 6, 12, 6),
-                            child: Row(
-                              children: [
-                                SvoiIcon(
-                                  LucideIcons.info,
-                                  size: 18,
-                                  color: appColors(context).error,
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    message,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 12),
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Закрыть сообщение',
-                                  onPressed: () => c.message.value = '',
-                                  icon: const SvoiIcon(LucideIcons.x, size: 18),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                ),
-                Expanded(
-                  child: switch (page) {
-                    4 => ZapretPage(c: c),
-                    7 => WarpPage(c: c),
-                    5 => PreferencesPage(c: c),
-                    6 => NetworkToolsPage(c: c),
-                    _ => DesktopWorkspace(c: c),
-                  },
-                ),
-              ],
-            ),
-            if (widget.hostToasts)
-              Positioned(
-                bottom: 16,
-                right: 16,
-                child: SizedBox(
-                  width: MediaQuery.sizeOf(context).width < 420
-                      ? MediaQuery.sizeOf(context).width - 32
-                      : 360,
-                  child: SvoiToastHost(c: c),
-                ),
-              ),
-          ],
-        ),
-      ),
+    return CallbackShortcuts(
+      bindings: {
+        if (page == 0)
+          SingleActivator(
+            LogicalKeyboardKey.keyF,
+            control: !Platform.isMacOS,
+            meta: Platform.isMacOS,
+          ): () {
+            if (_serverSearch.context != null) _serverSearch.requestFocus();
+          },
+      },
+      child: Focus(autofocus: true, skipTraversal: true, child: _workspace(c)),
     );
   }
+
+  Widget _workspace(SvoiController c) => OnboardingHost(
+    store: widget.releaseNotice,
+    controller: c,
+    visible: widget.onboardingVisible,
+    platform: Platform.isLinux ? 'linux' : 'windows',
+    child: Scaffold(
+      body: Stack(
+        children: [
+          const Positioned.fill(child: SeasonalBackdrop()),
+          Column(
+            children: [
+              DesktopTitlebar(
+                page: page,
+                onPage: (value) => setState(() => page = value),
+                onProfiles: () => showDesktopSheet(
+                  context,
+                  'Профили и перенос',
+                  ProfilePage(c: c),
+                ),
+              ),
+              const Divider(height: 1),
+              if (Platform.isWindows && !widget.demo)
+                AvailableUpdateBanner(
+                  c: c,
+                  open: () => setState(() => page = 5),
+                ),
+              if (widget.releaseNotice != null)
+                ReleaseNoticeBanner(
+                  store: widget.releaseNotice!,
+                  platform: Platform.isLinux ? 'linux' : 'windows',
+                  open: (uri) => windowChannel.invokeMethod<void>(
+                    'openExternal',
+                    uri.toString(),
+                  ),
+                ),
+              ValueListenableBuilder(
+                valueListenable: c.message,
+                builder: (context, message, _) => message.isEmpty
+                    ? const SizedBox.shrink()
+                    : Material(
+                        color: appColors(context).errorSurface,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 6, 12, 6),
+                          child: Row(
+                            children: [
+                              SvoiIcon(
+                                LucideIcons.info,
+                                size: 18,
+                                color: appColors(context).error,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  message,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Закрыть сообщение',
+                                onPressed: () => c.message.value = '',
+                                icon: const SvoiIcon(LucideIcons.x, size: 18),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+              Expanded(
+                child: switch (page) {
+                  4 => ZapretPage(c: c),
+                  7 => WarpPage(c: c),
+                  5 => PreferencesPage(c: c),
+                  6 => NetworkToolsPage(c: c),
+                  _ => DesktopWorkspace(c: c, searchFocus: _serverSearch),
+                },
+              ),
+            ],
+          ),
+          if (widget.hostToasts)
+            Positioned(
+              bottom: 16,
+              right: 16,
+              child: SizedBox(
+                width: MediaQuery.sizeOf(context).width < 420
+                    ? MediaQuery.sizeOf(context).width - 32
+                    : 360,
+                child: SvoiToastHost(c: c),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class Panel extends StatelessWidget {
@@ -546,8 +563,10 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: appColors(context).surface,
     shape: RoundedRectangleBorder(
-      side: BorderSide(color: appColors(context).edge),
-      borderRadius: BorderRadius.circular(14),
+      side: isExpressive(context)
+          ? BorderSide.none
+          : BorderSide(color: appColors(context).edge),
+      borderRadius: BorderRadius.circular(isExpressive(context) ? 24 : 14),
     ),
     child: Padding(padding: const EdgeInsets.all(18), child: child),
   );

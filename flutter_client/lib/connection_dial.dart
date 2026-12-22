@@ -38,6 +38,17 @@ class _ConnectionDialState extends State<ConnectionDial> {
     final tone = p.accent;
     final active = widget.running;
     final duration = connectionMotion(context);
+    final expressive = isExpressive(context);
+    final filled = expressive && enabled && !active && !widget.busy;
+    final radius = BorderRadius.circular(
+      !expressive
+          ? 64
+          : pressed && enabled
+          ? 30
+          : filled
+          ? (hovered ? 48 : 38)
+          : 64,
+    );
     if (p.halloween) {
       return SizedBox(
         width: 188,
@@ -104,22 +115,25 @@ class _ConnectionDialState extends State<ConnectionDial> {
             message: widget.hint,
             child: AnimatedScale(
               duration: duration,
-              curve: Curves.easeOutCubic,
+              curve: expressive ? Curves.easeOutBack : Curves.easeOutCubic,
               scale: pressed && enabled
                   ? .96
                   : hovered && enabled
                   ? 1.025
                   : 1,
               child: AnimatedContainer(
+                curve: Curves.easeOutCubic,
                 duration: duration,
                 width: 128,
                 height: 128,
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
+                  borderRadius: radius,
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: active
+                    colors: filled
+                        ? [Color.lerp(tone, p.ink, hovered ? .22 : .1)!, tone]
+                        : active
                         ? [Color.lerp(p.raised, tone, .28)!, p.surface]
                         : [
                             Color.lerp(p.raised, tone, hovered ? .25 : .12)!,
@@ -160,7 +174,7 @@ class _ConnectionDialState extends State<ConnectionDial> {
                     onHover: (value) => setState(() => hovered = value),
                     onFocusChange: (value) => setState(() => focused = value),
                     style: TextButton.styleFrom(
-                      shape: const CircleBorder(),
+                      shape: RoundedRectangleBorder(borderRadius: radius),
                       padding: EdgeInsets.zero,
                       backgroundColor: Colors.transparent,
                       disabledBackgroundColor: Colors.transparent,
@@ -178,7 +192,11 @@ class _ConnectionDialState extends State<ConnectionDial> {
                                   ? LucideIcons.ellipsis
                                   : LucideIcons.power,
                               size: active ? 30 : 42,
-                              color: enabled || widget.busy ? tone : p.muted,
+                              color: filled
+                                  ? p.onAccent
+                                  : enabled || widget.busy
+                                  ? tone
+                                  : p.muted,
                             ),
                             if (active && !widget.busy) ...[
                               const SizedBox(height: 8),

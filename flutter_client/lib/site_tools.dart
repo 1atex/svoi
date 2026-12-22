@@ -48,7 +48,11 @@ class NetworkToolsPage extends StatelessWidget {
                             color: tabs.index == i
                                 ? p.selected
                                 : Colors.transparent,
-                            borderRadius: BorderRadius.circular(9),
+                            borderRadius: BorderRadius.circular(
+                              isExpressive(context)
+                                  ? (tabs.index == i ? 24 : 14)
+                                  : 9,
+                            ),
                             child: ListTile(
                               minTileHeight: 44,
                               contentPadding: const EdgeInsets.symmetric(
@@ -57,7 +61,11 @@ class NetworkToolsPage extends StatelessWidget {
                               horizontalTitleGap: 10,
                               minLeadingWidth: 18,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(9),
+                                borderRadius: BorderRadius.circular(
+                                  isExpressive(context)
+                                      ? (tabs.index == i ? 24 : 14)
+                                      : 9,
+                                ),
                               ),
                               leading: SvoiIcon(
                                 tool.$2,

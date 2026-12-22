@@ -434,7 +434,9 @@ class _SpeedToolsState extends State<SpeedTools> {
                                   selected: selected.contains(s.id),
                                   selectedTileColor: p.selected,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(9),
+                                    borderRadius: BorderRadius.circular(
+                                      isExpressive(context) ? 18 : 9,
+                                    ),
                                   ),
                                   dense: true,
                                   contentPadding: const EdgeInsets.symmetric(

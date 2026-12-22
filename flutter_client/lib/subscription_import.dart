@@ -124,7 +124,7 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(
-              spacing: 8,
+              spacing: isExpressive(context) ? 3 : 8,
               runSpacing: 8,
               children: [
                 for (final item in [
@@ -133,6 +133,7 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                   (Icons.article_outlined, 'Из файла'),
                 ].indexed)
                   ChoiceChip(
+                    shape: segmentShape(context, item.$1, 3, mode == item.$1),
                     avatar: SvoiIcon(
                       item.$2.$1,
                       size: 16,
@@ -157,7 +158,7 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                   ),
               ],
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: isExpressive(context) ? 12 : 20),
             AnimatedSize(
               duration: connectionMotion(context),
               alignment: Alignment.topCenter,

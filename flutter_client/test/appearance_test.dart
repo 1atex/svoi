@@ -17,7 +17,9 @@ void main() {
       final store = AppearanceStore();
       await store.load(file);
       expect(store.value, AppAppearance.dark);
+      expect(store.expressive, Platform.isWindows);
       await Future.wait([
+        store.selectExpressive(!Platform.isWindows),
         store.select(AppAppearance.light),
         store.select(AppAppearance.dark),
         store.select(AppAppearance.halloween),
@@ -25,6 +27,7 @@ void main() {
       final restored = AppearanceStore();
       await restored.load(file);
       expect(restored.value, AppAppearance.halloween);
+      expect(restored.expressive, !Platform.isWindows);
       for (final choice in AppAppearance.values) {
         await store.select(choice);
         await restored.load(file);
@@ -33,6 +36,7 @@ void main() {
       await file.writeAsString('{"theme":"unknown"}');
       await restored.load(file);
       expect(restored.value, AppAppearance.dark);
+      expect(restored.expressive, Platform.isWindows);
       await file.writeAsString('{broken');
       await restored.load(file);
       expect(restored.value, AppAppearance.dark);
@@ -155,6 +159,16 @@ void main() {
         find.byKey(const ValueKey('settings-section-Оформление')),
       );
       await tester.pumpAndSettle();
+      final toggle = find.byKey(const ValueKey('appearance-expressive'));
+      final initial = store.expressive;
+      for (final enabled in [!initial, initial]) {
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(store.expressive, enabled);
+        expect(isExpressive(tester.element(toggle)), enabled);
+        expect(controller.selected.value, selected);
+        expect(tester.takeException(), isNull);
+      }
       for (final choice in [
         AppAppearance.halloween,
         AppAppearance.light,
