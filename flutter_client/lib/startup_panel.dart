@@ -68,9 +68,12 @@ class _StartupPanelState extends State<StartupPanel> {
       if (!widget.telegramOnly) ...[
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
+          secondary: isExpressive(context)
+              ? const SurfaceIcon(LucideIcons.monitor)
+              : null,
           title: const Text('Запускать SVOI при входе в Windows'),
           subtitle: const Text(
-            'SVOI запустится в трее и сообщит о новой версии, если включена проверка обновлений. VPN подключается вручную.',
+            'SVOI откроется в трее. VPN можно подключить вручную.',
           ),
           value: state?['enabled'] == true,
           onChanged: state == null || busy
@@ -82,6 +85,9 @@ class _StartupPanelState extends State<StartupPanel> {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
+          secondary: isExpressive(context)
+              ? const SurfaceIcon(LucideIcons.shield)
+              : null,
           title: const Text('Запускать zapret вместе с Windows'),
           subtitle: Text(
             state?['strategy']?.toString().isNotEmpty == true
@@ -100,9 +106,12 @@ class _StartupPanelState extends State<StartupPanel> {
       SwitchListTile(
         key: const ValueKey('telegram-startup'),
         contentPadding: EdgeInsets.zero,
+        secondary: isExpressive(context)
+            ? const SurfaceIcon(Icons.telegram)
+            : null,
         title: const Text('Запускать Telegram-прокси вместе с Windows'),
         subtitle: const Text(
-          'SVOI запустится в трее. Подключение к прокси нужно один раз подтвердить в Telegram.',
+          'Включает автозапуск SVOI. Первое подключение подтвердите в Telegram.',
         ),
         value: state?['enabled'] == true && state?['telegramProxy'] == true,
         onChanged: state == null || busy
@@ -113,7 +122,8 @@ class _StartupPanelState extends State<StartupPanel> {
                 telegram: value,
               ),
       ),
-      if (busy) const LinearProgressIndicator(),
+      if (busy || (state == null && error.isEmpty))
+        const LinearProgressIndicator(minHeight: 2),
       if (state?['elevated'] == false)
         Text(
           'Для изменения автозапуска откройте SVOI от имени администратора.',

@@ -608,7 +608,17 @@ Future<void> showConfig(
         children: [
           CountryMark(country: server.country),
           const SizedBox(width: 12),
-          Expanded(child: Text(server.country.title)),
+          Expanded(
+            child: Tooltip(
+              message: server.country.title,
+              excludeFromSemantics: true,
+              child: Text(
+                server.country.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
         ],
       ),
       content: SizedBox(
@@ -628,11 +638,36 @@ Future<void> showConfig(
               length: 2,
               child: Column(
                 children: [
-                  Text(
-                    'Правил: ${data['rules']} · балансировщиков: ${data['balancers']}. JSON содержит ключи доступа.',
-                    style: TextStyle(
-                      color: appColors(context).muted,
-                      fontSize: 12,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      children: [
+                        SvoiIcon(
+                          LucideIcons.lock,
+                          size: 15,
+                          color: appColors(context).muted,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'JSON содержит ключи доступа',
+                            style: TextStyle(
+                              color: appColors(context).muted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        if (MediaQuery.sizeOf(context).width > 660 &&
+                            (data['rules'] != null ||
+                                data['balancers'] != null))
+                          Text(
+                            'Правил: ${data['rules'] ?? 0}   ·   Балансировщиков: ${data['balancers'] ?? 0}',
+                            style: TextStyle(
+                              color: appColors(context).muted,
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const TabBar(
@@ -726,12 +761,38 @@ Future<void> showLogs(BuildContext context, SvoiController c) async {
               ? Text(snapshot.error.toString())
               : !snapshot.hasData
               ? const Center(child: CircularProgressIndicator())
-              : SingleChildScrollView(
-                  child: SelectableText(
-                    (snapshot.data!['logs'] as List? ?? []).join('\n'),
-                    style: const TextStyle(
-                      fontFamily: 'Consolas',
-                      fontSize: 12,
+              : (snapshot.data!['logs'] as List? ?? []).isEmpty
+              ? Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SurfaceIcon(LucideIcons.scrollText),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'В журнале пока нет записей',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : Container(
+                  alignment: Alignment.topLeft,
+                  decoration: BoxDecoration(
+                    color: appColors(context).canvas,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: SelectableText(
+                      (snapshot.data!['logs'] as List).join('\n'),
+                      style: const TextStyle(
+                        fontFamily: 'Consolas',
+                        fontSize: 13,
+                        height: 1.55,
+                      ),
                     ),
                   ),
                 ),

@@ -8,7 +8,7 @@ const clientVersion = String.fromEnvironment(
 String get clientDisplayVersion =>
     clientVersion == '0.7.1-rc.4' ? '0.7.1 Release Candidate 4' : clientVersion;
 
-class ConfigPane extends StatelessWidget {
+class ConfigPane extends StatefulWidget {
   const ConfigPane({
     super.key,
     required this.c,
@@ -18,33 +18,61 @@ class ConfigPane extends StatelessWidget {
   final SvoiController c;
   final String name, text;
   @override
+  State<ConfigPane> createState() => _ConfigPaneState();
+}
+
+class _ConfigPaneState extends State<ConfigPane> {
+  Timer? reset;
+  String? feedback;
+  @override
+  void dispose() {
+    reset?.cancel();
+    super.dispose();
+  }
+
+  Future<void> copy() async {
+    String result;
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.text));
+      result = 'Скопировано';
+    } on PlatformException {
+      result = 'Ошибка копирования';
+    }
+    if (!mounted) return;
+    setState(() => feedback = result);
+    reset?.cancel();
+    reset = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => feedback = null);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Wrap(
-        spacing: 12,
-        children: [
-          TextButton.icon(
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: text));
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Скопировано'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              }
-            },
-            icon: const SvoiIcon(Icons.copy, size: 18),
-            label: const Text('Копировать'),
-          ),
-          TextButton.icon(
-            onPressed: () => c.action(() => saveText(name, text)),
-            icon: const SvoiIcon(Icons.save_alt, size: 18),
-            label: const Text('Сохранить файл'),
-          ),
-        ],
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Wrap(
+          spacing: 8,
+          children: [
+            TextButton.icon(
+              onPressed: copy,
+              icon: SvoiIcon(
+                feedback == 'Скопировано'
+                    ? LucideIcons.check
+                    : LucideIcons.copy,
+                size: 16,
+              ),
+              label: Text(feedback ?? 'Копировать'),
+            ),
+            TextButton.icon(
+              onPressed: () =>
+                  widget.c.action(() => saveText(widget.name, widget.text)),
+              icon: const SvoiIcon(LucideIcons.download, size: 16),
+              label: const Text('Сохранить файл'),
+            ),
+          ],
+        ),
       ),
       Expanded(
         child: DecoratedBox(
@@ -53,23 +81,38 @@ class ConfigPane extends StatelessWidget {
             border: Border.all(color: appColors(context).edge),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Scrollbar(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(14),
-              child: SelectableText(
-                text,
-                style: const TextStyle(
-                  fontFamily: 'Consolas',
-                  fontSize: 13,
-                  height: 1.55,
-                ),
-              ),
-            ),
+          child: SingleChildScrollView(
+            primary: false,
+            padding: const EdgeInsets.all(16),
+            child: _ConfigText(widget.text),
           ),
         ),
       ),
     ],
   );
+}
+
+class _ConfigText extends StatelessWidget {
+  const _ConfigText(this.text);
+  final String text;
+  static final field = RegExp(r'^([ \t]*)("[\w.-]+")(?=\s*:)', multiLine: true);
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(fontFamily: 'Consolas', fontSize: 13, height: 1.55);
+    if (text.length > 65536) return SelectableText(text, style: style);
+    final highlight = TextStyle(color: appColors(context).accent);
+    final tokens = <InlineSpan>[];
+    var offset = 0;
+    for (final match in field.allMatches(text)) {
+      tokens.add(
+        TextSpan(text: text.substring(offset, match.start + match[1]!.length)),
+      );
+      tokens.add(TextSpan(text: match[2], style: highlight));
+      offset = match.end;
+    }
+    tokens.add(TextSpan(text: text.substring(offset)));
+    return SelectableText.rich(TextSpan(children: tokens), style: style);
+  }
 }
 
 Future<void> saveText(String name, String content) async {
@@ -80,11 +123,14 @@ Future<void> saveText(String name, String content) async {
 Future<bool> confirmAction(
   BuildContext context,
   String title,
-  String text,
-) async =>
+  String text, {
+  String action = 'Продолжить',
+  bool destructive = false,
+}) async =>
     await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: SheetTitle(title, LucideIcons.circleAlert),
         content: SizedBox(width: 440, child: Text(text)),
         actions: [
@@ -93,8 +139,14 @@ Future<bool> confirmAction(
             child: const Text('Отмена'),
           ),
           FilledButton(
+            style: destructive
+                ? FilledButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.error,
+                    foregroundColor: Theme.of(context).colorScheme.onError,
+                  )
+                : null,
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Продолжить'),
+            child: Text(action),
           ),
         ],
       ),
@@ -111,6 +163,11 @@ Future<Map<String, String>?> editFields(
   final values = {
     for (final key in labels.keys) key: initial[key]?.toString() ?? '',
   };
+  final form = GlobalKey<FormState>();
+  void save(BuildContext dialog) {
+    if (form.currentState!.validate()) Navigator.pop(dialog, values);
+  }
+
   return showDialog<Map<String, String>>(
     context: context,
     builder: (context) => AlertDialog(
@@ -118,30 +175,66 @@ Future<Map<String, String>?> editFields(
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (hint != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  child: Text(
-                    hint,
-                    style: TextStyle(color: appColors(context).muted),
+          padding: const EdgeInsets.only(top: 6, right: 8),
+          child: Form(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (hint != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 20),
+                    child: Text(
+                      hint,
+                      style: TextStyle(color: appColors(context).muted),
+                    ),
                   ),
-                ),
-              for (final entry in labels.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: TextFormField(
-                    initialValue: values[entry.key],
-                    maxLines: entry.key == 'processes' ? 7 : 1,
-                    decoration: InputDecoration(labelText: entry.value),
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    onChanged: (value) => values[entry.key] = value,
+                for (final entry in labels.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: TextFormField(
+                      initialValue: values[entry.key],
+                      autofocus: entry.key == labels.keys.first,
+                      autovalidateMode: AutovalidateMode.onUserInteraction,
+                      textInputAction: entry.key == 'processes'
+                          ? TextInputAction.newline
+                          : entry.key == labels.keys.last
+                          ? TextInputAction.done
+                          : TextInputAction.next,
+                      onFieldSubmitted:
+                          entry.key == labels.keys.last &&
+                              entry.key != 'processes'
+                          ? (_) => save(context)
+                          : null,
+                      validator: (value) {
+                        final text = value?.trim() ?? '';
+                        if (text.isEmpty) return null;
+                        if (entry.key == 'url') {
+                          final uri = Uri.tryParse(text);
+                          if (uri == null ||
+                              uri.scheme != 'https' ||
+                              uri.host.isEmpty) {
+                            return 'Введите HTTPS-ссылку на подписку';
+                          }
+                        }
+                        if (entry.key == 'familyIp' &&
+                            InternetAddress.tryParse(text) == null) {
+                          return 'Введите IPv4 или IPv6 без порта';
+                        }
+                        return null;
+                      },
+                      maxLines: entry.key == 'processes' ? 7 : 1,
+                      decoration: InputDecoration(labelText: entry.value),
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      onChanged: (value) => values[entry.key] =
+                          ['familyIp', 'url'].contains(entry.key)
+                          ? value.trim()
+                          : value,
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -151,7 +244,7 @@ Future<Map<String, String>?> editFields(
           child: const Text('Отмена'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, values),
+          onPressed: () => save(context),
           child: const Text('Сохранить'),
         ),
       ],
@@ -276,9 +369,19 @@ Future<void> editSource(
 }) async {
   final owner = c.group.value['owner'] != false;
   final dev = owner && c.preferences.value['devMode'] == true;
-  final visible = c.servers.value
+  final entries = c.servers.value
       .where((v) => v.json['subscriptionId'] == source['id'])
-      .length;
+      .toList();
+  final counts = <String, int>{};
+  for (final entry in entries) {
+    final protocol = entry.protocol;
+    if (protocol.isNotEmpty) {
+      counts.update(protocol, (n) => n + 1, ifAbsent: () => 1);
+    }
+  }
+  final protocols = counts.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  final name = subscriptionDisplayName(source);
   await showDialog<void>(
     context: context,
     builder: (dialog) => DefaultTabController(
@@ -303,25 +406,27 @@ Future<void> editSource(
                 padding: const EdgeInsets.fromLTRB(20, 16, 10, 8),
                 child: Row(
                   children: [
-                    SvoiIcon(
+                    SurfaceIcon(
                       source['remote'] == true
                           ? LucideIcons.layers
                           : LucideIcons.fileCode,
-                      color: appColors(context).accent,
-                      size: 22,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            subscriptionDisplayName(source),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 19,
+                          Tooltip(
+                            message: name,
+                            excludeFromSemantics: true,
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 19,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -331,8 +436,8 @@ Future<void> editSource(
                                 source['host'] ?? 'Подписка'
                               else
                                 'Импорт из файла',
-                              'Серверов · $visible',
-                            ].join('   /   '),
+                              serverCount(entries.length),
+                            ].join('   ·   '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -351,26 +456,82 @@ Future<void> editSource(
                   ],
                 ),
               ),
-              TabBar(
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                labelColor: appColors(context).accent,
-                indicatorColor: appColors(context).accent,
-                tabs: [
-                  const Tab(text: 'Обзор'),
-                  if (owner) const Tab(text: 'Xray Connect'),
-                  if (owner) const Tab(text: 'История IP'),
-                  if (dev) const Tab(text: 'Инфраструктура'),
-                ],
-              ),
+              if (owner)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TabBar(
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    labelColor: appColors(context).accent,
+                    indicatorColor: appColors(context).accent,
+                    tabs: [
+                      const Tab(text: 'Обзор'),
+                      if (owner) const Tab(text: 'Xray Connect'),
+                      if (owner) const Tab(text: 'История IP'),
+                      if (dev) const Tab(text: 'Инфраструктура'),
+                    ],
+                  ),
+                ),
               Expanded(
                 child: TabBarView(
                   children: [
                     ListView(
                       padding: const EdgeInsets.all(20),
                       children: [
+                        if (protocols.isNotEmpty) ...[
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final entry in protocols)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: appColors(context).canvas,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Text.rich(
+                                    TextSpan(
+                                      children: [
+                                        TextSpan(
+                                          text: entry.key,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        TextSpan(
+                                          text: '  ${entry.value}',
+                                          style: TextStyle(
+                                            color: appColors(context).accent,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    style: const TextStyle(fontSize: 13),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ] else
+                          Text(
+                            'Нет серверов для выбранного ядра',
+                            style: TextStyle(color: appColors(context).muted),
+                          ),
                         if (subscriptionUpdated(source).isNotEmpty)
-                          Text(subscriptionUpdated(source)),
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Text(
+                              subscriptionUpdated(source),
+                              style: TextStyle(
+                                color: appColors(context).muted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
                         SubscriptionDetails(source: source),
                         for (final warning
                             in source['report']?['warnings'] ?? [])
@@ -438,13 +599,22 @@ Future<void> editSource(
                                   ),
                                   label: const Text('Сохранить оригинал'),
                                 ),
-                              TextButton(
+                              TextButton.icon(
+                                style: TextButton.styleFrom(
+                                  foregroundColor: appColors(context).error,
+                                ),
+                                icon: const SvoiIcon(
+                                  LucideIcons.trash2,
+                                  size: 16,
+                                ),
                                 onPressed: () async {
                                   Navigator.pop(dialog);
                                   if (!await confirmAction(
                                     context,
                                     'Удалить подписку?',
-                                    '«${source['name']}» и ${source['count']} серверов будут удалены из списка. Активное соединение сохранится до отключения.',
+                                    '«${source['name']}» и все её серверы будут удалены из списка. Активное соединение сохранится до отключения.',
+                                    action: 'Удалить',
+                                    destructive: true,
                                   )) {
                                     return;
                                   }
@@ -453,7 +623,7 @@ Future<void> editSource(
                                     method: 'DELETE',
                                   );
                                 },
-                                child: Text(
+                                label: Text(
                                   'Удалить',
                                   style: TextStyle(
                                     color: appColors(context).error,
@@ -567,17 +737,32 @@ class ProfilePage extends StatelessWidget {
             children: [
               for (final session in c.sessions.value)
                 ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: SvoiIcon(
-                    session['token'] == c.api.token
-                        ? Icons.check_circle
-                        : Icons.account_circle_outlined,
-                    color: appColors(context).accent,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
                   ),
-                  title: Text(session['name']),
+                  selected: session['token'] == c.api.token,
+                  selectedTileColor: appColors(context).selected,
+                  selectedColor: appColors(context).ink,
+                  leading: SvoiIcon(
+                    LucideIcons.users,
+                    color: appColors(context).muted,
+                    size: 19,
+                  ),
+                  title: Text(
+                    session['name'],
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   trailing: session['token'] == c.api.token
-                      ? const StatusPill('Активный', active: true)
-                      : null,
+                      ? Tooltip(
+                          message: 'Активный профиль',
+                          child: SvoiIcon(
+                            LucideIcons.circleCheck,
+                            size: 20,
+                            color: appColors(context).success,
+                          ),
+                        )
+                      : const SvoiIcon(LucideIcons.chevronRight, size: 16),
                   onTap: c.busy.value || session['token'] == c.api.token
                       ? null
                       : () async {
@@ -586,6 +771,7 @@ class ProfilePage extends StatelessWidget {
                                 context,
                                 'Сменить профиль?',
                                 'Текущий VPN будет отключён.',
+                                action: 'Сменить профиль',
                               )) {
                             return;
                           }
@@ -612,14 +798,14 @@ class ProfilePage extends StatelessWidget {
                               await c.createProfile(fields['name']!.trim());
                             }
                           },
-                    icon: const SvoiIcon(Icons.add),
+                    icon: const SvoiIcon(LucideIcons.plus, size: 17),
                     label: const Text('Создать'),
                   ),
                   OutlinedButton.icon(
                     onPressed: c.busy.value
                         ? null
                         : () => importDialog(context, c),
-                    icon: const SvoiIcon(Icons.move_to_inbox_outlined),
+                    icon: const SvoiIcon(LucideIcons.fileInput, size: 17),
                     label: const Text('Получить профиль'),
                   ),
                   FilledButton.icon(
@@ -635,6 +821,7 @@ class ProfilePage extends StatelessWidget {
                               await showDialog<void>(
                                 context: context,
                                 builder: (context) => AlertDialog(
+                                  scrollable: true,
                                   title: const SheetTitle(
                                     'Поделиться профилем',
                                     Icons.ios_share,
@@ -651,7 +838,7 @@ class ProfilePage extends StatelessWidget {
                                         ),
                                         const SizedBox(height: 16),
                                         const Text(
-                                          'Код содержит доступ к подпискам. Устройства работают независимо: автоматической синхронизации и удалённого отзыва перенесённого кода нет.',
+                                          'Код даёт доступ к подпискам. Копии профиля не синхронизируются. Отозвать доступ по коду нельзя.',
                                         ),
                                         const SizedBox(height: 16),
                                         SizedBox(
@@ -699,7 +886,7 @@ class ProfilePage extends StatelessWidget {
                               );
                             });
                           },
-                    icon: const SvoiIcon(Icons.ios_share),
+                    icon: const SvoiIcon(Icons.ios_share, size: 17),
                     label: const Text('Поделиться'),
                   ),
                 ],
@@ -708,7 +895,8 @@ class ProfilePage extends StatelessWidget {
           ),
           Section(
             'Параметры запроса',
-            subtitle: 'Общий IP передаётся в X-Remnawave-Real-IP при загрузке подписок. Он не меняет внешний IP. Оставьте поле пустым, чтобы не отправлять заголовок.',
+            subtitle:
+                'Эти данные отправляются провайдеру при обновлении подписок.',
             children: [
               LayoutBuilder(
                 builder: (context, box) => Wrap(
@@ -721,7 +909,7 @@ class ProfilePage extends StatelessWidget {
                       'model': 'Устройство',
                       'locale': 'Язык',
                       'userAgent': 'User-Agent',
-                      'familyIp': 'Общий IP группы (необязательно)',
+                      'familyIp': 'Общий IP группы',
                     }.entries)
                       SizedBox(
                         width: box.maxWidth >= 550
@@ -739,7 +927,10 @@ class ProfilePage extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             SelectableText(
-                              identity[entry.key]?.toString() ?? '—',
+                              (identity[entry.key]?.toString().trim() ?? '')
+                                      .isEmpty
+                                  ? '—'
+                                  : identity[entry.key].toString(),
                               style: const TextStyle(
                                 fontFamily: 'Consolas',
                                 fontSize: 14,
@@ -770,7 +961,7 @@ class ProfilePage extends StatelessWidget {
                               'familyIp': 'Общий IP группы (необязательно)',
                             },
                             identity,
-                            hint: 'Общий IPv4 или IPv6 без порта. Применяется при следующем обновлении. Для устройств с копией профиля повторите перенос.',
+                            hint: 'Общий IP задаёт заголовок X-Remnawave-Real-IP и не меняет внешний адрес. Оставьте поле пустым, чтобы убрать заголовок. После изменения перенесите профиль на другие устройства заново.',
                           );
                           if (result != null) {
                             await c.mutateGroup(
@@ -779,7 +970,7 @@ class ProfilePage extends StatelessWidget {
                             );
                           }
                         },
-                  icon: const SvoiIcon(Icons.edit_outlined),
+                  icon: const SvoiIcon(Icons.edit_outlined, size: 16),
                   label: const Text('Изменить параметры'),
                 ),
               ),
@@ -787,12 +978,17 @@ class ProfilePage extends StatelessWidget {
           ),
           Section(
             'Локальные устройства',
-            subtitle: 'Это сеансы локальной группы. Получатели перенесённого кода сюда автоматически не добавляются.',
+            subtitle: 'Перенос по коду создаёт независимую копию профиля.',
             children: [
+              if ((group['devices'] as List? ?? []).isEmpty)
+                Text(
+                  'В группе пока нет устройств',
+                  style: TextStyle(color: appColors(context).muted),
+                ),
               for (final device in group['devices'] ?? [])
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const SvoiIcon(Icons.computer),
+                  leading: const SurfaceIcon(LucideIcons.monitor),
                   title: Text(
                     device['name'] == 'Windows · Flutter'
                         ? 'Windows'
@@ -811,6 +1007,8 @@ class ProfilePage extends StatelessWidget {
                                     context,
                                     'Отозвать доступ?',
                                     'Скачанные ранее конфигурации останутся на устройстве.',
+                                    action: 'Отозвать доступ',
+                                    destructive: true,
                                   )) {
                                     await c.mutateGroup(
                                       'devices/${Uri.encodeComponent(device['id'])}',

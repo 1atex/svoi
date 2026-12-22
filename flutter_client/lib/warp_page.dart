@@ -27,6 +27,7 @@ class WarpPage extends StatelessWidget {
         path: 'warp',
         builder: (context, data, acting, act) {
           final p = appColors(context);
+          final expressive = isExpressive(context);
           final state = data['state']?.toString() ?? 'unknown';
           final installed = data['installed'] == true;
           final active = [
@@ -48,26 +49,30 @@ class WarpPage extends StatelessWidget {
           final body = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  SvoiIcon(LucideIcons.cloud, color: p.accent, size: 21),
-                  const SizedBox(width: 10),
-                  const Flexible(
-                    child: Text(
-                      'Cloudflare WARP',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 16,
+              if (expressive)
+                const _ToolHeading('Cloudflare WARP', LucideIcons.cloud)
+              else
+                Row(
+                  children: [
+                    SvoiIcon(LucideIcons.cloud, color: p.accent, size: 21),
+                    const SizedBox(width: 10),
+                    const Flexible(
+                      child: Text(
+                        'Cloudflare WARP',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 16,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               const SizedBox(height: 18),
               Text(
                 title,
                 style: TextStyle(
-                  fontSize: 23,
+                  fontSize: expressive ? 26 : 23,
+                  letterSpacing: expressive ? -.5 : null,
                   fontWeight: FontWeight.w600,
                   color: state == 'connected' ? p.success : p.ink,
                 ),
@@ -75,7 +80,7 @@ class WarpPage extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 installed
-                    ? 'Трафик идёт через сеть Cloudflare без вашей VPN-подписки. Страну выхода выбирает Cloudflare.'
+                    ? 'WARP выбирает страну выхода автоматически. Подписка VPN не нужна.'
                     : 'Для подключения без VPN-подписки установите официальный клиент Cloudflare.',
                 style: TextStyle(fontSize: 14, color: p.muted, height: 1.55),
               ),
@@ -144,6 +149,7 @@ class WarpPage extends StatelessWidget {
                           final accepted = await showDialog<bool>(
                             context: context,
                             builder: (dialog) => AlertDialog(
+                              scrollable: true,
                               title: const SheetTitle(
                                 'Первый запуск WARP',
                                 LucideIcons.cloud,
@@ -247,7 +253,10 @@ class WarpPage extends StatelessWidget {
                             },
                           ),
                         ),
-                        const Divider(height: 28),
+                        if (expressive)
+                          const SizedBox(height: 6)
+                        else
+                          const Divider(height: 28),
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Wrap(
@@ -286,7 +295,14 @@ class WarpPage extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (installed)
+                  if (installed && expressive)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: _ToolNote(
+                        'WARP продолжит работать после выхода из SVOI. Для завершения сеанса отключите WARP.',
+                      ),
+                    )
+                  else if (installed)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
                       child: Row(

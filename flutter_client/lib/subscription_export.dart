@@ -23,6 +23,7 @@ class _SubscriptionExportState extends State<SubscriptionExport> {
   @override
   Widget build(BuildContext context) {
     final p = appColors(context);
+    final expressive = isExpressive(context);
     final all = widget.rows.map((r) => r['protocol'] as String).toSet();
     final candidates = widget.rows
         .where(
@@ -45,6 +46,7 @@ class _SubscriptionExportState extends State<SubscriptionExport> {
     final selected = compatible.where((id) => !excluded.contains(id)).toList();
     return AlertDialog(
       scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const SheetTitle('Экспорт узлов', LucideIcons.download),
       content: SizedBox(
         width: 480,
@@ -59,7 +61,7 @@ class _SubscriptionExportState extends State<SubscriptionExport> {
                 foregroundColor: p.muted,
                 side: BorderSide(color: p.edge),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(expressive ? 22 : 9),
                 ),
               ),
               segments: const [
@@ -84,7 +86,10 @@ class _SubscriptionExportState extends State<SubscriptionExport> {
                   : names
                   ? 'Список отдельных профилей с полем remarks.'
                   : 'Один JSON с массивом outbounds. Только параметры подключения.',
-              style: TextStyle(color: p.muted),
+              style: TextStyle(
+                color: p.muted,
+                fontSize: expressive ? 12 : null,
+              ),
             ),
             const SizedBox(height: 14),
             if (all.length > 1) ...[
@@ -107,101 +112,160 @@ class _SubscriptionExportState extends State<SubscriptionExport> {
                 ],
               ),
             ],
-            const Divider(height: 22),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Добавить названия'),
-              value: names,
-              onChanged: (v) => setState(() => names = v),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Только ответившие узлы'),
-              subtitle: widget.results.isEmpty
-                  ? const Text('Сначала нажмите «Проверить все»')
-                  : null,
-              value: working,
-              onChanged: widget.results.isEmpty
-                  ? null
-                  : (v) => setState(() => working = v),
-            ),
-            if (widget.query.isNotEmpty)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Только по запросу «${widget.query}»'),
-                value: filtered,
-                onChanged: (v) => setState(() => filtered = v),
-              ),
-            ExpansionTile(
-              title: const Text('Выбрать узлы'),
-              tilePadding: EdgeInsets.zero,
-              subtitle: Text(
-                'Включено · ${selected.length} из ${compatible.length}',
-                style: TextStyle(color: p.muted, fontSize: 12),
-              ),
-              children: [
-                Row(
-                  children: [
-                    TextButton(
-                      onPressed: () => setState(() => excluded.clear()),
-                      child: const Text('Все'),
-                    ),
-                    TextButton(
-                      onPressed: () => setState(
-                        () => excluded.addAll(compatible.cast<String>()),
-                      ),
-                      child: const Text('Снять выбор'),
-                    ),
-                  ],
-                ),
-                SizedBox(
-                  height: 180,
-                  child: ListView.builder(
-                    itemCount: candidates.length,
-                    itemBuilder: (_, i) {
-                      final r = candidates[i];
-                      final id = r['id'] as String;
-                      final allowed = !uri || widget.links.contains(id);
-                      return CheckboxListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          r['name'] as String,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          allowed
-                              ? '${ServerEntry.protocolName(r['protocol'])} · ${r['address']}:${r['port']}'
-                              : 'Только в JSON',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        value: allowed && !excluded.contains(id),
-                        onChanged: !allowed
-                            ? null
-                            : (v) => setState(() {
-                                if (v == true) {
-                                  excluded.remove(id);
-                                } else {
-                                  excluded.add(id);
-                                }
-                              }),
-                      );
-                    },
+            if (!expressive) const Divider(height: 22),
+            _LibraryPanel(
+              child: Column(
+                children: [
+                  _LibraryToggle(
+                    title: const Text('Добавить названия'),
+                    value: names,
+                    onChanged: (v) => setState(() => names = v),
                   ),
-                ),
-              ],
+                  _LibraryToggle(
+                    title: const Text('Только ответившие узлы'),
+                    subtitle: widget.results.isEmpty
+                        ? const Text('Сначала нажмите «Проверить все»')
+                        : null,
+                    value: working,
+                    onChanged: widget.results.isEmpty
+                        ? null
+                        : (v) => setState(() => working = v),
+                  ),
+                  if (widget.query.isNotEmpty)
+                    _LibraryToggle(
+                      title: Tooltip(
+                        message: widget.query,
+                        child: Text(
+                          'Только по запросу «${widget.query}»',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      value: filtered,
+                      onChanged: (v) => setState(() => filtered = v),
+                    ),
+                ],
+              ),
             ),
-            const Divider(),
+            const SizedBox(height: 8),
+            _LibraryPanel(
+              child: ExpansionTile(
+                shape: expressive ? const Border() : null,
+                collapsedShape: expressive ? const Border() : null,
+                title: const Text('Выбрать узлы'),
+                tilePadding: expressive
+                    ? const EdgeInsets.symmetric(horizontal: 14)
+                    : EdgeInsets.zero,
+                subtitle: Text(
+                  'Включено · ${selected.length} из ${compatible.length}',
+                  style: TextStyle(color: p.muted, fontSize: 12),
+                ),
+                children: [
+                  Wrap(
+                    children: [
+                      TextButton(
+                        onPressed: () =>
+                            setState(() => excluded.removeAll(compatible)),
+                        child: const Text('Все'),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(
+                          () => excluded.addAll(compatible.cast<String>()),
+                        ),
+                        child: const Text('Снять выбор'),
+                      ),
+                    ],
+                  ),
+                  if (candidates.isNotEmpty)
+                    SizedBox(
+                      height:
+                          candidates.length <= 2 &&
+                              MediaQuery.textScalerOf(context).scale(14) <= 16
+                          ? candidates.length * 70.0
+                          : 180,
+                      child: ListView.builder(
+                        itemCount: candidates.length,
+                        itemBuilder: (_, i) {
+                          final r = candidates[i];
+                          final id = r['id'] as String;
+                          final allowed = !uri || widget.links.contains(id);
+                          return CheckboxListTile(
+                            dense: true,
+                            contentPadding: expressive
+                                ? const EdgeInsets.symmetric(horizontal: 14)
+                                : EdgeInsets.zero,
+                            title: Tooltip(
+                              message: r['name'] as String,
+                              excludeFromSemantics: true,
+                              child: Text(
+                                r['name'] as String,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            subtitle: Text(
+                              allowed
+                                  ? '${ServerEntry.protocolName(r['protocol'])} · ${r['address']}:${r['port']}'
+                                  : 'Только в JSON',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            value: allowed && !excluded.contains(id),
+                            onChanged: !allowed
+                                ? null
+                                : (v) => setState(() {
+                                    if (v == true) {
+                                      excluded.remove(id);
+                                    } else {
+                                      excluded.add(id);
+                                    }
+                                  }),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (candidates.isEmpty)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    'По этим фильтрам нет узлов.',
+                    style: TextStyle(color: p.muted, fontSize: 12),
+                  ),
+                  TextButton(
+                    onPressed: () => setState(() {
+                      protocols.clear();
+                      working = filtered = false;
+                    }),
+                    child: const Text('Сбросить фильтры'),
+                  ),
+                ],
+              ),
+
             if (skipped > 0)
               Text(
                 'Только в JSON · $skipped. Ссылка не сохранит все параметры этих узлов.',
-                style: TextStyle(color: p.accent),
+                style: TextStyle(color: p.accent, fontSize: 12),
               ),
-            Text(
-              'В файле будут ключи доступа. Храните его в безопасном месте.',
-              style: TextStyle(color: p.muted, fontSize: 12),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  SvoiIcon(LucideIcons.shield, size: 15, color: p.muted),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Файл содержит ключи доступа. Не передавайте его посторонним.',
+                      style: TextStyle(color: p.muted, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),

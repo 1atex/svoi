@@ -53,7 +53,12 @@ class _DirectSitesPanelState extends State<DirectSitesPanel> {
   Future<void> add() async {
     var domain = input.text.trim().toLowerCase();
     if (domain.contains('://')) domain = Uri.tryParse(domain)?.host ?? domain;
-    if (domain.isEmpty) return;
+    if (domain.isEmpty || c.busy.value) return;
+    if (List<String>.from(c.preferences.value['directDomains'] ?? [])
+        .contains(domain)) {
+      setState(() => error = 'Этот домен уже в списке.');
+      return;
+    }
     await c.settings({
       'directDomains': [
         ...List<String>.from(c.preferences.value['directDomains'] ?? []),
@@ -76,28 +81,54 @@ class _DirectSitesPanelState extends State<DirectSitesPanel> {
         children: [
           Section(
             'Сайты напрямую',
-            subtitle: 'Домен и его поддомены будут открываться без VPN. Ваши исключения имеют приоритет над правилами подписки. DNS может по-прежнему обрабатываться профилем.',
+            subtitle: 'Домен и поддомены откроются без VPN. Исключения важнее правил подписки. DNS может остаться в профиле.',
             children: [
-              TextField(
-                key: const ValueKey('direct-domain'),
-                controller: input,
-                enabled: !c.busy.value,
-                onSubmitted: (_) => add(),
-                decoration: InputDecoration(
-                  prefixIcon: const SvoiIcon(LucideIcons.globe, size: 17),
-                  labelText: 'Домен сайта',
-                  hintText: 'yandex.ru',
-                  errorText: error.isEmpty ? null : error,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton.icon(
-                  onPressed: c.busy.value ? null : add,
-                  icon: const SvoiIcon(LucideIcons.plus, size: 16),
-                  label: const Text('Добавить исключение'),
-                ),
+              LayoutBuilder(
+                builder: (context, bounds) {
+                  final domainInput = TextField(
+                    autocorrect: false,
+                    keyboardType: TextInputType.url,
+                    onChanged: (_) {
+                      if (error.isNotEmpty) setState(() => error = '');
+                    },
+                    key: const ValueKey('direct-domain'),
+                    controller: input,
+                    enabled: !c.busy.value,
+                    onSubmitted: (_) => add(),
+                    decoration: InputDecoration(
+                      prefixIcon: const SvoiIcon(LucideIcons.globe, size: 17),
+                      labelText: 'Домен сайта',
+                      hintText: 'yandex.ru',
+                      errorText: error.isEmpty ? null : error,
+                      errorMaxLines: 3,
+                    ),
+                  );
+                  final addButton = FilledButton.icon(
+                    onPressed: c.busy.value ? null : add,
+                    icon: const SvoiIcon(LucideIcons.plus, size: 16),
+                    label: const Text('Добавить исключение'),
+                  );
+                  if (isExpressive(context) &&
+                      bounds.maxWidth >=
+                          MediaQuery.textScalerOf(context).scale(490)) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: domainInput),
+                        const SizedBox(width: 12),
+                        addButton,
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      domainInput,
+                      const SizedBox(height: 12),
+                      addButton,
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 12),
               if (domains.isEmpty)
@@ -106,20 +137,31 @@ class _DirectSitesPanelState extends State<DirectSitesPanel> {
                   style: TextStyle(color: appColors(context).muted),
                 ),
               for (final domain in domains)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(domain),
-                  leading: const SvoiIcon(LucideIcons.globe, size: 16),
-                  trailing: IconButton(
-                    tooltip: 'Удалить исключение $domain',
-                    onPressed: c.busy.value
-                        ? null
-                        : () => c.settings({
-                            'directDomains': domains
-                                .where((d) => d != domain)
-                                .toList(),
-                          }),
-                    icon: const SvoiIcon(LucideIcons.x, size: 18),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Material(
+                    color: isExpressive(context)
+                        ? appColors(context).canvas
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    child: ListTile(
+                      contentPadding: isExpressive(context)
+                          ? const EdgeInsets.only(left: 14, right: 6)
+                          : EdgeInsets.zero,
+                      title: Text(domain),
+                      leading: const SvoiIcon(LucideIcons.globe, size: 16),
+                      trailing: IconButton(
+                        tooltip: 'Удалить исключение $domain',
+                        onPressed: c.busy.value
+                            ? null
+                            : () => c.settings({
+                                'directDomains': domains
+                                    .where((d) => d != domain)
+                                    .toList(),
+                              }),
+                        icon: const SvoiIcon(LucideIcons.x, size: 18),
+                      ),
+                    ),
                   ),
                 ),
               const SizedBox(height: 12),

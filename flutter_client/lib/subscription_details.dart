@@ -27,11 +27,12 @@ String subscriptionTraffic(Map<String, dynamic> m) {
   final used = up == null && down == null
       ? 'Расход не указан'
       : 'Использовано ${subscriptionBytes((up ?? 0) + (down ?? 0))}';
-  return '$used · ${total == null
-      ? 'лимит не указан'
-      : total == 0
-      ? 'без лимита'
-      : 'из ${subscriptionBytes(total)}'}';
+  if (total != null && total > 0) {
+    return up == null && down == null
+        ? 'Лимит ${subscriptionBytes(total)}'
+        : '$used из ${subscriptionBytes(total)}';
+  }
+  return '$used · ${total == null ? 'лимит не указан' : 'без лимита'}';
 }
 
 String subscriptionExpiry(Map<String, dynamic> m, {DateTime? now}) {
@@ -145,6 +146,21 @@ class SubscriptionHeader extends StatelessWidget {
       if (m['updateHours'] != null)
         'Интервал провайдера: ${m['updateHours']} ч',
     ].where((s) => s.isNotEmpty).join(' · ');
+    final counter = Tooltip(
+      message: 'Серверов в списке: $count',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        margin: const EdgeInsets.symmetric(horizontal: 4),
+        decoration: BoxDecoration(
+          color: p.ink.withValues(alpha: .05),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          '$count',
+          style: TextStyle(fontSize: 12, color: appColors(context).muted),
+        ),
+      ),
+    );
     final title = InkWell(
       onTap: onToggle,
       borderRadius: BorderRadius.circular(8),
@@ -168,18 +184,25 @@ class SubscriptionHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Tooltip(
-                    message: name,
-                    excludeFromSemantics: true,
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Tooltip(
+                          message: name,
+                          excludeFromSemantics: true,
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      if (!tight) ...[const SizedBox(width: 4), counter],
+                    ],
                   ),
                   if (caption.isNotEmpty && (!tight || refreshing))
                     Padding(
@@ -207,21 +230,7 @@ class SubscriptionHeader extends StatelessWidget {
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Tooltip(
-          message: 'Серверов в списке: $count',
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: p.ink.withValues(alpha: .05),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              '$count',
-              style: TextStyle(fontSize: 12, color: appColors(context).muted),
-            ),
-          ),
-        ),
+        if (tight) counter,
         if (source?['remote'] == true)
           SubscriptionRefreshButton(
             key: ValueKey(source?['id']),
@@ -672,7 +681,7 @@ class SubscriptionDetails extends StatelessWidget {
                     if (expiry.isNotEmpty) Text(expiry),
                     if (m['updateHours'] != null)
                       Text(
-                        'Рекомендуемое обновление: каждые ${m['updateHours']} ч',
+                        'Интервал обновления · ${m['updateHours']} ч',
                         style: TextStyle(color: appColors(context).muted),
                       ),
                   ],

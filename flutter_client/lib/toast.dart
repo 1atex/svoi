@@ -106,12 +106,21 @@ class _SvoiToastHostState extends State<SvoiToastHost> {
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: Text(
-                            current!.text,
-                            style: TextStyle(
-                              fontSize: 13,
-                              height: 1.4,
-                              color: p.ink,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight:
+                                  MediaQuery.sizeOf(context).height * .23,
+                            ),
+                            child: SingleChildScrollView(
+                              primary: false,
+                              child: Text(
+                                current!.text,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  height: 1.4,
+                                  color: p.ink,
+                                ),
+                              ),
                             ),
                           ),
                         ),

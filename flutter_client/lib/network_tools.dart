@@ -275,33 +275,41 @@ class _DnsToolsState extends State<DnsTools> {
         .map((e) => e['address'])
         .toSet();
     final disabled = testing || loading || changing;
+    final expressive = isExpressive(context);
+    final p = appColors(context);
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
         const WorkspaceTitle(
           'Подобрать DNS',
-          subtitle: 'Два прохода по трём доменам. Сравниваем время ответа DNS, а не скорость скачивания.',
+          subtitle:
+              'Сравним время ответа DNS по шести запросам к трём доменам.',
         ),
-        const SizedBox(height: 14),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SvoiIcon(
-              LucideIcons.network,
-              color: appColors(context).accent,
-              size: 17,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                vpnRunning
-                    ? 'VPN включён. Результат зависит от маршрутов и настроек DNS в TUN.'
-                    : 'Текущая сеть Windows · VPN выключен',
-                style: TextStyle(color: appColors(context).muted, fontSize: 13),
+        if (vpnRunning || !expressive) ...[
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SvoiIcon(
+                LucideIcons.network,
+                color: appColors(context).accent,
+                size: 17,
               ),
-            ),
-          ],
-        ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  vpnRunning
+                      ? 'VPN включён. Результат зависит от маршрутов и настроек DNS в TUN.'
+                      : 'Текущая сеть Windows · VPN выключен',
+                  style: TextStyle(
+                    color: appColors(context).muted,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         Wrap(
           spacing: 12,
@@ -313,12 +321,13 @@ class _DnsToolsState extends State<DnsTools> {
                   : disabled || candidates.isEmpty
                   ? null
                   : benchmark,
-              icon: SvoiIcon(testing ? Icons.stop : Icons.speed),
+              icon: SvoiIcon(testing ? Icons.stop : Icons.speed, size: 18),
               label: Text(testing ? 'Остановить' : 'Сравнить DNS'),
             ),
-            OutlinedButton(
+            OutlinedButton.icon(
               onPressed: disabled ? null : load,
-              child: const Text('Обновить адаптеры'),
+              icon: const SvoiIcon(LucideIcons.refreshCw, size: 16),
+              label: const Text('Обновить адаптеры'),
             ),
           ],
         ),
@@ -344,6 +353,12 @@ class _DnsToolsState extends State<DnsTools> {
             ),
           ),
         const SizedBox(height: 12),
+        if (expressive && candidates.isEmpty && !loading && error.isEmpty)
+          const _ToolNote(
+            'DNS-серверы не найдены. Проверьте подключение и обновите адаптеры.',
+            icon: Icons.dns_outlined,
+            center: true,
+          ),
         if (candidates.isNotEmpty)
           Panel(
             child: Column(
@@ -351,77 +366,112 @@ class _DnsToolsState extends State<DnsTools> {
               children: [
                 for (final candidate in candidates.entries) ...[
                   if (candidate.key != candidates.keys.first)
-                    const Divider(height: 26),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      SvoiIcon(
-                        winner == candidate.key
-                            ? LucideIcons.circleCheck
-                            : Icons.dns_outlined,
-                        size: 18,
-                        color: winner == candidate.key
-                            ? appColors(context).success
-                            : appColors(context).muted,
-                      ),
-                      Text(
-                        candidate.value,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        candidate.key,
-                        style: TextStyle(
-                          fontFamily: 'Consolas',
-                          fontSize: 13,
-                          color: appColors(context).muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (results[candidate.key] case final result?) ...[
-                    const SizedBox(height: 8),
-                    if (result['error'] != null)
-                      Text(
-                        result['error'].toString(),
-                        style: TextStyle(color: appColors(context).error),
-                      )
-                    else if (result['success'] == 0)
-                      Text(
-                        'Нет ответов · 0 из 6',
-                        style: TextStyle(color: appColors(context).error),
-                      )
+                    if (expressive)
+                      const SizedBox(height: 3)
                     else
-                      Text(
-                        'Медиана ${(result['medianMs'] as num).toStringAsFixed(1)} мс · максимум ${(result['worstMs'] as num).toStringAsFixed(1)} мс · ответов ${result['success']}/${result['total']}',
-                        style: TextStyle(color: appColors(context).muted),
-                      ),
-                    if (winner == candidate.key)
-                      Padding(
-                        padding: EdgeInsets.only(top: 6),
-                        child: Text(
-                          'Лучший результат этого теста',
-                          style: TextStyle(color: appColors(context).accent),
+                      const Divider(height: 26),
+                  Container(
+                    padding: expressive
+                        ? const EdgeInsets.symmetric(
+                            vertical: 12,
+                            horizontal: 14,
+                          )
+                        : EdgeInsets.zero,
+                    decoration: !expressive
+                        ? null
+                        : BoxDecoration(
+                            color: winner == candidate.key
+                                ? p.success.withValues(alpha: .09)
+                                : Color.lerp(p.canvas, p.surface, .35),
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(
+                                candidate.key == candidates.keys.first ? 17 : 6,
+                              ),
+                              bottom: Radius.circular(
+                                candidate.key == candidates.keys.last ? 17 : 6,
+                              ),
+                            ),
+                          ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            SvoiIcon(
+                              winner == candidate.key
+                                  ? LucideIcons.circleCheck
+                                  : Icons.dns_outlined,
+                              size: 18,
+                              color: winner == candidate.key
+                                  ? appColors(context).success
+                                  : appColors(context).muted,
+                            ),
+                            Text(
+                              candidate.value,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              candidate.key,
+                              style: TextStyle(
+                                fontFamily: 'Consolas',
+                                fontSize: 13,
+                                color: appColors(context).muted,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    if (public.contains(candidate.key) &&
-                        result['success'] == 6)
-                      TextButton(
-                        onPressed:
-                            disabled ||
-                                vpnRunning ||
-                                data['elevated'] != true ||
-                                selected.isEmpty
-                            ? null
-                            : () => change(address: candidate.key),
-                        child: const Text('Применить для адаптера'),
-                      ),
-                  ] else if (testing)
-                    Text(
-                      'Ожидает результата…',
-                      style: TextStyle(color: appColors(context).muted),
+                        if (results[candidate.key] case final result?) ...[
+                          const SizedBox(height: 8),
+                          if (result['error'] != null)
+                            Text(
+                              result['error'].toString(),
+                              style: TextStyle(color: appColors(context).error),
+                            )
+                          else if (result['success'] == 0)
+                            Text(
+                              'Нет ответов · 0 из 6',
+                              style: TextStyle(color: appColors(context).error),
+                            )
+                          else
+                            Text(
+                              'Медиана ${(result['medianMs'] as num).toStringAsFixed(1)} мс · максимум ${(result['worstMs'] as num).toStringAsFixed(1)} мс · ответов ${result['success']}/${result['total']}',
+                              style: TextStyle(color: appColors(context).muted),
+                            ),
+                          if (winner == candidate.key)
+                            Padding(
+                              padding: EdgeInsets.only(top: 6),
+                              child: Text(
+                                'Лучший результат этого теста',
+                                style: TextStyle(
+                                  color: appColors(context).accent,
+                                ),
+                              ),
+                            ),
+                          if (public.contains(candidate.key) &&
+                              result['success'] == 6)
+                            TextButton(
+                              onPressed:
+                                  disabled ||
+                                      vpnRunning ||
+                                      data['elevated'] != true ||
+                                      selected.isEmpty
+                                  ? null
+                                  : () => change(address: candidate.key),
+                              child: const Text('Применить для адаптера'),
+                            ),
+                        ] else if (testing)
+                          Text(
+                            'Ожидает результата…',
+                            style: TextStyle(color: appColors(context).muted),
+                          ),
+                      ],
                     ),
+                  ),
                 ],
               ],
             ),
@@ -451,7 +501,12 @@ class _DnsToolsState extends State<DnsTools> {
           ),
         const SizedBox(height: 12),
         Text(
-          'Изменится только DNS для IPv4. DoH, IPv6 и настройки VPN сохранятся. Для изменения отключите VPN и запустите SVOI от администратора.',
+          [
+            'Изменится только DNS для IPv4. Настройки DoH, IPv6 и VPN сохранятся.',
+            if (vpnRunning) 'Для изменения отключите VPN.',
+            if (data['elevated'] != true)
+              'Чтобы изменить DNS, запустите SVOI от администратора.',
+          ].join(' '),
           style: TextStyle(
             color: appColors(context).muted,
             fontSize: 12,

@@ -205,7 +205,12 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 SvoiIcon(icon, size: 18),
-                                if (labels || index == 7) ...[
+                                if (labels ||
+                                    (bounds.maxWidth >= 740 &&
+                                        index == widget.page &&
+                                        MediaQuery.textScalerOf(context)
+                                                .scale(14) <=
+                                            19)) ...[
                                   const SizedBox(width: 9),
                                   Text(label),
                                 ],

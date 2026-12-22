@@ -435,6 +435,7 @@ class SvoiController {
     if (!_closed && visible) notice.value = AppNotice(text, warning: warning);
   }
 
+  final probeCounts = ValueNotifier((0, 0));
   final probeProgress = ValueNotifier<String>('');
   final probing = ValueNotifier<bool>(false);
   final probes = <String, ValueNotifier<ProbeState>>{};
@@ -1280,6 +1281,7 @@ class SvoiController {
       1,
       15,
     );
+    probeCounts.value = (0, list.length);
     probing.value = true;
     probeProgress.value =
         '0 из ${list.length} · до $parallel одновременно · лимит $timeout с';
@@ -1339,6 +1341,7 @@ class SvoiController {
         }
         if (generation == _probeGeneration) {
           done++;
+          probeCounts.value = (done, list.length);
           probeProgress.value =
               '$done из ${list.length} · GET через профиль · до $parallel одновременно · лимит $timeout с';
         }

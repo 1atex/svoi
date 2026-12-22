@@ -20,6 +20,8 @@ class _ZapretPageState extends State<ZapretPage> {
         c: widget.c,
         path: 'zapret',
         builder: (context, z, acting, act) {
+          final expressive = isExpressive(context);
+          final logs = (z['logs'] as List? ?? []).join('\n');
           final strategies = List<String>.from(z['strategies'] ?? []);
           final current =
               z['running'] == true && strategies.contains(z['strategy'])
@@ -182,37 +184,62 @@ class _ZapretPageState extends State<ZapretPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            SvoiIcon(
-                              running && !checking
-                                  ? LucideIcons.shieldCheck
-                                  : LucideIcons.shield,
-                              size: 19,
-                              color: running && !checking
-                                  ? appColors(context).success
-                                  : appColors(context).muted,
-                            ),
-                            const SizedBox(width: 9),
-                            const Expanded(
-                              child: Text(
-                                'Стратегия обхода',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
+                        if (expressive)
+                          _ToolHeading(
+                            'Стратегия обхода',
+                            running && !checking
+                                ? LucideIcons.shieldCheck
+                                : LucideIcons.shield,
+                            color: running && !checking
+                                ? appColors(context).success
+                                : null,
+                          )
+                        else
+                          Row(
+                            children: [
+                              SvoiIcon(
+                                running && !checking
+                                    ? LucideIcons.shieldCheck
+                                    : LucideIcons.shield,
+                                size: 19,
+                                color: running && !checking
+                                    ? appColors(context).success
+                                    : appColors(context).muted,
+                              ),
+                              const SizedBox(width: 9),
+                              const Expanded(
+                                child: Text(
+                                  'Стратегия обхода',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
                         const SizedBox(height: 16),
                         if (running && current != null)
-                          SelectableText(
-                            current,
-                            style: TextStyle(
-                              fontFamily: 'Consolas',
-                              fontSize: 15,
-                              color: appColors(context).ink,
+                          Container(
+                            decoration: !expressive
+                                ? null
+                                : BoxDecoration(
+                                    color: appColors(context).canvas,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                            padding: expressive
+                                ? const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 13,
+                                  )
+                                : EdgeInsets.zero,
+                            child: SelectableText(
+                              current,
+                              style: TextStyle(
+                                fontFamily: 'Consolas',
+                                fontSize: 15,
+                                color: appColors(context).ink,
+                              ),
                             ),
                           )
                         else
@@ -297,15 +324,17 @@ class _ZapretPageState extends State<ZapretPage> {
                               ),
                             ),
                           ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Автозапуск при входе в Windows — в разделе «Автоматизация».',
-                          style: TextStyle(
-                            color: appColors(context).muted,
-                            fontSize: 12,
-                            height: 1.5,
+                        if (!expressive) ...[
+                          const SizedBox(height: 16),
+                          Text(
+                            'Автозапуск при входе в Windows — в разделе «Автоматизация».',
+                            style: TextStyle(
+                              color: appColors(context).muted,
+                              fontSize: 12,
+                              height: 1.5,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -315,15 +344,23 @@ class _ZapretPageState extends State<ZapretPage> {
                       children: [
                         Row(
                           children: [
-                            const Expanded(
-                              child: Text(
-                                'Установка и обновления',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
+                            if (expressive)
+                              const Expanded(
+                                child: _ToolHeading(
+                                  'Установка и обновления',
+                                  LucideIcons.download,
+                                ),
+                              )
+                            else
+                              const Expanded(
+                                child: Text(
+                                  'Установка и обновления',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
                             if (installed)
                               TextButton.icon(
                                 onPressed: working
@@ -424,13 +461,19 @@ class _ZapretPageState extends State<ZapretPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'Что проверить',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                        if (expressive)
+                          const _ToolHeading(
+                            'Что проверить',
+                            LucideIcons.activity,
+                          )
+                        else
+                          const Text(
+                            'Что проверить',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
                         const SizedBox(height: 12),
                         RadioGroup<String>(
                           groupValue: kind,
@@ -642,43 +685,77 @@ class _ZapretPageState extends State<ZapretPage> {
                     children: [
                       Row(
                         children: [
-                          const Expanded(
-                            child: Text(
-                              'Журнал zapret',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
+                          if (expressive)
+                            const Expanded(
+                              child: _ToolHeading(
+                                'Журнал zapret',
+                                LucideIcons.scrollText,
+                              ),
+                            )
+                          else
+                            const Expanded(
+                              child: Text(
+                                'Журнал zapret',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
-                          ),
                           TextButton.icon(
-                            onPressed: () => Clipboard.setData(
-                              ClipboardData(
-                                text: (z['logs'] as List? ?? []).join('\n'),
-                              ),
-                            ),
+                            onPressed: logs.isEmpty
+                                ? null
+                                : () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: logs),
+                                    );
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Журнал скопирован'),
+                                        ),
+                                      );
+                                    }
+                                  },
                             icon: const SvoiIcon(LucideIcons.copy, size: 15),
                             label: const Text('Копировать'),
                           ),
                         ],
                       ),
                       const SizedBox(height: 14),
-                      SizedBox(
-                        height: 360,
-                        child: SingleChildScrollView(
-                          child: SelectableText(
-                            (z['logs'] as List? ?? []).isEmpty
-                                ? 'Сообщений пока нет.'
-                                : (z['logs'] as List).join('\n'),
-                            style: TextStyle(
-                              fontFamily: 'Consolas',
-                              fontSize: 12,
-                              color: appColors(context).muted,
-                              height: 1.6,
+                      if (expressive && logs.isEmpty)
+                        const _ToolNote(
+                          'Сообщений пока нет.',
+                          icon: LucideIcons.scrollText,
+                          center: true,
+                        )
+                      else
+                        Container(
+                          height: 360,
+                          padding: expressive
+                              ? const EdgeInsets.all(14)
+                              : EdgeInsets.zero,
+                          decoration: expressive
+                              ? BoxDecoration(
+                                  color: appColors(context).canvas,
+                                  borderRadius: BorderRadius.circular(16),
+                                )
+                              : null,
+                          child: SingleChildScrollView(
+                            primary: false,
+                            child: SelectableText(
+                              logs.isEmpty ? 'Сообщений пока нет.' : logs,
+                              style: TextStyle(
+                                fontFamily: 'Consolas',
+                                fontSize: 12.5,
+                                color: appColors(context).ink,
+                                height: 1.55,
+                              ),
                             ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -763,12 +840,17 @@ class _ZapretPageState extends State<ZapretPage> {
         children: [
           Row(
             children: [
-              const Expanded(
-                child: Text(
-                  'Результаты',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              if (isExpressive(context))
+                const Expanded(
+                  child: _ToolHeading('Результаты', LucideIcons.layers),
+                )
+              else
+                const Expanded(
+                  child: Text(
+                    'Результаты',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
                 ),
-              ),
               if (results.isNotEmpty)
                 IconButton(
                   tooltip: 'Сохранить полный отчёт',
@@ -783,7 +865,20 @@ class _ZapretPageState extends State<ZapretPage> {
                 ),
             ],
           ),
-          if (results.isEmpty)
+          if (results.isEmpty && isExpressive(context))
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: _ToolNote(
+                job['busy'] == true
+                    ? 'Ждём первые ответы…'
+                    : sweep
+                    ? 'Сначала сравним число доступных сайтов, затем количество успешных запросов и время ответа.'
+                    : 'Здесь появятся ответы сайтов и время запроса.',
+                icon: LucideIcons.activity,
+                center: true,
+              ),
+            )
+          else if (results.isEmpty)
             Padding(
               padding: EdgeInsets.symmetric(vertical: 22),
               child: Text(
@@ -827,7 +922,10 @@ class _ZapretPageState extends State<ZapretPage> {
                 height: (visible.length * 68.0).clamp(68.0, 340.0),
                 child: ListView.builder(
                   itemCount: visible.length,
-                  itemExtent: 68,
+                  primary: false,
+                  itemExtent: MediaQuery.textScalerOf(context).scale(14) > 16
+                      ? null
+                      : 68,
                   itemBuilder: (context, index) {
                     final r = visible[index], ok = r['state'] == 'ok';
                     final title = '${r['target'] ?? ''}'.trim().isNotEmpty

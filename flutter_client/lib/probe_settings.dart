@@ -61,13 +61,13 @@ class _ProbeSettingsPanelState extends State<ProbeSettingsPanel> {
       final locked = widget.c.busy.value || widget.c.probing.value;
       return Section(
         'Проверка задержки',
-        subtitle: 'GET-запрос через выбранный профиль. Результат показывает доступность тестового адреса, а не всего интернета или DNS в TUN.',
+        subtitle: 'SVOI измеряет время ответа тестового адреса через выбранный сервер.',
         children: [
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             title: const Text('Адрес проверки из подписки'),
             subtitle: const Text(
-              'Для задержки и проверки соединения. Если провайдер не указал адрес, используется URL ниже.',
+              'Если провайдер не указал адрес, SVOI использует запасной URL.',
             ),
             value: useProviderUrl,
             onChanged: locked
@@ -77,6 +77,7 @@ class _ProbeSettingsPanelState extends State<ProbeSettingsPanel> {
                     saved = false;
                   }),
           ),
+          const SizedBox(height: 12),
           Form(
             key: form,
             child: TextFormField(
@@ -87,6 +88,10 @@ class _ProbeSettingsPanelState extends State<ProbeSettingsPanel> {
               keyboardType: TextInputType.url,
               autovalidateMode: AutovalidateMode.onUserInteraction,
               decoration: InputDecoration(
+                prefixIcon: isExpressive(context)
+                    ? const SvoiIcon(LucideIcons.globe, size: 17)
+                    : null,
+                errorMaxLines: 3,
                 labelText: useProviderUrl ? 'Запасной URL' : 'Тестовый URL',
                 hintText: 'https://example.org/generate_204',
               ),
@@ -118,6 +123,17 @@ class _ProbeSettingsPanelState extends State<ProbeSettingsPanel> {
                 'HiCloud': 'http://connectivitycheck.platform.hicloud.com/generate_204',
               }.entries)
                 TextButton(
+                  style: isExpressive(context)
+                      ? TextButton.styleFrom(
+                          backgroundColor: url.text == preset.value
+                              ? appColors(context).selected
+                              : appColors(context).raised,
+                          foregroundColor: url.text == preset.value
+                              ? appColors(context).accent
+                              : appColors(context).muted,
+                          minimumSize: const Size(84, 34),
+                        )
+                      : null,
                   onPressed: locked
                       ? null
                       : () => setState(() {
@@ -129,52 +145,70 @@ class _ProbeSettingsPanelState extends State<ProbeSettingsPanel> {
             ],
           ),
           const SizedBox(height: 16),
-          Wrap(
-            spacing: 16,
-            runSpacing: 16,
-            children: [
-              SizedBox(
-                width: 240,
-                child: DropdownButtonFormField<int>(
-                  key: ValueKey('probe-timeout-$timeout'),
-                  initialValue: timeout,
-                  decoration: const InputDecoration(labelText: 'Тайм-аут'),
-                  items: [
-                    for (var i = 1; i <= 15; i++)
-                      DropdownMenuItem(value: i, child: Text('$i с')),
-                  ],
-                  onChanged: locked
-                      ? null
-                      : (v) => setState(() {
-                          timeout = v!;
-                          saved = false;
-                        }),
-                ),
-              ),
-              SizedBox(
-                width: 240,
-                child: DropdownButtonFormField<int>(
-                  key: ValueKey('probe-parallel-$parallel'),
-                  initialValue: parallel,
-                  decoration: const InputDecoration(labelText: 'Одновременно'),
-                  items: [
-                    for (var i = 1; i <= 10; i++)
-                      DropdownMenuItem(value: i, child: Text('$i')),
-                  ],
-                  onChanged: locked
-                      ? null
-                      : (v) => setState(() {
-                          parallel = v!;
-                          saved = false;
-                        }),
-                ),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, bounds) {
+              final width = isExpressive(context)
+                  ? bounds.maxWidth >=
+                            MediaQuery.textScalerOf(context).scale(440)
+                        ? (bounds.maxWidth - 16) / 2
+                        : bounds.maxWidth
+                  : 240.0;
+              return Wrap(
+                spacing: 16,
+                runSpacing: 16,
+                children: [
+                  SizedBox(
+                    width: width,
+                    child: DropdownButtonFormField<int>(
+                      key: ValueKey('probe-timeout-$timeout'),
+                      isExpanded: true,
+                      initialValue: timeout,
+                      decoration: const InputDecoration(labelText: 'Тайм-аут'),
+                      items: [
+                        for (var i = 1; i <= 15; i++)
+                          DropdownMenuItem(value: i, child: Text('$i с')),
+                      ],
+                      onChanged: locked
+                          ? null
+                          : (v) => setState(() {
+                              timeout = v!;
+                              saved = false;
+                            }),
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: DropdownButtonFormField<int>(
+                      key: ValueKey('probe-parallel-$parallel'),
+                      isExpanded: true,
+                      initialValue: parallel,
+                      decoration: const InputDecoration(
+                        labelText: 'Одновременно',
+                      ),
+                      items: [
+                        for (var i = 1; i <= 10; i++)
+                          DropdownMenuItem(value: i, child: Text('$i')),
+                      ],
+                      onChanged: locked
+                          ? null
+                          : (v) => setState(() {
+                              parallel = v!;
+                              saved = false;
+                            }),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 12),
           Text(
-            'Тайм-аут отсчитывается после готовности ядра; подготовка занимает до 5 с. Больше одновременных проверок — выше нагрузка; для большинства ПК достаточно 4. TCP-тест остаётся в меню сервера с лимитом 2 с.',
-            style: TextStyle(color: appColors(context).muted, height: 1.5),
+            'Отсчёт начинается после запуска ядра. Обычно достаточно 4 одновременных проверок. Тест TCP доступен в меню сервера.',
+            style: TextStyle(
+              color: appColors(context).muted,
+              fontSize: 12.5,
+              height: 1.45,
+            ),
           ),
           const SizedBox(height: 16),
           Wrap(
@@ -191,9 +225,25 @@ class _ProbeSettingsPanelState extends State<ProbeSettingsPanel> {
                   'Дождитесь проверки или остановите её в списке серверов.',
                 )
               else if (saved)
-                Text(
-                  'Настройки сохранены',
-                  style: TextStyle(color: appColors(context).accent),
+                Semantics(
+                  liveRegion: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SvoiIcon(
+                        LucideIcons.circleCheck,
+                        size: 16,
+                        color: appColors(context).success,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'Настройки сохранены',
+                          style: TextStyle(color: appColors(context).success),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
             ],
           ),

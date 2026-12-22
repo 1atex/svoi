@@ -39,35 +39,55 @@ class TelegramProxyPanel extends StatelessWidget {
         c: c,
         path: 'tg-proxy',
         builder: (context, data, acting, act) {
+          final expressive = isExpressive(context);
           final running = data['running'] == true;
+          final version = data['version']?.toString().trim() ?? '';
           final installed = data['installed'] == true;
           final link = data['link']?.toString() ?? '';
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  SvoiIcon(
-                    Icons.telegram,
-                    size: 24,
-                    color: appColors(context).accent,
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'tg-ws-proxy · Flowseal',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+              if (expressive)
+                _ToolHeading(
+                  'tg-ws-proxy · Flowseal',
+                  Icons.telegram,
+                  action: Text(
+                    running ? 'Работает' : 'Остановлен',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: running
+                          ? appColors(context).success
+                          : appColors(context).muted,
                     ),
                   ),
-                  StatusPill(
-                    running ? 'Работает' : 'Остановлен',
-                    active: running,
-                  ),
-                ],
-              ),
+                )
+              else
+                Row(
+                  children: [
+                    SvoiIcon(
+                      Icons.telegram,
+                      size: 24,
+                      color: appColors(context).accent,
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'tg-ws-proxy · Flowseal',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    StatusPill(
+                      running ? 'Работает' : 'Остановлен',
+                      active: running,
+                    ),
+                  ],
+                ),
               const SizedBox(height: 12),
               Text(
-                'Локальный прокси для Telegram Desktop. Запустите его и подтвердите подключение в Telegram. Работает отдельно от zapret и VPN.',
+                running
+                    ? 'Откройте Telegram Desktop и подтвердите подключение к прокси.'
+                    : 'Локальный прокси для Telegram Desktop работает независимо от zapret и VPN.',
                 style: TextStyle(color: appColors(context).muted, height: 1.5),
               ),
               const SizedBox(height: 14),
@@ -77,6 +97,12 @@ class TelegramProxyPanel extends StatelessWidget {
                 children: [
                   FilledButton.icon(
                     key: const ValueKey('tg-proxy-power'),
+                    style: expressive && running
+                        ? FilledButton.styleFrom(
+                            backgroundColor: appColors(context).raised,
+                            foregroundColor: appColors(context).ink,
+                          )
+                        : null,
                     onPressed: acting || !installed
                         ? null
                         : () => act(running ? 'stop' : 'start', null),
@@ -93,6 +119,13 @@ class TelegramProxyPanel extends StatelessWidget {
                     ),
                   ),
                   OutlinedButton.icon(
+                    style: expressive && running && !acting && link.isNotEmpty
+                        ? OutlinedButton.styleFrom(
+                            backgroundColor: appColors(context).accent,
+                            foregroundColor: appColors(context).onAccent,
+                            side: BorderSide.none,
+                          )
+                        : null,
                     onPressed: running && !acting && link.isNotEmpty
                         ? () => openTelegram(context, link)
                         : null,
@@ -121,7 +154,7 @@ class TelegramProxyPanel extends StatelessWidget {
               Text(
                 running
                     ? 'Прокси доступен, пока открыт SVOI, в том числе в трее.'
-                    : 'Если прокси уже добавлен в Telegram, после остановки отключите его в настройках Telegram.',
+                    : 'После остановки отключите этот прокси и в настройках Telegram.',
                 style: TextStyle(fontSize: 12, color: appColors(context).muted),
               ),
               if (!installed)
@@ -147,44 +180,66 @@ class TelegramProxyPanel extends StatelessWidget {
                     onPressed: running || acting
                         ? null
                         : () async {
-                            final input = TextEditingController(
-                              text: '${data['port'] ?? 1443}',
-                            );
+                            final form = GlobalKey<FormState>();
+                            var current = '${data['port'] ?? 1443}';
                             final port = await showDialog<int>(
                               context: context,
-                              builder: (dialog) => AlertDialog(
-                                title: const SheetTitle(
-                                  'Порт Telegram-прокси',
-                                  LucideIcons.network,
-                                ),
-                                content: TextField(
-                                  controller: input,
-                                  keyboardType: TextInputType.number,
-                                  decoration: const InputDecoration(
-                                    labelText: 'От 1024 до 65535',
-                                    helperText: 'После изменения повторно подключите Telegram.',
+                              builder: (dialog) {
+                                void submit() {
+                                  if (form.currentState!.validate()) {
+                                    Navigator.pop(dialog, int.parse(current));
+                                  }
+                                }
+
+                                return AlertDialog(
+                                  scrollable: true,
+                                  title: const SheetTitle(
+                                    'Порт Telegram-прокси',
+                                    LucideIcons.network,
                                   ),
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(dialog),
-                                    child: const Text('Отмена'),
+                                  content: Form(
+                                    key: form,
+                                    child: TextFormField(
+                                      autofocus: true,
+                                      initialValue: current,
+                                      onChanged: (value) =>
+                                          current = value.trim(),
+                                      onFieldSubmitted: (_) => submit(),
+                                      keyboardType: TextInputType.number,
+                                      autovalidateMode:
+                                          AutovalidateMode.onUserInteraction,
+                                      validator: (value) {
+                                        final parsed = int.tryParse(
+                                          value?.trim() ?? '',
+                                          radix: 10,
+                                        );
+                                        return parsed != null &&
+                                                parsed >= 1024 &&
+                                                parsed <= 65535
+                                            ? null
+                                            : 'Введите число от 1024 до 65535';
+                                      },
+                                      decoration: const InputDecoration(
+                                        labelText: 'Порт',
+                                        helperText: 'После изменения повторно подключите Telegram.',
+                                        helperMaxLines: 2,
+                                        errorMaxLines: 2,
+                                      ),
+                                    ),
                                   ),
-                                  TextButton(
-                                    onPressed: () {
-                                      final value = int.tryParse(input.text);
-                                      if (value != null &&
-                                          value >= 1024 &&
-                                          value <= 65535) {
-                                        Navigator.pop(dialog, value);
-                                      }
-                                    },
-                                    child: const Text('Сохранить'),
-                                  ),
-                                ],
-                              ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(dialog),
+                                      child: const Text('Отмена'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: submit,
+                                      child: const Text('Сохранить'),
+                                    ),
+                                  ],
+                                );
+                              },
                             );
-                            input.dispose();
                             if (port != null) {
                               await act('config', {'port': port});
                             }
@@ -206,7 +261,11 @@ class TelegramProxyPanel extends StatelessWidget {
                               (data['logs'] as List? ?? []).isEmpty
                                   ? 'Журнал пока пуст.'
                                   : (data['logs'] as List).join('\n'),
-                              style: const TextStyle(fontSize: 12),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontFamily: 'Consolas',
+                                height: 1.55,
+                              ),
                             ),
                           ),
                         ),
@@ -225,14 +284,20 @@ class TelegramProxyPanel extends StatelessWidget {
                       'openExternal',
                       'https://github.com/Flowseal/tg-ws-proxy',
                     ),
-                    child: Text('О проекте · ${data['version'] ?? ''}'),
+                    child: Text(
+                      version.isEmpty ? 'О проекте' : 'О проекте · $version',
+                    ),
                   ),
                 ],
               ),
-              Text(
-                'Встроен в SVOI и обновляется вместе с приложением.',
-                style: TextStyle(fontSize: 11, color: appColors(context).muted),
-              ),
+              if (!expressive)
+                Text(
+                  'Встроен в SVOI и обновляется вместе с приложением.',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: appColors(context).muted,
+                  ),
+                ),
             ],
           );
         },

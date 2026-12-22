@@ -35,6 +35,7 @@ class SpeedChart extends StatelessWidget {
     final down = points(row['downloadSamples']),
         up = points(row['uploadSamples']);
     final empty = down.isEmpty && up.isEmpty;
+    final expressive = isExpressive(context);
     var maxX = 4.0;
     for (final point in [...down, ...up]) {
       if (point.dx > maxX) maxX = point.dx;
@@ -45,10 +46,15 @@ class SpeedChart extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            'СКОРОСТЬ ПО ВРЕМЕНИ',
-            style: TextStyle(color: p.muted, fontSize: 10, letterSpacing: 1.1),
-          ),
+          if (!expressive)
+            Text(
+              'СКОРОСТЬ ПО ВРЕМЕНИ',
+              style: TextStyle(
+                color: p.muted,
+                fontSize: 10,
+                letterSpacing: 1.1,
+              ),
+            ),
           const SizedBox(height: 12),
           SizedBox(
             height: 140,
@@ -69,6 +75,7 @@ class SpeedChart extends StatelessWidget {
                       maxY,
                       maxX,
                       p,
+                      expressive,
                       Theme.of(context).textTheme.bodySmall ??
                           const TextStyle(fontFamily: 'Segoe UI'),
                     ),
@@ -123,11 +130,13 @@ class _SpeedPainter extends CustomPainter {
     this.maxY,
     this.maxX,
     this.p,
+    this.expressive,
     this.textStyle,
   );
   final List<Offset> down, up;
   final double maxY, maxX;
   final SvoiColors p;
+  final bool expressive;
   final TextStyle textStyle;
   @override
   void paint(Canvas canvas, Size size) {
@@ -143,6 +152,7 @@ class _SpeedPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, position);
+      tp.dispose();
     }
 
     final grid = Paint()
@@ -184,6 +194,24 @@ class _SpeedPainter extends CustomPainter {
           }
         }
       } else {
+        if (expressive && points.length > 1) {
+          final fill = Path.from(path)
+            ..lineTo(map(points.last).dx, height)
+            ..lineTo(map(points.first).dx, height)
+            ..close();
+          canvas.drawPath(
+            fill,
+            Paint()
+              ..shader = LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  color.withValues(alpha: .21),
+                  color.withValues(alpha: .01),
+                ],
+              ).createShader(Rect.fromLTWH(left, 0, width, height)),
+          );
+        }
         canvas.drawPath(path, paint);
       }
       canvas.drawCircle(map(points.last), 3, Paint()..color = color);
@@ -195,6 +223,8 @@ class _SpeedPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SpeedPainter old) =>
+      old.expressive != expressive ||
+      old.textStyle != textStyle ||
       old.down != down ||
       old.up != up ||
       old.maxY != maxY ||

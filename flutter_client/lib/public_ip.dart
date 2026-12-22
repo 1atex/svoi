@@ -40,7 +40,7 @@ class _PublicIPLineState extends State<PublicIPLine> {
           : 'IP изменился';
       return Tooltip(
         message:
-            'Внешний IP запроса SVOI к api64.ipify.org. При маршрутизации по приложениям и сайтам другие запросы могут иметь другой IP.${previous == null ? '' : '\nДо подключения: $previous'}',
+            '${ip == null ? '' : '$ip\n'}Внешний IP запроса SVOI к api64.ipify.org. При маршрутизации по приложениям и сайтам другие запросы могут иметь другой IP.${previous == null ? '' : '\nДо подключения: $previous'}',
         child: Row(
           children: [
             SvoiIcon(
@@ -61,7 +61,7 @@ class _PublicIPLineState extends State<PublicIPLine> {
                               ? 'Определяем внешний IP…'
                               : 'IP не определён'
                         : 'IP · $ip',
-                    maxLines: 1,
+                    maxLines: ip == null ? 1 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12),
                   ),
@@ -77,11 +77,22 @@ class _PublicIPLineState extends State<PublicIPLine> {
             ),
             if (ip != null)
               IconButton(
+                visualDensity: VisualDensity.compact,
                 tooltip: 'Скопировать IP',
-                onPressed: () => Clipboard.setData(ClipboardData(text: ip)),
+                onPressed: () async {
+                  try {
+                    await Clipboard.setData(ClipboardData(text: ip));
+                    if (mounted) c.notify('IP скопирован');
+                  } on PlatformException {
+                    if (mounted) {
+                      c.notify('Не удалось скопировать IP', warning: true);
+                    }
+                  }
+                },
                 icon: const SvoiIcon(LucideIcons.copy, size: 15),
               ),
             IconButton(
+              visualDensity: VisualDensity.compact,
               tooltip: 'Обновить IP',
               onPressed: switching || busy ? null : c.refreshPublicIP,
               icon: busy

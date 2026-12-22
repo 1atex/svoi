@@ -168,6 +168,7 @@ class DesktopLibrary extends StatefulWidget {
 class _DesktopLibraryState extends State<DesktopLibrary> {
   final search = TextEditingController();
   final collapsed = <String>{};
+  final _filteredCollapsed = <String>{};
   String query = '';
   bool favoritesOnly = false, byLatency = false;
 
@@ -204,31 +205,27 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
           ),
           latency: byLatency,
         );
-        final knownSources = c.subscriptions.value
-            .map((s) => s['id'].toString())
-            .toSet();
-        final groups =
-            <(String, String, List<ServerEntry>, Map<String, dynamic>?)>[
-              for (final source in c.subscriptions.value)
-                (
-                  'source:${source['id']}',
-                  subscriptionDisplayName(source),
-                  filtered
-                      .where((s) => s.json['subscriptionId'] == source['id'])
-                      .toList(),
-                  source,
-                ),
-              (
-                'imported',
-                'Другие конфигурации',
-                filtered
-                    .where(
-                      (s) => !knownSources.contains(s.json['subscriptionId']),
-                    )
-                    .toList(),
-                null,
-              ),
-            ];
+        final showMatches = query.isNotEmpty || favoritesOnly;
+        final folded = showMatches ? _filteredCollapsed : collapsed;
+        final bySource = <String, List<ServerEntry>>{
+          for (final source in c.subscriptions.value)
+            source['id'].toString(): [],
+        };
+        final imported = <ServerEntry>[];
+        for (final node in filtered) {
+          (bySource[node.json['subscriptionId']] ?? imported).add(node);
+        }
+        final knownSources = bySource.keys;
+        final groups = [
+          for (final source in c.subscriptions.value)
+            (
+              'source:${source['id']}',
+              subscriptionDisplayName(source),
+              bySource[source['id'].toString()]!,
+              source,
+            ),
+          ('imported', 'Другие конфигурации', imported, null),
+        ];
         final rows = <Object>[];
         for (final group in groups) {
           if (group.$3.isEmpty &&
@@ -236,10 +233,24 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
             continue;
           }
           rows.add(group);
-          if (!collapsed.contains(group.$1) || query.isNotEmpty) {
+          if (!folded.contains(group.$1)) {
             rows.addAll(group.$3);
           }
         }
+        final visibleGroups = groups
+            .where((g) => g.$3.isNotEmpty)
+            .map((g) => g.$1)
+            .toList();
+        final allCollapsed = visibleGroups.every(folded.contains);
+        final expressive = isExpressive(context);
+        final p = appColors(context);
+        void toggleGroups() => setState(() {
+          if (allCollapsed) {
+            folded.removeAll(visibleGroups);
+          } else {
+            folded.addAll(visibleGroups);
+          }
+        });
         return Padding(
           padding: EdgeInsets.fromLTRB(18, tight ? 9 : 16, 5, tight ? 2 : 8),
           child: Column(
@@ -256,12 +267,16 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                           child: ConnectionSearch(
                             focusNode: widget.searchFocus,
                             controller: search,
-                            onChanged: (value) => setState(
-                              () => query = value.trim().toLowerCase(),
-                            ),
+                            onChanged: (value) => setState(() {
+                              query = value.trim().toLowerCase();
+                              _filteredCollapsed.clear();
+                            }),
                             onClear: () {
                               search.clear();
-                              setState(() => query = '');
+                              setState(() {
+                                query = '';
+                                _filteredCollapsed.clear();
+                              });
                             },
                           ),
                         ),
@@ -278,16 +293,12 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                       ],
                     ),
                     SizedBox(height: tight ? 0 : 6),
-                    Wrap(
-                      alignment: WrapAlignment.start,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
+                    Row(
                       children: [
                         if (MediaQuery.sizeOf(context).width >= 930 &&
                             MediaQuery.textScalerOf(context).scale(14) <= 18)
                           Padding(
-                            padding: const EdgeInsets.only(right: 8),
+                            padding: const EdgeInsets.only(right: 14),
                             child: Text(
                               'Серверы',
                               style: TextStyle(
@@ -301,54 +312,83 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                             ),
                           ),
                         FilterChip(
+                          showCheckmark: false,
+                          selectedColor: p.selected,
                           side: BorderSide.none,
                           backgroundColor: isExpressive(context)
                               ? appColors(context).raised
                               : Colors.transparent,
                           label: const Text('Избранные'),
-                          avatar: const SvoiIcon(LucideIcons.star, size: 14),
+                          avatar: SvoiIcon(
+                            LucideIcons.star,
+                            size: 15,
+                            color: favoritesOnly ? p.accent : p.muted,
+                          ),
+                          labelStyle: TextStyle(
+                            color: favoritesOnly ? p.accent : p.ink,
+                            fontSize: 12,
+                          ),
                           selected: favoritesOnly,
-                          onSelected: (v) => setState(() => favoritesOnly = v),
+                          onSelected: (v) => setState(() {
+                            favoritesOnly = v;
+                            _filteredCollapsed.clear();
+                          }),
                         ),
+                        const SizedBox(width: 6),
                         FilterChip(
+                          showCheckmark: false,
+                          selectedColor: p.selected,
                           side: BorderSide.none,
                           backgroundColor: isExpressive(context)
                               ? appColors(context).raised
                               : Colors.transparent,
-                          avatar: const SvoiIcon(
+                          labelStyle: TextStyle(
+                            color: byLatency ? p.accent : p.ink,
+                            fontSize: 12,
+                          ),
+                          avatar: SvoiIcon(
                             LucideIcons.arrowDownUp,
+                            color: byLatency ? p.accent : p.muted,
                             size: 14,
                           ),
                           label: const Text('По задержке'),
                           selected: byLatency,
                           onSelected: (v) => setState(() => byLatency = v),
                         ),
-                        if (knownSources.length > 1 && query.isEmpty)
-                          TextButton.icon(
-                            icon: SvoiIcon(
-                              collapsed.length >= knownSources.length
-                                  ? LucideIcons.chevronDown
-                                  : LucideIcons.layers,
-                              size: 14,
-                            ),
-                            label: Text(
-                              knownSources.every(
-                                    (id) => collapsed.contains('source:$id'),
-                                  )
+                        const Spacer(),
+                        if (visibleGroups.length > 1)
+                          if (MediaQuery.sizeOf(context).width < 945 ||
+                              MediaQuery.textScalerOf(context).scale(14) > 16)
+                            IconButton(
+                              tooltip: allCollapsed
                                   ? 'Развернуть все'
                                   : 'Свернуть все',
+                              onPressed: toggleGroups,
+                              icon: SvoiIcon(
+                                allCollapsed
+                                    ? Icons.unfold_more
+                                    : Icons.unfold_less,
+                                size: 18,
+                              ),
+                            )
+                          else
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                foregroundColor: p.muted,
+                              ),
+                              onPressed: toggleGroups,
+                              icon: SvoiIcon(
+                                allCollapsed
+                                    ? Icons.unfold_more
+                                    : Icons.unfold_less,
+                                size: 17,
+                              ),
+                              label: Text(
+                                allCollapsed
+                                    ? 'Развернуть все'
+                                    : 'Свернуть все',
+                              ),
                             ),
-                            onPressed: () => setState(() {
-                              final keys = knownSources.map(
-                                (id) => 'source:$id',
-                              );
-                              if (keys.every(collapsed.contains)) {
-                                collapsed.removeAll(keys);
-                              } else {
-                                collapsed.addAll(keys);
-                              }
-                            }),
-                          ),
                       ],
                     ),
                     SizedBox(height: tight ? 0 : 6),
@@ -358,24 +398,59 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
               Expanded(
                 child: filtered.isEmpty && (query.isNotEmpty || favoritesOnly)
                     ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Серверы не найдены',
-                              style: TextStyle(color: appColors(context).muted),
-                            ),
-                            TextButton(
-                              onPressed: () {
-                                search.clear();
-                                setState(() {
-                                  query = '';
-                                  favoritesOnly = false;
-                                });
-                              },
-                              child: const Text('Сбросить фильтры'),
-                            ),
-                          ],
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (expressive) ...[
+                                SurfaceIcon(
+                                  favoritesOnly && query.isEmpty
+                                      ? LucideIcons.star
+                                      : LucideIcons.search,
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              Text(
+                                favoritesOnly && query.isEmpty
+                                    ? 'В избранном пока пусто'
+                                    : 'Серверы не найдены',
+                                style: TextStyle(
+                                  color: p.ink,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 16,
+                                ),
+                              ),
+                              if (expressive)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 6,
+                                    bottom: 10,
+                                  ),
+                                  child: Text(
+                                    favoritesOnly && query.isEmpty
+                                        ? 'Нажмите звезду рядом с сервером.'
+                                        : 'Попробуйте другую страну, название или протокол.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: p.muted,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              TextButton(
+                                onPressed: () {
+                                  search.clear();
+                                  setState(() {
+                                    query = '';
+                                    favoritesOnly = false;
+                                    _filteredCollapsed.clear();
+                                    byLatency = false;
+                                  });
+                                },
+                                child: const Text('Сбросить фильтры'),
+                              ),
+                            ],
+                          ),
                         ),
                       )
                     : ListView.builder(
@@ -430,12 +505,10 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                                 name: group.$2,
                                 source: group.$4,
                                 count: group.$3.length,
-                                collapsed:
-                                    collapsed.contains(group.$1) &&
-                                    query.isEmpty,
+                                collapsed: folded.contains(group.$1),
                                 onToggle: () => setState(() {
-                                  if (!collapsed.add(group.$1)) {
-                                    collapsed.remove(group.$1);
+                                  if (!folded.add(group.$1)) {
+                                    folded.remove(group.$1);
                                   }
                                 }),
                                 onRefresh:
@@ -485,69 +558,92 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Divider(),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            filtered.length == c.servers.value.length
-                                ? '${filtered.length} серверов'
-                                : '${filtered.length} из ${c.servers.value.length} серверов',
-                            style: TextStyle(
-                              color: appColors(context).muted,
-                              fontSize: 12,
+                    SizedBox(
+                      height: tight ? 42 : 50,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: ListenableBuilder(
+                              listenable: Listenable.merge([
+                                c.probeCounts,
+                                c.refreshProgress,
+                                c.refreshingSources,
+                              ]),
+                              builder: (context, _) {
+                                final (done, total) = c.probeCounts.value;
+                                final progress = c.probing.value && total > 0;
+                                final status = progress
+                                    ? 'Проверено $done из $total'
+                                    : c.refreshingSources.value.isNotEmpty &&
+                                          c.refreshProgress.value.isNotEmpty
+                                    ? c.refreshProgress.value
+                                    : filtered.length == c.servers.value.length
+                                    ? serverCount(filtered.length)
+                                    : '${filtered.length} из ${c.servers.value.length} серверов';
+                                return Row(
+                                  children: [
+                                    if (progress) ...[
+                                      SizedBox.square(
+                                        dimension: 16,
+                                        child: CircularProgressIndicator(
+                                          value: done / total,
+                                          strokeWidth: 2,
+                                          backgroundColor: p.edge,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                    ],
+                                    Flexible(
+                                      child: Text(
+                                        status,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: p.muted,
+                                          fontSize: 12,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                           ),
-                        ),
-                        TextButton.icon(
-                          onPressed: c.probing.value
-                              ? c.cancelProbes
-                              : c.connection.value['available'] == true &&
-                                    filtered.any((s) => s.availableForCore)
-                              ? () => c.probe(filtered)
-                              : null,
-                          icon: SvoiIcon(
-                            c.probing.value
-                                ? LucideIcons.square
-                                : LucideIcons.activity,
-                            size: 16,
-                          ),
-                          label: Text(
-                            c.probing.value
-                                ? 'Остановить'
-                                : 'Проверить задержку',
-                          ),
-                        ),
-                      ],
-                    ),
-                    ValueListenableBuilder(
-                      valueListenable: c.refreshProgress,
-                      builder: (context, value, _) => value.isEmpty
-                          ? const SizedBox.shrink()
-                          : Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                value,
-                                maxLines: 2,
-                                style: TextStyle(
-                                  color: appColors(context).muted,
-                                  fontSize: 11,
-                                ),
-                              ),
+                          TextButton.icon(
+                            style: expressive
+                                ? TextButton.styleFrom(
+                                    backgroundColor: p.selected,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                    ),
+                                    minimumSize: const Size(0, 36),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  )
+                                : null,
+                            onPressed: c.probing.value
+                                ? c.cancelProbes
+                                : c.connection.value['available'] == true &&
+                                      filtered.any((s) => s.availableForCore)
+                                ? () => c.probe(filtered)
+                                : null,
+                            icon: SvoiIcon(
+                              c.probing.value
+                                  ? LucideIcons.square
+                                  : LucideIcons.activity,
+                              size: 16,
                             ),
-                    ),
-                    ValueListenableBuilder(
-                      valueListenable: c.probeProgress,
-                      builder: (context, value, _) => value.isEmpty
-                          ? const SizedBox.shrink()
-                          : Text(
-                              value,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: appColors(context).muted,
-                                fontSize: 11,
-                              ),
+                            label: Text(
+                              c.probing.value
+                                  ? 'Остановить'
+                                  : 'Проверить задержку',
                             ),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -665,7 +761,7 @@ class DesktopServerRow extends StatelessWidget {
                             child: Padding(
                               padding: const EdgeInsets.all(3),
                               child: SvoiIcon(
-                                LucideIcons.check,
+                                active ? LucideIcons.power : LucideIcons.check,
                                 size: 13,
                                 color: p.onAccent,
                               ),
@@ -714,7 +810,7 @@ class DesktopServerRow extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                              if (favorite)
+                              if (favorite && !expressive)
                                 Padding(
                                   padding: const EdgeInsets.only(left: 8),
                                   child: SvoiIcon(
@@ -747,9 +843,10 @@ class DesktopServerRow extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (wide) const SizedBox(width: 12),
                     if (wide)
                       SizedBox(
-                        width: 146,
+                        width: expressive ? 136 : 146,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -762,7 +859,9 @@ class DesktopServerRow extends StatelessWidget {
                                 style: TextStyle(
                                   fontWeight: FontWeight.w600,
                                   fontSize: 12,
-                                  color: p.ink,
+                                  color: server.availableForCore
+                                      ? p.ink
+                                      : p.muted,
                                 ),
                               ),
                             ),
@@ -770,7 +869,9 @@ class DesktopServerRow extends StatelessWidget {
                               Text(
                                 info,
                                 style: TextStyle(
-                                  fontFamily: 'Consolas',
+                                  fontFamily: expressive
+                                      ? 'Segoe UI'
+                                      : 'Consolas',
                                   fontSize: 11,
                                   color: p.muted,
                                 ),
@@ -781,13 +882,38 @@ class DesktopServerRow extends StatelessWidget {
                         ),
                       ),
                     SizedBox(
-                      width: wide ? 92 : 72,
+                      width: wide ? (expressive ? 86 : 92) : 72,
                       child: ServerPingButton(
                         c: c,
                         server: server,
                         dense: true,
                       ),
                     ),
+                    if (expressive && server.availableForCore)
+                      IconButton(
+                        key: ValueKey('favorite-${server.id}'),
+                        tooltip: favorite
+                            ? 'Убрать из избранного'
+                            : 'В избранное',
+                        isSelected: favorite,
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(34, 36),
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () => c.toggleFavorite(server.id),
+                        icon: AnimatedSwitcher(
+                          duration: connectionMotion(context),
+                          transitionBuilder: (child, a) =>
+                              ScaleTransition(scale: a, child: child),
+                          child: SvoiIcon(
+                            favorite ? Icons.star_rounded : LucideIcons.star,
+                            key: ValueKey(favorite),
+                            size: favorite ? 20 : 16,
+                            color: favorite ? p.accent : p.muted,
+                          ),
+                        ),
+                      ),
                     PopupMenuButton<String>(
                       enabled: server.availableForCore,
                       tooltip: 'Действия сервера',
@@ -812,21 +938,31 @@ class DesktopServerRow extends StatelessWidget {
                             server.json['sourceProfileCore'] == null)
                           const PopupMenuItem(
                             value: 'nodes',
-                            child: Text('Создать отдельные узлы'),
+                            child: MenuLabel(
+                              LucideIcons.network,
+                              'Создать отдельные узлы',
+                            ),
                           ),
                         if (server.json['fullProfile'] != true &&
                             !server.usesQuic)
                           const PopupMenuItem(
                             value: 'tcp',
-                            child: Text('Проверить адрес · TCP'),
+                            child: MenuLabel(
+                              LucideIcons.activity,
+                              'Проверить адрес · TCP',
+                            ),
                           ),
                         const PopupMenuItem(
                           value: 'config',
-                          child: Text('Конфигурация'),
+                          child: MenuLabel(
+                            LucideIcons.fileCode,
+                            'Конфигурация',
+                          ),
                         ),
                         PopupMenuItem(
                           value: 'favorite',
-                          child: Text(
+                          child: MenuLabel(
+                            LucideIcons.star,
                             c.favorites.value.contains(server.id)
                                 ? 'Убрать из избранного'
                                 : 'В избранное',
@@ -898,7 +1034,7 @@ class DesktopConnection extends StatelessWidget {
                   excludeFromSemantics: true,
                   child: Text(
                     server?.country.title ?? 'Выберите сервер',
-                    maxLines: 1,
+                    maxLines: compact ? 1 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 16,
@@ -908,7 +1044,7 @@ class DesktopConnection extends StatelessWidget {
                 ),
                 Text(
                   server == null
-                      ? 'Выбранный сервер'
+                      ? 'Откройте список серверов'
                       : '${server.protocol}${pending ? ' · Для переключения' : ''}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -922,7 +1058,7 @@ class DesktopConnection extends StatelessWidget {
           ),
           IconButton(
             tooltip: 'Конфигурация сервера',
-            onPressed: server == null
+            onPressed: server == null || !server.availableForCore
                 ? null
                 : () => showConfig(context, c, server),
             icon: const SvoiIcon(LucideIcons.fileCode, size: 18),

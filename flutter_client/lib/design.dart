@@ -41,6 +41,40 @@ OutlinedBorder? segmentShape(
   );
 }
 
+String serverCount(int count) {
+  final suffix = switch (count % 100) {
+    >= 11 && <= 14 => 'серверов',
+    _ => switch (count % 10) {
+      1 => 'сервер',
+      2 || 3 || 4 => 'сервера',
+      _ => 'серверов',
+    },
+  };
+  return '$count $suffix';
+}
+
+class MenuLabel extends StatelessWidget {
+  const MenuLabel(this.icon, this.label, {super.key});
+  final IconData icon;
+  final String label;
+  @override
+  Widget build(BuildContext context) => isExpressive(context)
+      ? Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SvoiIcon(icon, size: 17, color: appColors(context).muted),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 13, color: appColors(context).ink),
+              ),
+            ),
+          ],
+        )
+      : Text(label);
+}
+
 class SurfaceIcon extends StatelessWidget {
   const SurfaceIcon(this.icon, {super.key, this.size = 20});
   final IconData icon;
@@ -307,7 +341,27 @@ class ModePicker extends StatelessWidget {
           key: ValueKey('mode-${c.mode.value}-${routing['mode']}'),
           initialValue: c.mode.value,
           isExpanded: true,
+          borderRadius: BorderRadius.circular(isExpressive(context) ? 18 : 10),
+          icon: const SvoiIcon(LucideIcons.chevronDown, size: 18),
           decoration: const InputDecoration(labelText: 'Что подключать'),
+          selectedItemBuilder: concise && isExpressive(context)
+              ? (_) => [
+                  for (final mode in [
+                    'tun',
+                    if (!Platform.isLinux) 'system',
+                    'local',
+                  ])
+                    Tooltip(
+                      message: modeLabel(mode, routing),
+                      child: Text(
+                        modeLabel(mode, routing),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                ]
+              : null,
           items: [
             DropdownMenuItem(
               value: 'tun',
@@ -369,7 +423,9 @@ class ModePicker extends StatelessWidget {
                 : null,
             icon: const SvoiIcon(LucideIcons.appWindow, size: 15),
             label: Text(
-              'Правила трафика · ${(c.preferences.value['directDomains'] as List? ?? []).length} сайтов напрямую',
+              concise && isExpressive(context)
+                  ? 'Правила трафика'
+                  : 'Правила трафика · ${(c.preferences.value['directDomains'] as List? ?? []).length} сайтов напрямую',
             ),
           ),
         ),

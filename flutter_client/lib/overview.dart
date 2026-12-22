@@ -263,7 +263,7 @@ class _ImportWelcomeState extends State<ImportWelcome> {
             ),
             const SizedBox(height: 10),
             Text(
-              'Вставьте ссылку от VPN-провайдера или импортируйте профиль SVOI. Серверы появятся здесь после добавления.',
+              'Вставьте HTTPS-ссылку от вашего провайдера. SVOI загрузит список серверов.',
               style: TextStyle(
                 color: appColors(context).muted,
                 height: 1.5,
@@ -282,6 +282,8 @@ class _ImportWelcomeState extends State<ImportWelcome> {
               decoration: InputDecoration(
                 labelText: 'Ссылка на подписку',
                 hintText: 'https://…',
+                errorMaxLines: 3,
+                prefixIcon: const SvoiIcon(LucideIcons.link, size: 17),
                 suffixIcon: IconButton(
                   tooltip: 'Вставить из буфера',
                   onPressed: busy
@@ -290,9 +292,17 @@ class _ImportWelcomeState extends State<ImportWelcome> {
                           final data = await Clipboard.getData(
                             Clipboard.kTextPlain,
                           );
-                          if (mounted && data?.text != null) {
-                            link.text = data!.text!.trim();
+                          if (!mounted) return;
+                          final value = data?.text?.trim() ?? '';
+                          if (value.isEmpty) {
+                            widget.c.notify(
+                              'В буфере обмена нет текста',
+                              warning: true,
+                            );
+                            return;
                           }
+                          link.text = value;
+                          form.currentState?.validate();
                         },
                   icon: const SvoiIcon(LucideIcons.clipboardPaste, size: 18),
                 ),
@@ -323,7 +333,7 @@ class _ImportWelcomeState extends State<ImportWelcome> {
               key: const ValueKey('welcome-import'),
               onPressed: busy ? null : () => importDialog(context, widget.c),
               icon: const SvoiIcon(LucideIcons.fileInput, size: 18),
-              label: const Text('Импортировать профиль / файл'),
+              label: const Text('Импортировать профиль'),
             ),
             if (widget.c.subscriptions.value.any(
               (s) => s['remote'] == true,
@@ -337,7 +347,7 @@ class _ImportWelcomeState extends State<ImportWelcome> {
             ],
             const SizedBox(height: 16),
             Text(
-              'Для импорта: код SVOI1, файл .svoi / JSON или ссылка на отдельный сервер.',
+              'Можно импортировать код SVOI1, файл .svoi или JSON, а также ссылку на отдельный сервер.',
               style: TextStyle(
                 color: appColors(context).muted,
                 fontSize: 11,

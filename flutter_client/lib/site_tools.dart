@@ -1,5 +1,84 @@
 part of 'main.dart';
 
+class _ToolHeading extends StatelessWidget {
+  const _ToolHeading(this.title, this.icon, {this.color, this.action});
+  final String title;
+  final IconData icon;
+  final Color? color;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = color ?? appColors(context).accent;
+    return Row(
+      children: [
+        AnimatedContainer(
+          duration: connectionMotion(context),
+          height: 36,
+          width: 36,
+          decoration: BoxDecoration(
+            color: tone.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          alignment: Alignment.center,
+          child: SvoiIcon(icon, color: tone, size: 19),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+          ),
+        ),
+        if (action != null) ...[const SizedBox(width: 6), action!],
+      ],
+    );
+  }
+}
+
+class _ToolNote extends StatelessWidget {
+  const _ToolNote(
+    this.text, {
+    this.icon = LucideIcons.info,
+    this.center = false,
+  });
+  final String text;
+  final IconData icon;
+  final bool center;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final color = p.muted;
+    final glyph = SvoiIcon(icon, color: color, size: center ? 24 : 16);
+    final label = Text(
+      text,
+      textAlign: center ? TextAlign.center : TextAlign.start,
+      style: TextStyle(color: color, fontSize: 12.5, height: 1.5),
+    );
+    return Container(
+      padding: EdgeInsets.symmetric(vertical: center ? 24 : 12, horizontal: 16),
+      decoration: BoxDecoration(
+        color: Color.lerp(p.canvas, p.surface, .35),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: center
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [glyph, const SizedBox(height: 10), label],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(padding: const EdgeInsets.only(top: 2), child: glyph),
+                const SizedBox(width: 10),
+                Expanded(child: label),
+              ],
+            ),
+    );
+  }
+}
+
 class NetworkToolsPage extends StatelessWidget {
   const NetworkToolsPage({super.key, required this.c});
   final SvoiController c;
@@ -22,13 +101,53 @@ class NetworkToolsPage extends StatelessWidget {
             Platform.isWindows ? DnsTools(c: c) : DnsComparePanel(c: c),
           ],
         );
-        final wide = box.maxWidth >= 940;
+        final wide =
+            box.maxWidth >= 940 &&
+            MediaQuery.textScalerOf(context).scale(14) < 18;
         return Flex(
           direction: wide ? Axis.horizontal : Axis.vertical,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!wide)
-              TabBar(tabs: [for (final tool in tools) Tab(text: tool.$1)])
+              TabBar(
+                indicatorSize: isExpressive(context)
+                    ? TabBarIndicatorSize.tab
+                    : null,
+                dividerColor: isExpressive(context) ? Colors.transparent : null,
+                indicator: isExpressive(context)
+                    ? BoxDecoration(
+                        color: p.selected,
+                        borderRadius: BorderRadius.circular(24),
+                      )
+                    : null,
+                padding: isExpressive(context)
+                    ? const EdgeInsets.fromLTRB(18, 10, 18, 0)
+                    : null,
+                tabs: [
+                  for (final tool in tools)
+                    Tab(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isExpressive(context) &&
+                              box.maxWidth >= 710 &&
+                              MediaQuery.textScalerOf(context).scale(14) <=
+                                  17) ...[
+                            SvoiIcon(tool.$2, size: 16),
+                            const SizedBox(width: 8),
+                          ],
+                          Flexible(
+                            child: Text(
+                              tool.$1,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              )
             else ...[
               SizedBox(
                 width: 194,
@@ -296,7 +415,7 @@ class _SiteCheckPanelState extends State<SiteCheckPanel> {
       children: [
         Section(
           'Доступность сайта',
-          subtitle: 'Для прямого соединения проверим DNS, TCP и HTTP(S). Для профиля — HTTP(S) с его правилами маршрутизации.',
+          subtitle: 'Напрямую проверим DNS, TCP и HTTP(S). Через профиль проверим HTTP(S) с учётом правил маршрутизации.',
           children: [
             TextField(
               key: const ValueKey('site-url'),
@@ -383,7 +502,7 @@ class _SiteCheckPanelState extends State<SiteCheckPanel> {
                 label: Text(working ? 'Остановить' : 'Проверить сайт'),
               ),
             ),
-            const SizedBox(height: 16),
+            if (working || results.isNotEmpty) const SizedBox(height: 16),
             if (working) const LinearProgressIndicator(),
             if (!working && results.isNotEmpty)
               Padding(
@@ -398,10 +517,18 @@ class _SiteCheckPanelState extends State<SiteCheckPanel> {
               ),
             for (final route in ['direct', 'profile'])
               if (results.containsKey(route)) ...[
-                Text(
-                  route == 'direct' ? 'Напрямую' : 'Через профиль',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+                if (isExpressive(context))
+                  _ToolHeading(
+                    route == 'direct' ? 'Напрямую' : 'Через профиль',
+                    route == 'direct'
+                        ? LucideIcons.monitor
+                        : LucideIcons.layers,
+                  )
+                else
+                  Text(
+                    route == 'direct' ? 'Напрямую' : 'Через профиль',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
                 if (results[route]!['label'] != null)
                   Text(
                     results[route]!['label'].toString(),
@@ -469,7 +596,7 @@ class _SiteCheckPanelState extends State<SiteCheckPanel> {
                 label: const Text('Добавить сайт в исключения'),
               ),
             Text(
-              'Правила профиля могут отправить запрос напрямую. Для проверки другого профиля отключите активный TUN.',
+              'Профиль может направить запрос в обход VPN. Для проверки другого профиля отключите TUN.',
               style: TextStyle(
                 color: appColors(context).muted,
                 fontSize: 12,

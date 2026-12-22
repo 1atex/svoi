@@ -462,28 +462,42 @@ class ServerPingButton extends StatelessWidget {
         final available = c.connection.value['available'] == true;
         final label = result.busy
             ? 'Проверка…'
-            : !available
-            ? 'Ядро недоступно'
             : result.error != null
             ? 'n/a'
             : result.latency != null
             ? '${result.latency} мс'
-            : 'Проверить пинг';
+            : available
+            ? 'Проверить пинг'
+            : 'Ядро недоступно';
+        final p = appColors(context);
+        final measured = result.error == null && result.latency != null;
         final color = result.error != null
-            ? appColors(context).muted
-            : result.latency != null
-            ? appColors(context).success
-            : appColors(context).accent;
+            ? p.muted
+            : measured
+            ? (isExpressive(context) ? p.ink : p.success)
+            : p.accent;
         final routeDescription = server.json['profileNode'] == true
             ? 'HTTP GET через выбранный узел · не ICMP'
             : server.json['fullProfile'] == true
             ? 'Проверка по маршрутам профиля · возможен прямой маршрут'
             : 'HTTP GET через сервер · не ICMP';
         return Tooltip(
-          message:
-              'Проверить пинг\n$routeDescription\n'
-              '${result.error == null ? result.url ?? defaultProbeUrl : '${result.failureLabel}: ${result.error}'}\n'
-              '${clockLabel(result.checkedAt)}. Ошибка не запрещает подключение.',
+          message: [
+            if (!available)
+              'Ядро недоступно'
+            else if (result.busy)
+              'Проверяем задержку…'
+            else if (result.error != null)
+              '${result.failureLabel} · подробнее'
+            else
+              'Проверить пинг',
+            routeDescription,
+            if (result.error != null)
+              result.error!
+            else if (result.url != null)
+              result.url!,
+            if (result.checkedAt != null) clockLabel(result.checkedAt),
+          ].join('\n'),
           child: TextButton.icon(
             key: ValueKey('ping-${server.id}'),
             style: dense
@@ -529,6 +543,8 @@ class ServerPingButton extends StatelessWidget {
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
+                : dense && isExpressive(context) && measured
+                ? _LatencyBars(result.latency!)
                 : SvoiIcon(
                     result.error != null
                         ? LucideIcons.refreshCw
@@ -544,12 +560,56 @@ class ServerPingButton extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       label,
-                      style: TextStyle(fontSize: 12, color: color),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: color,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
           ),
         );
       },
+    );
+  }
+}
+
+class _LatencyBars extends StatelessWidget {
+  const _LatencyBars(this.ms);
+  final int ms;
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final strength = ms < 80
+        ? 3
+        : ms < 160
+        ? 2
+        : 1;
+    return SizedBox(
+      height: 14,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (int i = 1; i <= 3; i++)
+            AnimatedContainer(
+              duration: connectionMotion(context),
+              width: 3,
+              height: 2 + i * 4.0,
+              margin: const EdgeInsets.symmetric(horizontal: 1),
+              decoration: BoxDecoration(
+                color: i > strength
+                    ? p.muted.withValues(alpha: .28)
+                    : strength == 3
+                    ? p.success
+                    : strength == 2
+                    ? p.accent
+                    : p.muted,
+                borderRadius: BorderRadius.circular(1.5),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

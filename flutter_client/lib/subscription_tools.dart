@@ -194,6 +194,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
     final ms = results[node];
     final dns = history && item['host'] != item['ip'];
     final title = history ? item['ip'].toString() : item['name'].toString();
+    final expressive = isExpressive(context);
     final subtitle = history
         ? [
             if (dns) 'DNS · ${item['host']}',
@@ -202,7 +203,10 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
           ].join('   ·   ')
         : '${ServerEntry.protocolName(item['protocol'])}   ·   ${item['address']}:${item['port']}';
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: EdgeInsets.symmetric(
+        vertical: expressive ? 8 : 10,
+        horizontal: expressive ? 12 : 0,
+      ),
       child: Row(
         children: [
           if (history)
@@ -250,7 +254,10 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
             IconButton(
               icon: const SvoiIcon(LucideIcons.copy, size: 16),
               tooltip: 'Скопировать IP',
-              onPressed: () => Clipboard.setData(ClipboardData(text: title)),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: title));
+                widget.c.notify('IP скопирован');
+              },
             )
           else
             Text(
@@ -276,6 +283,21 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
     super.build(context);
     if (loading) return const Center(child: CircularProgressIndicator());
     final colors = appColors(context);
+    final expressive = isExpressive(context);
+    if (rows.isEmpty && error.isNotEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(error, textAlign: TextAlign.center),
+              TextButton(onPressed: load, child: const Text('Повторить')),
+            ],
+          ),
+        ),
+      );
+    }
     final history = widget.history;
     final visible = query.isEmpty
         ? rows
@@ -294,7 +316,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
         ? 'Адресов · ${rows.length}'
         : 'Узлов · ${rows.length}';
     final detail = history
-        ? 'Из конфигураций при обновлении. Даты показывают первое и последнее появление адреса.'
+        ? 'Даты показывают первое и последнее появление IP в подписке.'
         : [
             'Проверка через Xray без правил провайдера, DNS и балансировщиков.',
             if (data['stale'] == true) 'Последняя доступная копия Xray.',
@@ -330,11 +352,18 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                           ),
                         ),
                         if (results.isNotEmpty)
-                          Text(
-                            'Ответили $passed / ${results.length}',
-                            style: TextStyle(
-                              color: colors.success,
-                              fontSize: 12,
+                          Flexible(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                'Ответили $passed / ${results.length}',
+                                style: TextStyle(
+                                  color: passed > 0
+                                      ? colors.success
+                                      : colors.muted,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ),
                           ),
                         IconButton(
@@ -352,20 +381,24 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                         color: colors.muted,
                       ),
                     ),
+                    if (expressive &&
+                        history &&
+                        widget.source['remote'] == true)
+                      const SizedBox(height: 10),
                     if (history && widget.source['remote'] == true)
-                      SwitchListTile.adaptive(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: const Text('Сохранять IP доменных имён'),
-                        subtitle: const Text(
-                          'Запрашивать адреса через системный DNS при обновлении',
+                      _LibraryPanel(
+                        child: _LibraryToggle(
+                          title: const Text('Сохранять IP доменных имён'),
+                          subtitle: const Text(
+                            'Запрашивать адреса через системный DNS при обновлении',
+                          ),
+                          value: data['resolve'] == true,
+                          onChanged: saving
+                              ? null
+                              : (v) => load(method: 'PUT', resolve: v),
                         ),
-                        value: data['resolve'] == true,
-                        onChanged: saving
-                            ? null
-                            : (v) => load(method: 'PUT', resolve: v),
                       ),
-                    if (error.isNotEmpty)
+                    if (error.isNotEmpty && rows.isNotEmpty)
                       Text(
                         error,
                         style: TextStyle(color: colors.accent, fontSize: 12),
@@ -377,23 +410,15 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
           ),
           const SizedBox(height: 10),
           if (rows.isNotEmpty)
-            TextField(
+            _LibrarySearch(
               controller: search,
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: history
-                    ? 'Найти хост или IP'
-                    : 'Найти узел, протокол или IP',
-                prefixIcon: const Center(
-                  widthFactor: 1,
-                  heightFactor: 1,
-                  child: SvoiIcon(LucideIcons.search, size: 16),
-                ),
-              ),
+              hint: history
+                  ? 'Найти хост или IP'
+                  : 'Найти узел, протокол или IP',
               onChanged: (v) => setState(() => query = v.trim().toLowerCase()),
             ),
           const SizedBox(height: 6),
-          if (running || results.isNotEmpty)
+          if (running || !expressive && results.isNotEmpty)
             LinearProgressIndicator(
               value: results.length / rows.length,
               minHeight: 3,
@@ -402,21 +427,31 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
             ),
           Expanded(
             child: visible.isEmpty
-                ? Center(
-                    child: Text(
-                      query.isNotEmpty
-                          ? 'Совпадений нет'
-                          : history
-                          ? 'Адресов пока нет'
-                          : 'В подписке нет отдельных узлов Xray',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: colors.muted),
-                    ),
+                ? _LibraryEmpty(
+                    query.isNotEmpty
+                        ? 'Совпадений нет'
+                        : history
+                        ? 'Адресов пока нет'
+                        : 'В подписке нет отдельных узлов Xray',
+                    query.isNotEmpty
+                        ? LucideIcons.search
+                        : history
+                        ? LucideIcons.globe
+                        : LucideIcons.layers,
+                    reset: query.isEmpty
+                        ? null
+                        : () {
+                            search.clear();
+                            setState(() => query = '');
+                          },
                   )
                 : ListView.separated(
                     itemCount: visible.length,
-                    itemBuilder: (_, i) => row(visible[i]),
-                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, i) =>
+                        _LibraryPanel(child: row(visible[i])),
+                    separatorBuilder: (_, _) => expressive
+                        ? const SizedBox(height: 3)
+                        : const Divider(height: 1),
                   ),
           ),
           const Divider(height: 1),
@@ -466,6 +501,147 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LibraryPanel extends StatelessWidget {
+  const _LibraryPanel({required this.child, this.padding = EdgeInsets.zero});
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isExpressive(context)) return child;
+    return Material(
+      color: appColors(context).canvas,
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: padding, child: child),
+    );
+  }
+}
+
+class _LibraryEmpty extends StatelessWidget {
+  const _LibraryEmpty(this.message, this.icon, {this.reset});
+  final String message;
+  final IconData icon;
+  final VoidCallback? reset;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    return Center(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (isExpressive(context)) ...[
+              SurfaceIcon(icon),
+              const SizedBox(height: 10),
+            ],
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: p.muted, fontSize: 13),
+            ),
+            if (reset != null)
+              TextButton(
+                onPressed: reset,
+                child: const Text('Сбросить фильтры'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LibrarySearch extends StatelessWidget {
+  const _LibrarySearch({
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+  });
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final expressive = isExpressive(context);
+    void clear() {
+      controller.clear();
+      onChanged('');
+    }
+
+    return CallbackShortcuts(
+      bindings: {
+        if (controller.text.isNotEmpty)
+          const SingleActivator(LogicalKeyboardKey.escape): clear,
+      },
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: hint,
+          contentPadding: expressive
+              ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
+              : null,
+          prefixIcon: const Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: SvoiIcon(LucideIcons.search, size: 16),
+          ),
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Очистить поиск',
+                  onPressed: clear,
+                  icon: const SvoiIcon(LucideIcons.x, size: 16),
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LibraryToggle extends StatelessWidget {
+  const _LibraryToggle({
+    required this.title,
+    required this.value,
+    required this.onChanged,
+    this.subtitle,
+  });
+  final Widget title;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final Widget? subtitle;
+  @override
+  Widget build(BuildContext context) {
+    final expressive = isExpressive(context);
+    return SwitchListTile(
+      contentPadding: expressive
+          ? const EdgeInsets.symmetric(horizontal: 14)
+          : EdgeInsets.zero,
+      title: expressive
+          ? DefaultTextStyle.merge(
+              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+              child: title,
+            )
+          : title,
+      subtitle: expressive && subtitle != null
+          ? DefaultTextStyle.merge(
+              style: TextStyle(
+                color: appColors(context).muted,
+                fontSize: 12,
+                height: 1.45,
+              ),
+              child: subtitle!,
+            )
+          : subtitle,
+      value: value,
+      onChanged: onChanged,
     );
   }
 }

@@ -67,33 +67,67 @@ class _NightIslandPanelState extends State<NightIslandPanel> {
     children: [
       SwitchListTile(
         key: const ValueKey('night-island-permission'),
+        secondary: isExpressive(context)
+            ? const SurfaceIcon(LucideIcons.network)
+            : null,
         contentPadding: EdgeInsets.zero,
         title: const Text('Разрешить управление из Night Island'),
         subtitle: const Text(
-          'Состояние VPN, избранные серверы и подключение. Доступ можно отозвать в любой момент.',
+          'Night Island увидит статус VPN и сможет переключать избранные серверы.',
         ),
         value: data['enabled'] == true,
         onChanged: busy ? null : permit,
       ),
-      if ((data['clientPath'] ?? '').toString().isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: SelectableText(
-            'Night Island: ${data['clientPath']}',
-            style: TextStyle(color: appColors(context).muted, fontSize: 12),
-          ),
+      if (busy) const LinearProgressIndicator(minHeight: 2),
+      const SizedBox(height: 12),
+      Container(
+        width: double.infinity,
+        decoration: isExpressive(context)
+            ? BoxDecoration(
+                color: appColors(context).canvas,
+                borderRadius: BorderRadius.circular(16),
+              )
+            : null,
+        padding: EdgeInsets.all(isExpressive(context) ? 16 : 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (data['clientChanged'] == true)
+              const Text(
+                'Сборка Night Island изменилась. Выключите разрешение и включите его снова для новой сборки.',
+              )
+            else if (data['enabled'] != true &&
+                (data['candidate'] ?? '').toString().isEmpty)
+              const Text(
+                'В Night Island откройте «Настройки → Интеграции → VPN» и выберите SVOI. Затем включите разрешение здесь.',
+              )
+            else if (data['enabled'] != true)
+              const Text(
+                'Night Island обнаружен. Проверьте путь к приложению перед включением доступа.',
+              ),
+            if ((data['clientPath'] ?? '').toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: SelectableText(
+                  data['clientPath'].toString(),
+                  style: TextStyle(
+                    color: appColors(context).ink,
+                    fontFamily: 'Consolas',
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            Text(
+              'Разрешение действует только для этой сборки на этом ПК. Отключите переключатель, чтобы отозвать доступ.',
+              style: TextStyle(
+                color: appColors(context).muted,
+                fontSize: 12.5,
+                height: 1.5,
+              ),
+            ),
+          ],
         ),
-      if (data['enabled'] != true)
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            'В Night Island выберите «Настройки → Интеграции → VPN → SVOI», затем включите разрешение здесь. Оно выдаётся этому EXE только на этом компьютере.',
-          ),
-        ),
-      if (data['clientChanged'] == true)
-        const Text(
-          'Сборка Night Island изменилась. Выключите разрешение и включите его снова, чтобы разрешить новую сборку.',
-        ),
+      ),
       if (error.isNotEmpty)
         Text(error, style: TextStyle(color: appColors(context).accent)),
     ],

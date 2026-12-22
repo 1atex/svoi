@@ -113,10 +113,15 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
   @override
   Widget build(BuildContext context) {
     final p = appColors(context);
+    final expressive = isExpressive(context);
+    final compact =
+        MediaQuery.sizeOf(context).width < 580 ||
+        MediaQuery.textScalerOf(context).scale(14) > 18;
     final hasInput = input.text.trim().isNotEmpty;
     final isCode = input.text.trim().startsWith('SVOI1.');
     return AlertDialog(
       scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const SheetTitle('Добавить подписку', LucideIcons.plus),
       content: SizedBox(
         width: 500,
@@ -124,7 +129,7 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Wrap(
-              spacing: isExpressive(context) ? 3 : 8,
+              spacing: expressive ? 3 : 8,
               runSpacing: 8,
               children: [
                 for (final item in [
@@ -133,7 +138,15 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                   (Icons.article_outlined, 'Из файла'),
                 ].indexed)
                   ChoiceChip(
-                    shape: segmentShape(context, item.$1, 3, mode == item.$1),
+                    shape: compact
+                        ? null
+                        : segmentShape(context, item.$1, 3, mode == item.$1),
+                    labelPadding: expressive && !compact
+                        ? const EdgeInsets.symmetric(horizontal: 20)
+                        : null,
+                    padding: expressive && compact
+                        ? const EdgeInsets.symmetric(horizontal: 4, vertical: 6)
+                        : null,
                     avatar: SvoiIcon(
                       item.$2.$1,
                       size: 16,
@@ -158,7 +171,7 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                   ),
               ],
             ),
-            SizedBox(height: isExpressive(context) ? 12 : 20),
+            SizedBox(height: expressive ? 6 : 20),
             AnimatedSize(
               duration: connectionMotion(context),
               alignment: Alignment.topCenter,
@@ -184,13 +197,17 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                               color: p.accent,
                             ),
                             const SizedBox(height: 12),
-                            Text(
-                              filename.isEmpty
-                                  ? 'JSON, YAML или TXT'
-                                  : filename,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
+                            Tooltip(
+                              message: filename,
+                              excludeFromSemantics: true,
+                              child: Text(
+                                filename.isEmpty
+                                    ? 'JSON, YAML или TXT'
+                                    : filename,
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                             const SizedBox(height: 16),
                             AppButton(
@@ -252,6 +269,20 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                               hintText: mode == 1
                                   ? 'SVOI1.…'
                                   : 'https://…  или  vless://…',
+                              suffixIcon: !hasInput
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Очистить поле',
+                                      onPressed: () => setState(() {
+                                        input.clear();
+                                        filename = '';
+                                        error = '';
+                                      }),
+                                      icon: const SvoiIcon(
+                                        LucideIcons.x,
+                                        size: 16,
+                                      ),
+                                    ),
                               filled: true,
                               fillColor: p.canvas,
                             ),
@@ -265,89 +296,109 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                       ),
               ),
             ),
-            if (mode != 1 && !isCode && hasInput)
-              ExpansionTile(
-                leading: SvoiIcon(
-                  LucideIcons.slidersHorizontal,
-                  color: p.muted,
-                  size: 18,
-                ),
-                tilePadding: EdgeInsets.zero,
-                title: const Text('Параметры импорта'),
-                subtitle: Text(
-                  clean ? 'Отдельные узлы Xray' : 'Исходный профиль',
-                  style: TextStyle(color: p.muted, fontSize: 12),
-                ),
-                children: [
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Только узлы Xray'),
-                    subtitle: Text(
-                      local
-                          ? 'Убрать маршруты, DNS, правила и дубли. Для ссылок и Xray JSON.'
-                          : 'При каждом обновлении убирать маршруты, DNS и дубли в варианте Xray. Другие ядра сохраняют свои настройки.',
-                    ),
-                    value: clean,
-                    onChanged: (v) => setState(() {
-                      clean = v;
-                      if (!v) names = true;
-                    }),
+            if (mode != 1 && !isCode && hasInput) ...[
+              const SizedBox(height: 12),
+              _LibraryPanel(
+                child: ExpansionTile(
+                  shape: expressive ? const Border() : null,
+                  collapsedShape: expressive ? const Border() : null,
+                  childrenPadding: expressive
+                      ? const EdgeInsets.only(bottom: 10)
+                      : EdgeInsets.zero,
+                  leading: SvoiIcon(
+                    LucideIcons.slidersHorizontal,
+                    color: p.muted,
+                    size: 18,
                   ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Сохранить названия узлов Xray'),
-                    value: names,
-                    onChanged: (v) => setState(() {
-                      names = v;
-                      if (!v) clean = true;
-                    }),
+                  tilePadding: expressive
+                      ? const EdgeInsets.symmetric(horizontal: 14)
+                      : EdgeInsets.zero,
+                  title: const Text('Параметры импорта'),
+                  subtitle: Text(
+                    [
+                      clean ? 'Отдельные узлы Xray' : 'Исходный профиль',
+                      if (!names) 'без названий',
+                      if (!metadata) 'без метаданных',
+                      if (clean && protocols.isNotEmpty)
+                        'протоколов ${protocols.length}',
+                    ].join(' · '),
+                    style: TextStyle(color: p.muted, fontSize: 12),
                   ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Данные провайдера'),
-                    subtitle: const Text(
-                      'Лимит, срок и объявления из заголовков',
-                    ),
-                    value: metadata,
-                    onChanged: (v) => setState(() => metadata = v),
-                  ),
-                  if (clean) ...[
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        protocols.isEmpty
-                            ? 'Все протоколы'
-                            : 'Только выбранные протоколы',
+                  children: [
+                    _LibraryToggle(
+                      title: const Text('Только узлы Xray'),
+                      subtitle: Text(
+                        local
+                            ? 'Убрать маршруты, DNS, правила и дубли. Для ссылок и Xray JSON.'
+                            : 'При каждом обновлении убирать маршруты, DNS и дубли в варианте Xray. Другие ядра сохраняют свои настройки.',
                       ),
+                      value: clean,
+                      onChanged: (v) => setState(() {
+                        clean = v;
+                        if (!v) names = true;
+                      }),
                     ),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (final k in [
-                          'vless',
-                          'vmess',
-                          'trojan',
-                          'shadowsocks',
-                          'hysteria2',
-                          'socks',
-                          'http',
-                        ])
-                          FilterChip(
-                            label: Text(ServerEntry.protocolName(k)),
-                            selected: protocols.contains(k),
-                            onSelected: (v) => setState(() {
-                              if (v) {
-                                protocols.add(k);
-                              } else {
-                                protocols.remove(k);
-                              }
-                            }),
+                    _LibraryToggle(
+                      title: const Text('Сохранить названия узлов Xray'),
+                      value: names,
+                      onChanged: (v) => setState(() {
+                        names = v;
+                        if (!v) clean = true;
+                      }),
+                    ),
+                    _LibraryToggle(
+                      title: const Text('Данные провайдера'),
+                      subtitle: const Text(
+                        'Лимит, срок и объявления из заголовков',
+                      ),
+                      value: metadata,
+                      onChanged: (v) => setState(() => metadata = v),
+                    ),
+                    if (clean) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            protocols.isEmpty
+                                ? 'Все протоколы'
+                                : 'Только выбранные протоколы',
                           ),
-                      ],
-                    ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Wrap(
+                          spacing: 6,
+                          children: [
+                            for (final k in [
+                              'vless',
+                              'vmess',
+                              'trojan',
+                              'shadowsocks',
+                              'hysteria2',
+                              'socks',
+                              'http',
+                            ])
+                              FilterChip(
+                                label: Text(ServerEntry.protocolName(k)),
+                                selected: protocols.contains(k),
+                                onSelected: (v) => setState(() {
+                                  if (v) {
+                                    protocols.add(k);
+                                  } else {
+                                    protocols.remove(k);
+                                  }
+                                }),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
+            ],
             if (error.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 12),

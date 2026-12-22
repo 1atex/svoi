@@ -66,6 +66,7 @@ class _SpeedToolsState extends State<SpeedTools> {
 
   final selected = <String>{};
   final search = TextEditingController();
+  final choicesScroll = ScrollController();
   Timer? timer;
   TabController? toolTabs;
   RequestCancellation? polling;
@@ -318,6 +319,7 @@ class _SpeedToolsState extends State<SpeedTools> {
     c.busy.removeListener(_busyChanged);
     c.foreground.removeListener(_visibilityChanged);
     c.servers.removeListener(_serversChanged);
+    choicesScroll.dispose();
     search.dispose();
     super.dispose();
   }
@@ -343,6 +345,7 @@ class _SpeedToolsState extends State<SpeedTools> {
   @override
   Widget build(BuildContext context) {
     final p = appColors(context);
+    final expressive = isExpressive(context);
     final visible = c.servers.value
         .where((s) => query.isEmpty || s.search.contains(query))
         .toList();
@@ -359,7 +362,7 @@ class _SpeedToolsState extends State<SpeedTools> {
             children: [
               const WorkspaceTitle(
                 'Интернетометр',
-                subtitle: 'Сначала измерим скорость напрямую, затем через выбранные серверы. Системный VPN не включится.',
+                subtitle: 'Проверим скорость напрямую и через выбранные серверы по очереди. Можно выбрать до трёх серверов. Системный VPN не включится.',
               ),
               const SizedBox(height: 18),
               if (showSetup)
@@ -367,45 +370,96 @@ class _SpeedToolsState extends State<SpeedTools> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          SvoiIcon(
-                            LucideIcons.layers,
-                            size: 18,
-                            color: p.accent,
-                          ),
-                          const SizedBox(width: 10),
-                          const Expanded(
-                            child: Text(
-                              'Серверы для сравнения',
-                              style: TextStyle(fontWeight: FontWeight.w600),
+                      if (expressive) ...[
+                        _ToolHeading(
+                          'Серверы для сравнения',
+                          LucideIcons.layers,
+                          action: Tooltip(
+                            message: 'Можно выбрать до трёх серверов',
+                            child: AnimatedContainer(
+                              duration: connectionMotion(context),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected.isEmpty ? p.raised : p.selected,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '${selected.length} / 3',
+                                style: TextStyle(
+                                  color: selected.isEmpty ? p.muted : p.accent,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                          Text(
-                            '${selected.length} / 3',
-                            style: TextStyle(color: p.muted, fontSize: 12),
+                        ),
+                        const SizedBox(height: 14),
+                      ] else ...[
+                        Row(
+                          children: [
+                            SvoiIcon(
+                              LucideIcons.layers,
+                              size: 18,
+                              color: p.accent,
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Text(
+                                'Серверы для сравнения',
+                                style: TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            Text(
+                              '${selected.length} / 3',
+                              style: TextStyle(color: p.muted, fontSize: 12),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Выберите до трёх серверов для проверки по очереди.',
+                          style: TextStyle(
+                            color: p.muted,
+                            fontSize: 12,
+                            height: 1.6,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Выберите до трёх серверов для проверки по очереди.',
-                        style: TextStyle(
-                          color: p.muted,
-                          fontSize: 12,
-                          height: 1.6,
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: search,
-                        onChanged: (v) =>
-                            setState(() => query = v.trim().toLowerCase()),
-                        decoration: const InputDecoration(
-                          prefixIcon: SvoiIcon(Icons.search, size: 18),
-                          hintText: 'Найти сервер',
+                        const SizedBox(height: 14),
+                      ],
+                      if (c.servers.value.isNotEmpty)
+                        TextField(
+                          controller: search,
+                          onChanged: (v) {
+                            if (choicesScroll.hasClients) {
+                              choicesScroll.jumpTo(0);
+                            }
+                            setState(() => query = v.trim().toLowerCase());
+                          },
+                          decoration: InputDecoration(
+                            suffixIcon: search.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Очистить поиск',
+                                    icon: const SvoiIcon(
+                                      LucideIcons.x,
+                                      size: 16,
+                                    ),
+                                    onPressed: () {
+                                      search.clear();
+                                      setState(() => query = '');
+                                    },
+                                  ),
+                            prefixIcon: const SvoiIcon(Icons.search, size: 18),
+                            hintText: 'Найти сервер',
+                          ),
                         ),
-                      ),
                       const SizedBox(height: 10),
                       if (c.servers.value.isEmpty)
                         Padding(
@@ -415,70 +469,113 @@ class _SpeedToolsState extends State<SpeedTools> {
                             style: TextStyle(color: p.muted, height: 1.6),
                           ),
                         ),
-                      if (c.servers.value.isNotEmpty)
+                      if (visible.isNotEmpty)
                         SizedBox(
                           height: visible.length < 4
                               ? visible.length * 64.0 + 8
                               : 256,
-                          child: Scrollbar(
-                            child: ListView.builder(
-                              itemCount: visible.length,
-                              itemBuilder: (context, i) {
-                                final s = visible[i];
-                                return CheckboxListTile(
-                                  key: ValueKey('speed-server-${s.id}'),
-                                  secondary: CountryMark(
-                                    country: s.country,
-                                    plain: true,
-                                  ),
-                                  selected: selected.contains(s.id),
-                                  selectedTileColor: p.selected,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      isExpressive(context) ? 18 : 9,
+                          child: Material(
+                            color: Colors.transparent,
+                            clipBehavior: Clip.antiAlias,
+                            borderRadius: BorderRadius.circular(
+                              expressive ? 18 : 9,
+                            ),
+                            child: Scrollbar(
+                              controller: choicesScroll,
+                              child: ListView.builder(
+                                controller: choicesScroll,
+                                primary: false,
+                                padding: expressive
+                                    ? const EdgeInsets.only(right: 8)
+                                    : EdgeInsets.zero,
+                                itemCount: visible.length,
+                                itemBuilder: (context, i) {
+                                  final s = visible[i];
+                                  return CheckboxListTile(
+                                    key: ValueKey('speed-server-${s.id}'),
+                                    secondary: CountryMark(
+                                      country: s.country,
+                                      plain: true,
                                     ),
-                                  ),
-                                  dense: true,
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                  ),
-                                  value: selected.contains(s.id),
-                                  onChanged: working || !s.availableForCore
-                                      ? null
-                                      : (value) {
-                                          if (value == true &&
-                                              selected.length >= 3) {
-                                            setState(
-                                              () => error = 'Можно сравнить до трёх серверов за один запуск.',
-                                            );
-                                            return;
-                                          }
-                                          setState(() {
-                                            if (value == true) {
-                                              selected.add(s.id);
-                                            } else {
-                                              selected.remove(s.id);
+                                    selected: selected.contains(s.id),
+                                    selectedTileColor: p.selected,
+                                    tileColor: expressive
+                                        ? Color.lerp(p.canvas, p.surface, .35)
+                                        : null,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: !expressive
+                                          ? BorderRadius.circular(9)
+                                          : selected.contains(s.id)
+                                          ? BorderRadius.circular(22)
+                                          : BorderRadius.vertical(
+                                              top: Radius.circular(
+                                                i == 0 ? 18 : 6,
+                                              ),
+                                              bottom: Radius.circular(
+                                                i + 1 == visible.length
+                                                    ? 18
+                                                    : 6,
+                                              ),
+                                            ),
+                                      side: expressive
+                                          ? BorderSide(
+                                              color: p.surface,
+                                              width: 1,
+                                            )
+                                          : BorderSide.none,
+                                    ),
+                                    dense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    value: selected.contains(s.id),
+                                    onChanged: working || !s.availableForCore
+                                        ? null
+                                        : (value) {
+                                            if (value == true &&
+                                                selected.length >= 3) {
+                                              setState(
+                                                () => error = 'Можно сравнить до трёх серверов за один запуск.',
+                                              );
+                                              return;
                                             }
-                                            error = '';
-                                          });
-                                          _save();
-                                        },
-                                  title: Text(
-                                    s.country.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  subtitle: Text(
-                                    !s.availableForCore
-                                        ? 'Недоступен для выбранного ядра'
-                                        : s.json['fullProfile'] == true
-                                        ? 'Полный профиль Xray'
-                                        : '${s.protocol.toUpperCase()} · ${s.country.label}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                );
-                              },
+                                            setState(() {
+                                              if (value == true) {
+                                                selected.add(s.id);
+                                              } else {
+                                                selected.remove(s.id);
+                                              }
+                                              error = '';
+                                            });
+                                            _save();
+                                          },
+                                    title: Tooltip(
+                                      message: s.country.title,
+                                      excludeFromSemantics: true,
+                                      child: Text(
+                                        s.country.title,
+                                        style: expressive
+                                            ? const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                              )
+                                            : null,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      !s.availableForCore
+                                          ? 'Недоступен для выбранного ядра'
+                                          : s.json['fullProfile'] == true
+                                          ? 'Полный профиль Xray'
+                                          : '${s.protocol.toUpperCase()} · ${s.country.label}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         ),
@@ -580,6 +677,8 @@ class _SpeedToolsState extends State<SpeedTools> {
                                     style: TextStyle(
                                       color: row['state'] == 'error'
                                           ? p.error
+                                          : expressive && row['state'] == 'done'
+                                          ? p.success
                                           : p.muted,
                                       fontSize: 12,
                                     ),

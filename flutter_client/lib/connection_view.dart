@@ -197,26 +197,130 @@ Future<void> showDiagnostics(
           c.connectionIssue,
           c.checking,
           c.scenarioApplying,
+          c.selected,
+          c.servers,
+          c.mode,
+          c.preferences,
         ]),
         builder: (context, _) {
           final view = ConnectionView(c), state = c.connection.value;
+          final colors = appColors(context);
+          final target = view.running ? state['serverId'] : c.selected.value;
+          final server = c.servers.value
+              .where((v) => v.id == target)
+              .firstOrNull;
+          final title = view.running ? state['serverName'] as String? : null;
+          final mode = view.running ? state['mode'] : c.mode.value;
+          final routing = view.running
+              ? state['routing']
+              : c.preferences.value['routing'];
+          final core = coreLabel(state['core'] as String?);
+          final version = (state['version'] as String? ?? '').trim();
+          final fields = <String, String>{
+            view.running
+                ? 'Активный сервер'
+                : 'Выбранный сервер': title?.isNotEmpty == true
+                ? title!
+                : server?.country.title ?? (view.running ? '—' : 'Не выбран'),
+            'Режим': modeLabel(
+              mode,
+              routing == null ? null : Map<String, dynamic>.from(routing),
+            ),
+            'Ядро': version.isEmpty
+                ? core
+                : version.toLowerCase().startsWith(core.toLowerCase())
+                ? version
+                : '$core · $version',
+            if (view.running && view.checkedAt != null && !view.verified)
+              'Проверка': clockLabel(view.checkedAt),
+            if (view.running && state['socksPort'] != null)
+              'SOCKS5': '127.0.0.1:${state['socksPort']}',
+            if (view.running && state['httpPort'] != null)
+              'HTTP': '127.0.0.1:${state['httpPort']}',
+          };
           return SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  view.title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    SvoiIcon(
+                      view.verified
+                          ? LucideIcons.shieldCheck
+                          : LucideIcons.shield,
+                      size: 20,
+                      color: view.verified ? colors.success : colors.muted,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        view.title,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (view.needsStatus || view.running) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    view.detail,
+                    style: TextStyle(color: colors.muted, height: 1.45),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.canvas,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Column(
+                    children: [
+                      for (final field in fields.entries) ...[
+                        if (field.key != fields.keys.first)
+                          const Divider(height: 1),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 2,
+                                child: Text(
+                                  field.key,
+                                  style: TextStyle(
+                                    color: colors.muted,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 3,
+                                child: SelectableText(
+                                  field.value,
+                                  textAlign: TextAlign.end,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  view.detail,
-                  style: TextStyle(color: appColors(context).muted),
-                ),
+                const SizedBox(height: 12),
                 PublicIPLine(c: c),
                 TextButton.icon(
                   onPressed: () {
@@ -230,35 +334,32 @@ Future<void> showDiagnostics(
                   icon: const SvoiIcon(LucideIcons.search, size: 16),
                   label: const Text('Проверить сайт'),
                 ),
-                const SizedBox(height: 18),
                 if (view.error.isNotEmpty) ...[
+                  const SizedBox(height: 10),
                   SelectableText(
                     view.error,
                     style: TextStyle(
-                      color: appColors(context).error,
+                      color: colors.error,
+                      fontFamily: 'Consolas',
                       fontSize: 12,
+                      height: 1.45,
                     ),
                   ),
-                  const SizedBox(height: 18),
                 ],
-                SelectableText(
-                  '${coreLabel(state['core'] as String?)}: ${state['version'] ?? 'не найден'}\nАктивный сервер: ${view.running ? state['serverName'] ?? '—' : '—'}\nРежим: ${modeLabel(state['mode'], state['routing'] == null ? null : Map<String, dynamic>.from(state['routing']))}\nПоследняя проверка: ${clockLabel(view.checkedAt)}',
-                  style: const TextStyle(fontSize: 12, height: 1.8),
-                ),
-                if (view.running)
-                  SelectableText(
-                    'SOCKS5: 127.0.0.1:${state['socksPort']}\nHTTP: 127.0.0.1:${state['httpPort']}',
-                    style: const TextStyle(fontSize: 12, height: 1.8),
+                if (view.running &&
+                    (mode == 'tun' &&
+                            ['include', 'exclude'].contains(routing?['mode']) ||
+                        view.error.isNotEmpty)) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'SVOI проверяет один адрес. Если вы выбрали отдельные приложения, результат зависит от правил для SVOI.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: colors.muted,
+                      height: 1.45,
+                    ),
                   ),
-                const SizedBox(height: 12),
-                Text(
-                  'Проверяется один контрольный адрес. Ошибка сама по себе не определяет причину: это может быть адрес проверки, сервер, DNS или маршрут. В TUN с выбором приложений контрольный запрос следует правилам Windows для процесса SVOI.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: appColors(context).muted,
-                    height: 1.5,
-                  ),
-                ),
+                ],
               ],
             ),
           );
@@ -271,18 +372,25 @@ Future<void> showDiagnostics(
         child: const Text('Журнал ядра'),
       ),
       ListenableBuilder(
-        listenable: Listenable.merge([c.busy, c.connection, c.checking]),
-        builder: (context, _) => TextButton(
-          onPressed:
-              c.busy.value ||
-                  c.checking.value ||
-                  c.connection.value['state'] != 'running'
-              ? null
-              : c.check,
-          child: const Text('Повторить проверку'),
-        ),
+        listenable: Listenable.merge([
+          c.busy,
+          c.connection,
+          c.checking,
+          c.connectionPhase,
+        ]),
+        builder: (context, _) => c.connection.value['state'] != 'running'
+            ? const SizedBox.shrink()
+            : TextButton(
+                onPressed:
+                    c.busy.value ||
+                        c.checking.value ||
+                        c.connectionPhase.value.isNotEmpty
+                    ? null
+                    : c.check,
+                child: const Text('Повторить проверку'),
+              ),
       ),
-      TextButton(
+      FilledButton(
         onPressed: () => Navigator.pop(dialog),
         child: const Text('Закрыть'),
       ),
