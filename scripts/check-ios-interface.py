@@ -55,15 +55,19 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
         if build.returncode:
             print((output / f'{name}.log').read_text()[-20000:])
             raise SystemExit(build.returncode)
-        with (output / f'{name}.log').open('a') as log:
-            test = subprocess.run(['xcodebuild', '-project', 'apple/ios-client/SVOI.xcodeproj', '-scheme', 'SVOIInterfacePreview',
-                '-sdk', 'iphonesimulator', '-destination', f'platform=iOS Simulator,id={udid}',
-                '-derivedDataPath', str(root / '.tools/ios-ui-build'), '-resultBundlePath', str(result),
-                '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
-                '-default-test-execution-time-allowance', '90', '-maximum-test-execution-time-allowance', '120',
-                'CODE_SIGNING_ALLOWED=NO', 'test-without-building'] +
-                test_arguments,
-                cwd=root, stdout=log, stderr=subprocess.STDOUT, timeout=600)
+        try:
+            with (output / f'{name}.log').open('a') as log:
+                test = subprocess.run(['xcodebuild', '-project', 'apple/ios-client/SVOI.xcodeproj', '-scheme', 'SVOIInterfacePreview',
+                    '-sdk', 'iphonesimulator', '-destination', f'platform=iOS Simulator,id={udid}',
+                    '-derivedDataPath', str(root / '.tools/ios-ui-build'), '-resultBundlePath', str(result),
+                    '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
+                    '-default-test-execution-time-allowance', '90', '-maximum-test-execution-time-allowance', '120',
+                    'CODE_SIGNING_ALLOWED=NO', 'test-without-building'] +
+                    test_arguments,
+                    cwd=root, stdout=log, stderr=subprocess.STDOUT, timeout=1200)
+        except subprocess.TimeoutExpired:
+            print((output / f'{name}.log').read_text()[-12000:], flush=True)
+            raise
         if result.exists():
             subprocess.run(['xcrun', 'xcresulttool', 'export', 'attachments', '--path', str(result), '--output-path', str(output / name)], check=True)
         transcript = (output / f'{name}.log').read_text()
@@ -76,7 +80,10 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
             subprocess.run(['xcrun', 'simctl', 'io', udid, 'screenshot', str(output / f'{name}-last-screen.png')], check=False, timeout=90)
         except subprocess.TimeoutExpired:
             print('Diagnostic screenshot timed out', flush=True)
-        subprocess.run(['xcrun', 'simctl', 'shutdown', udid], check=False, timeout=30)
+        try:
+            subprocess.run(['xcrun', 'simctl', 'shutdown', udid], check=False, timeout=90)
+        except subprocess.TimeoutExpired:
+            print('Simulator shutdown timed out', flush=True)
 print('PASS: subscription collapse, cancellation and removal' if subscription_only else
       'PASS: connection, switching servers, IP details, Dynamic Type and landscape' if connection_only else
       'PASS: native iPhone UI, connection controls, import, profiles, themes, Dynamic Type, landscape')

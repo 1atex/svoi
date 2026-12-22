@@ -62,7 +62,9 @@ jobs:
             .tools/ios-ui/*.log
   interface:
     if: inputs.package_only != true
-    runs-on: macos-26-intel
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 45
     strategy:
       fail-fast: false
