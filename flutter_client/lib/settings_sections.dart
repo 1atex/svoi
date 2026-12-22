@@ -33,13 +33,33 @@ class SettingsBody extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      for (final child in children)
+      for (final (i, child) in children.indexed)
         Card(
-          margin: const EdgeInsets.only(bottom: 8),
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(i == 0 ? 26 : 6),
+              bottom: Radius.circular(i == children.length - 1 ? 26 : 6),
+            ),
+          ),
+          margin: const EdgeInsets.only(bottom: 3),
           child: ListTile(
             key: ValueKey('settings-section-${title(child)}'),
             minVerticalPadding: 16,
-            leading: SvoiIcon(icon(title(child)), size: 22),
+            leading: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: appColors(context).selected,
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: SvoiIcon(
+                icon(title(child)),
+                color: appColors(context).accent,
+                size: 21,
+              ),
+            ),
             title: Text(title(child)),
             trailing: const SvoiIcon(Icons.chevron_right, size: 20),
             onTap:

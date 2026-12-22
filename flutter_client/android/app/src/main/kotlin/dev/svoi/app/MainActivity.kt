@@ -25,6 +25,17 @@ class MainActivity : FlutterActivity() {
     private var exportResult: MethodChannel.Result? = null
     private var exportContent = ""
 
+    private var quickChannel: MethodChannel? = null
+    private var showServers = false
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == QuickControls.SERVERS) {
+            showServers = true
+            quickChannel?.invokeMethod("available", null)
+        }
+    }
+
     override fun onDestroy() {
         control.execute { backend.close() }
         control.shutdown()
@@ -35,6 +46,16 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        showServers = intent?.action == QuickControls.SERVERS
+        if (showServers) intent.action = null
+        quickChannel = MethodChannel(engine.dartExecutor.binaryMessenger, "dev.svoi/quick").apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "takeServers") {
+                    result.success(showServers)
+                    showServers = false
+                } else result.notImplemented()
+            }
+        }
         MethodChannel(engine.dartExecutor.binaryMessenger, "dev.svoi/updates").setMethodCallHandler { call, result ->
             if (call.method == "install") {
                 workers.execute {

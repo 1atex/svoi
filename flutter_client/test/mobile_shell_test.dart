@@ -50,7 +50,58 @@ class MobileFeaturesBackend extends DemoBackend {
   }
 }
 
+class QuickBackend extends MobileFeaturesBackend {
+  String active = '';
+  bool fail = false;
+  int starts = 0;
+  @override
+  Future<Map<String, dynamic>> request(
+    String path, {
+    String method = 'GET',
+    Object? body,
+    RequestCancellation? cancellation,
+  }) async {
+    if (path == 'connection/start') {
+      starts++;
+      if (fail) throw ApiException('Сервер недоступен');
+      active = (body as Map)['serverId'] as String;
+    }
+    if (path == 'connection/stop') active = '';
+    if (path.startsWith('connection') && path != 'connection/ip') {
+      return {
+        'state': active.isEmpty ? 'stopped' : 'running',
+        'available': true,
+        'serverId': active,
+        'mode': 'tun',
+      };
+    }
+    return super.request(
+      path,
+      method: method,
+      body: body,
+      cancellation: cancellation,
+    );
+  }
+}
+
 void main() {
+  test('Quick selection switches once and preserves the active server after failure', () async {
+    final api = QuickBackend();
+    final c = SvoiController(api);
+    await c.initialize();
+    await c.chooseMobileServer('0', connect: true);
+    expect(api.active, '0');
+    await c.chooseMobileServer('0', connect: true);
+    expect(api.starts, 1);
+    await c.chooseMobileServer('1');
+    expect(api.active, '1');
+    api.fail = true;
+    await c.chooseMobileServer('2');
+    expect(c.selected.value, '1');
+    expect(api.active, '1');
+    await c.close();
+  });
+
   testWidgets('subscription ping probes only its own servers', (tester) async {
     tester.view.physicalSize = const Size(420, 900);
     tester.view.devicePixelRatio = 1;

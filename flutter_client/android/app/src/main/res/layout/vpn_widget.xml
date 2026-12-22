@@ -1,0 +1,16 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical"
+    android:orientation="horizontal" android:paddingHorizontal="6dp" android:background="@drawable/widget_bg">
+    <ImageButton android:id="@+id/widget_power" android:layout_width="52dp" android:layout_height="match_parent"
+        android:background="@android:color/transparent" android:src="@drawable/widget_power"
+        android:tint="#E7B96A" android:contentDescription="Управление VPN" />
+    <LinearLayout android:id="@+id/widget_servers" android:layout_width="0dp" android:layout_height="match_parent"
+        android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical"
+        android:paddingHorizontal="6dp" android:contentDescription="Сменить сервер">
+        <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="SVOI" android:textSize="14sp" android:textStyle="bold" android:textColor="#FAFAFA"
+            android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Сменить сервер  ›" android:textSize="12sp" android:textColor="#C5C3C9" android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+</LinearLayout>

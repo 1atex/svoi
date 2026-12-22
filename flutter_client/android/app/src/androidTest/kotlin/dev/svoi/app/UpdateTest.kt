@@ -10,6 +10,21 @@ import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class UpdateTest {
+    @Test fun siteFeedRejectsStaleAndUnexpectedApk() {
+        val pkg = "dev.svoi.app.preview"
+        val version = "0.1.0-preview.15"
+        val url = "https://github.com/1atex/svoi/releases/download/android-v$version/SVOI-Android-$version-x64.apk"
+        val manifest = JSONObject("""{"schema":1,"packageName":"$pkg","versionName":"$version","versionCode":15,"minSdk":26,"artifacts":[{"abi":"x86_64","size":100,"sha256":"${"a".repeat(64)}","url":"$url"}]}""")
+        val feed = JSONObject().put("schema", 1).put("repository", "1atex/svoi").put("android", manifest)
+        fun parse() = AndroidRelease.fromSite(feed, pkg, listOf("x86_64"), 35)
+        feed.put("generatedAt", java.time.Instant.EPOCH.toString())
+        assertTrue(runCatching { parse() }.isFailure)
+        feed.put("generatedAt", java.time.Instant.now().toString())
+        assertEquals(15L, parse()!!.code)
+        manifest.getJSONArray("artifacts").getJSONObject(0).put("url", url.replace("x64", "arm64"))
+        assertTrue(runCatching { parse() }.isFailure)
+    }
+
     @Test fun persistedApkIsVerifiedBeforeNetworkCheckAndInstallerGetsContentUri() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val base = instrumentation.targetContext

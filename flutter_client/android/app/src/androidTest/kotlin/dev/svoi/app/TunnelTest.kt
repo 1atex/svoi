@@ -127,6 +127,28 @@ class TunnelTest {
             }
             promote()
             request("connection/start", "POST", token, JSONObject().put("serverId", id))
+            val manager = context.getSystemService(android.app.NotificationManager::class.java)
+            val notification = manager.activeNotifications.first { it.id == 1 }.notification
+            assertTrue(notification.actions.any { it.title == "Сменить сервер" && it.actionIntent.isActivity })
+            assertTrue(notification.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString().contains("Test"))
+            notification.actions.first { it.title == "Отключить" }.actionIntent.send()
+            val untilStopped = System.currentTimeMillis() + 5000
+            while (request("connection").optString("state") != "stopped" && System.currentTimeMillis() < untilStopped) Thread.sleep(100)
+            assertEquals("stopped", request("connection").getString("state"))
+            val sessionFile = File(context.filesDir, "session.json")
+            val original = if (sessionFile.exists()) sessionFile.readBytes() else null
+            try {
+                sessionFile.writeText(JSONObject().put("token", token).put("selected", id).toString())
+                val quick = QuickControls.action(context, false)
+                quick.send()
+                quick.send()
+                val untilStarted = System.currentTimeMillis() + 8000
+                while (request("connection").optString("state") != "running" && System.currentTimeMillis() < untilStarted) Thread.sleep(100)
+                assertEquals(id, request("connection").getString("serverId"))
+                traffic()
+            } finally {
+                if (original != null) sessionFile.writeBytes(original) else sessionFile.delete()
+            }
             val oldPid = sample("before-service-crash").getInt("pid")
             android.os.Process.killProcess(oldPid)
             var recovered: JSONObject? = null

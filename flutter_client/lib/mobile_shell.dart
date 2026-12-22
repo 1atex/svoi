@@ -9,10 +9,34 @@ class MobileShell extends StatefulWidget {
 
 class _MobileShellState extends State<MobileShell> {
   MobileUpdateModel? updates;
+  static const controls = MethodChannel('dev.svoi/quick');
+  bool quickSelection = false;
+
+  Future<void> openQuickSelection() async {
+    if (await controls.invokeMethod<bool>('takeServers') != true || !mounted) {
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    await c.poll(force: true);
+    if (!mounted) return;
+    searchController.clear();
+    setState(() {
+      page = 1;
+      quickSelection = true;
+      search = '';
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     if (c.api is AndroidBackend) {
+      controls.setMethodCallHandler((call) async {
+        if (call.method == 'available') await openQuickSelection();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(openQuickSelection());
+      });
       final directory = (c.api as AndroidBackend).directory;
       updates = MobileUpdateModel(
         releaseNotice: ReleaseNoticeStore(
@@ -29,6 +53,7 @@ class _MobileShellState extends State<MobileShell> {
   SvoiController get c => widget.c;
   @override
   void dispose() {
+    if (c.api is AndroidBackend) controls.setMethodCallHandler(null);
     updates?.releaseNotice?.dispose();
     updates?.dispose();
     searchController.dispose();
@@ -98,7 +123,14 @@ class _MobileShellState extends State<MobileShell> {
                       ],
                     ),
                   )
-                : Text(['SVOI', 'Серверы', 'Инструменты', 'Настройки'][page]),
+                : Text(
+                    [
+                      'SVOI',
+                      quickSelection ? 'Выберите сервер' : 'Серверы',
+                      'Инструменты',
+                      'Настройки',
+                    ][page],
+                  ),
             actions: [
               const CommunityButton(),
               if (updates?.available == true)
@@ -110,20 +142,26 @@ class _MobileShellState extends State<MobileShell> {
                     color: appColors(context).accent,
                   ),
                 ),
-              IconButton(
-                tooltip: 'Импортировать подписку',
-                onPressed: c.busy.value ? null : () => importDialog(context, c),
-                icon: const SvoiIcon(Icons.add),
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: IconButton.filledTonal(
+                  tooltip: 'Импортировать подписку',
+                  onPressed: c.busy.value
+                      ? null
+                      : () => importDialog(context, c),
+                  icon: const SvoiIcon(Icons.add),
+                ),
               ),
             ],
           ),
           bottomNavigationBar: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: appColors(context).edge)),
-            ),
+            decoration: BoxDecoration(color: appColors(context).surface),
             child: NavigationBar(
               selectedIndex: page,
-              onDestinationSelected: (i) => setState(() => page = i),
+              onDestinationSelected: (i) => setState(() {
+                page = i;
+                quickSelection = false;
+              }),
               destinations: const [
                 NavigationDestination(
                   icon: SvoiIcon(LucideIcons.power, size: 22),
@@ -186,7 +224,7 @@ class _MobileShellState extends State<MobileShell> {
         .where((s) => s.id == c.selected.value)
         .firstOrNull;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
         if (server == null)
           MobilePanel(
@@ -269,62 +307,76 @@ class _MobileShellState extends State<MobileShell> {
         ),
         const SizedBox(height: 8),
         for (final source in c.subscriptions.value)
-          SubscriptionDropRegion(
-            c: c,
-            sourceId: source['id'].toString(),
-            child: Card(
-              child: ListTile(
-                leading: SubscriptionDragHandle(c: c, source: source),
-                title: Text(
-                  subscriptionDisplayName(source),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${source['count'] ?? 0} серверов'),
-                    if (subscriptionTraffic(subscriptionMetadata(source))
-                        .isNotEmpty)
-                      Text(subscriptionTraffic(subscriptionMetadata(source))),
-                    if (subscriptionExpiry(subscriptionMetadata(source))
-                        .isNotEmpty)
-                      Text(subscriptionExpiry(subscriptionMetadata(source))),
-                    if (subscriptionMetadata(source)['announcement'] != null)
-                      Text(
-                        subscriptionMetadata(source)['announcement'].toString(),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: appColors(context).accent),
+          TweenAnimationBuilder<double>(
+            key: ValueKey("mobile-source-${source['id']}"),
+            tween: Tween(begin: 0, end: 1),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, child) => Transform.translate(
+              offset: Offset(0, 6 * (1 - t)),
+              child: child,
+            ),
+            child: SubscriptionDropRegion(
+              c: c,
+              sourceId: source['id'].toString(),
+              child: Card(
+                child: ListTile(
+                  leading: SubscriptionDragHandle(c: c, source: source),
+                  title: Text(
+                    subscriptionDisplayName(source),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${source['count'] ?? 0} серверов'),
+                      if (subscriptionTraffic(subscriptionMetadata(source))
+                          .isNotEmpty)
+                        Text(subscriptionTraffic(subscriptionMetadata(source))),
+                      if (subscriptionExpiry(subscriptionMetadata(source))
+                          .isNotEmpty)
+                        Text(subscriptionExpiry(subscriptionMetadata(source))),
+                      if (subscriptionMetadata(source)['announcement'] != null)
+                        Text(
+                          subscriptionMetadata(
+                            source,
+                          )['announcement'].toString(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: appColors(context).accent),
+                        ),
+                    ],
+                  ),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        key: ValueKey('subscription-probe-${source['id']}'),
+                        tooltip: 'Проверить задержку подписки',
+                        icon: const SvoiIcon(Icons.network_check, size: 20),
+                        onPressed:
+                            c.probing.value ||
+                                c.busy.value ||
+                                c.connection.value['available'] != true
+                            ? null
+                            : () => c.probe(
+                                c.servers.value
+                                    .where(
+                                      (s) =>
+                                          s.json['subscriptionId'] ==
+                                          source['id'],
+                                    )
+                                    .toList(),
+                              ),
                       ),
-                  ],
+                      const SvoiIcon(Icons.chevron_right_rounded, size: 20),
+                    ],
+                  ),
+                  onTap: () => editSource(context, c, source),
                 ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      key: ValueKey('subscription-probe-${source['id']}'),
-                      tooltip: 'Проверить задержку подписки',
-                      icon: const SvoiIcon(Icons.network_check, size: 20),
-                      onPressed:
-                          c.probing.value ||
-                              c.busy.value ||
-                              c.connection.value['available'] != true
-                          ? null
-                          : () => c.probe(
-                              c.servers.value
-                                  .where(
-                                    (s) =>
-                                        s.json['subscriptionId'] ==
-                                        source['id'],
-                                  )
-                                  .toList(),
-                            ),
-                    ),
-                    const SvoiIcon(Icons.chevron_right_rounded, size: 20),
-                  ],
-                ),
-                onTap: () => editSource(context, c, source),
               ),
             ),
           ),
@@ -412,7 +464,9 @@ class _MobileShellState extends State<MobileShell> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Text(
-            c.probeProgress.value.isEmpty
+            quickSelection
+                ? 'Нажмите на сервер для подключения'
+                : c.probeProgress.value.isEmpty
                 ? 'GET через профиль · до ${c.api.probeConcurrency} одновременно · ${(c.preferences.value['probe'] as Map?)?['timeoutSeconds'] ?? 4} с'
                 : c.probeProgress.value,
             style: TextStyle(color: appColors(context).muted, fontSize: 12),
@@ -458,25 +512,40 @@ class _MobileShellState extends State<MobileShell> {
                   itemCount: list.length,
                   itemBuilder: (context, i) {
                     final s = list[i];
+                    final p = appColors(context);
+                    final selected = s.id == c.selected.value;
+                    final active =
+                        c.connection.value['state'] == 'running' &&
+                        c.connection.value['serverId'] == s.id;
+                    final radius = BorderRadius.vertical(
+                      top: Radius.circular(i == 0 ? 24 : 6),
+                      bottom: Radius.circular(i == list.length - 1 ? 24 : 6),
+                    );
                     return Card(
+                      key: ValueKey('server-row-${s.id}'),
+                      margin: const EdgeInsets.only(bottom: 3),
+                      clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        side: BorderSide(
-                          color: s.id == c.selected.value
-                              ? appColors(context).accent.withValues(alpha: .5)
-                              : appColors(context).edge,
-                        ),
+                        borderRadius: selected
+                            ? BorderRadius.circular(26)
+                            : radius,
                       ),
-                      color: s.id == c.selected.value
-                          ? const Color(0xff25221d)
-                          : appColors(context).surface,
+                      color: active
+                          ? Color.alphaBlend(
+                              p.success.withValues(alpha: .16),
+                              p.surface,
+                            )
+                          : selected
+                          ? p.selected
+                          : p.surface,
                       child: ListTile(
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 6,
                         ),
                         horizontalTitleGap: 10,
-                        selected: s.id == c.selected.value,
+                        selected: selected,
+                        selectedColor: active ? p.success : p.accent,
                         leading: CountryMark(country: s.country),
                         title: Text(
                           s.country.title,
@@ -498,7 +567,12 @@ class _MobileShellState extends State<MobileShell> {
                         onTap: c.busy.value
                             ? null
                             : () async {
-                                await c.select(s.id);
+                                final connect = quickSelection;
+                                setState(() => quickSelection = false);
+                                await c.chooseMobileServer(
+                                  s.id,
+                                  connect: connect,
+                                );
                                 if (mounted) setState(() => page = 0);
                               },
                       ),
@@ -639,6 +713,14 @@ class _MobileShellState extends State<MobileShell> {
       Section(
         'Подключение',
         children: [
+          const ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: SvoiIcon(Icons.widgets_outlined),
+            title: Text('Быстрый доступ'),
+            subtitle: Text(
+              'Добавьте виджет SVOI на главный экран или плитку SVOI VPN в шторку. Сменить сервер можно из уведомления VPN.',
+            ),
+          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const SvoiIcon(Icons.apps),

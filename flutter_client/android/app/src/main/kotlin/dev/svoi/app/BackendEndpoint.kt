@@ -109,6 +109,7 @@ class BackendEndpoint(private val service: SvoiVpnService) : IBackendService.Stu
                             finally { ip.cancel(); synchronized(client) { client.ips.remove(id); client.cancelled.remove(id) } }
                         }
                         path.startsWith("connection") -> response(VpnRuntime.status())
+                        path == "android/controls" -> { QuickControls.refresh(service); response(JSONObject()) }
                         path == "android/apps" -> response(VpnRuntime.apps(service))
                         path == "android/routing" -> {
                             if (method == "PUT") VpnRuntime.saveRouting(service, JSONObject(body))

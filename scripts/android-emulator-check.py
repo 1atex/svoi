@@ -20,6 +20,7 @@ def stored_profiles():
 try:
     run('adb', 'install', '-r', str(ROOT / '.tools/android-debug.apk'))
     run('adb', 'shell', 'appops', 'set', PACKAGE, 'ACTIVATE_VPN', 'allow')
+    run('adb', 'shell', 'pm', 'grant', PACKAGE, 'android.permission.POST_NOTIFICATIONS')
     run('adb', 'shell', 'appops', 'set', PACKAGE, 'REQUEST_INSTALL_PACKAGES', 'allow')
     run('./gradlew', ':app:assembleDebugAndroidTest', '-Ptarget-platform=android-x64', cwd=ROOT / 'flutter_client/android', timeout=240)
     run('adb', 'install', '-r', str(ROOT / 'flutter_client/build/app/outputs/apk/androidTest/debug/app-debug-androidTest.apk'))

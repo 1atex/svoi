@@ -112,7 +112,7 @@ class MobileUpdatesPanel extends StatelessWidget {
         'waiting' => 'Ожидаем доступную сеть · автозагрузка по Wi-Fi',
         'verifying' => 'Проверяем APK и подпись…',
         'ready' => 'Обновление ${d['version']} готово к установке',
-        _ => 'Обновления из GitHub Releases',
+        _ => 'Обновления через svoi.space',
       };
       return MobilePanel(
         child: Material(

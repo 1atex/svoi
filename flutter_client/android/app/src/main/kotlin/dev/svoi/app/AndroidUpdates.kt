@@ -40,6 +40,20 @@ data class AndroidRelease(val version: String, val code: Long, val abi: String, 
             }
             return null
         }
+        fun fromSite(feed: JSONObject, packageName: String, abis: List<String>, sdk: Int): AndroidRelease? {
+            require(feed.getInt("schema") == 1 && feed.getString("repository") == "1atex/svoi")
+            val generated = java.time.Instant.parse(feed.getString("generatedAt"))
+            require(java.time.Duration.between(generated, java.time.Instant.now()).seconds in -600L..7200L)
+            val release = parse(feed.getJSONObject("android"), packageName, abis, sdk) ?: return null
+            require(release.version.matches(Regex("""\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?""")))
+            val suffix = when (release.abi) {
+                "arm64-v8a" -> "arm64"
+                "x86_64" -> "x64"
+                else -> error("Неизвестный тип APK")
+            }
+            require(release.url == "https://github.com/1atex/svoi/releases/download/android-v${release.version}/SVOI-Android-${release.version}-$suffix.apk")
+            return release
+        }
         fun isReleaseUrl(value: String): Boolean {
             val uri = Uri.parse(value)
             return uri.scheme == "https" && uri.host == "github.com" && uri.port == -1 && uri.userInfo == null && uri.query == null && uri.fragment == null && uri.path.orEmpty().startsWith("/1atex/svoi/releases/download/")
@@ -130,23 +144,10 @@ class AndroidUpdates private constructor(private val context: Context) {
         stage = "checking"; error = ""
         worker.execute {
             try {
-                val releases = JSONArray(readUrl("https://api.github.com/repos/1atex/svoi/releases?per_page=100"))
-                var best: AndroidRelease? = null
-                var inspected = 0
-                for (i in 0 until releases.length()) {
-                    val release = releases.getJSONObject(i)
-                    if (release.optBoolean("draft") || !release.optString("tag_name").startsWith("android-v")) continue
-                    val assets = release.getJSONArray("assets")
-                    for (a in 0 until assets.length()) {
-                        val asset = assets.getJSONObject(a)
-                        if (asset.optString("name") != "svoi-android-update.json") continue
-                        val url = asset.getString("browser_download_url")
-                        require(AndroidRelease.isReleaseUrl(url))
-                        val candidate = AndroidRelease.parse(JSONObject(readUrl(url)), context.packageName, Build.SUPPORTED_ABIS.toList(), Build.VERSION.SDK_INT)
-                        if (candidate != null && candidate.code > (best?.code ?: 0)) best = candidate
-                        inspected++
-                    }
-                    if (inspected >= 6) break
+                val best = try {
+                    AndroidRelease.fromSite(JSONObject(readUrl(SITE)), context.packageName, Build.SUPPORTED_ABIS.toList(), Build.VERSION.SDK_INT)
+                } catch (_: Exception) {
+                    readGitHub()
                 }
                 synchronized(this) {
                     selected = best?.takeIf { it.code > AndroidApkVerifier.code(installed) }
@@ -157,6 +158,29 @@ class AndroidUpdates private constructor(private val context: Context) {
             } catch (e: Exception) { synchronized(this) { stage = "error"; error = friendly(e) } }
         }
         return status()
+    }
+
+    private fun readGitHub(): AndroidRelease? {
+        val releases = JSONArray(readUrl("https://api.github.com/repos/1atex/svoi/releases?per_page=100"))
+        var best: AndroidRelease? = null
+        var inspected = 0
+        for (i in 0 until releases.length()) {
+            val release = releases.getJSONObject(i)
+            if (release.optBoolean("draft") || !release.optString("tag_name").startsWith("android-v")) continue
+            val assets = release.getJSONArray("assets")
+            for (a in 0 until assets.length()) {
+                val asset = assets.getJSONObject(a)
+                if (asset.optString("name") != "svoi-android-update.json") continue
+                val url = asset.getString("browser_download_url")
+                require(AndroidRelease.isReleaseUrl(url))
+                val candidate = AndroidRelease.parse(JSONObject(readUrl(url)), context.packageName, Build.SUPPORTED_ABIS.toList(), Build.VERSION.SDK_INT)
+                if (candidate != null && candidate.code > (best?.code ?: 0)) best = candidate
+                inspected++
+            }
+            if (inspected >= 6) break
+        }
+        check(inspected > 0) { "Не удалось получить данные о выпусках" }
+        return best
     }
 
     @Synchronized fun download(automatic: Boolean = false): JSONObject {
@@ -237,7 +261,7 @@ class AndroidUpdates private constructor(private val context: Context) {
     private fun failDownload(message: String) { clearDownload(); error = message; stage = "error" }
     private fun friendly(e: Exception) = when (e) {
         is java.net.SocketTimeoutException -> "GitHub не ответил вовремя. Повторите проверку позже."
-        is java.io.IOException -> "Не удалось получить обновление. Проверьте доступ к GitHub и свободное место."
+        is java.io.IOException -> "Не удалось получить обновление. Проверьте подключение и свободное место."
         else -> e.message ?: "Не удалось проверить обновление"
     }
 
@@ -245,13 +269,18 @@ class AndroidUpdates private constructor(private val context: Context) {
         var url = initial
         repeat(6) {
             val parsed = URL(url)
-            require(parsed.protocol == "https" && parsed.host in setOf("api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"))
+            val site = initial == SITE
+            if (site) require(url == SITE)
+            else require(parsed.protocol == "https" && parsed.host in setOf("api.github.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"))
             val connection = parsed.openConnection() as HttpURLConnection
-            connection.connectTimeout = 12000; connection.readTimeout = 15000; connection.instanceFollowRedirects = false
+            connection.connectTimeout = if (site) 5000 else 12000
+            connection.readTimeout = if (site) 5000 else 15000
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
             connection.setRequestProperty("User-Agent", "SVOI-Android/${installed.versionName}")
             try {
                 val status = connection.responseCode
-                if (status in 300..399) { url = URL(parsed, connection.getHeaderField("Location") ?: error("Нет адреса загрузки")).toString(); return@repeat }
+                if (!site && status in 300..399) { url = URL(parsed, connection.getHeaderField("Location") ?: error("Нет адреса загрузки")).toString(); return@repeat }
                 check(status == 200) { if (status == 403 || status == 429) "GitHub временно ограничил проверки. Повторите позже." else "GitHub вернул HTTP $status" }
                 return connection.inputStream.use { input ->
                     val output = java.io.ByteArrayOutputStream()
@@ -259,7 +288,7 @@ class AndroidUpdates private constructor(private val context: Context) {
                     while (true) {
                         val n = input.read(buffer)
                         if (n < 0) break
-                        require(output.size() + n <= 1024 * 1024) { "Слишком большой ответ обновления" }
+                        require(output.size() + n <= (if (site) 131072 else 1024 * 1024)) { "Слишком большой ответ обновления" }
                         output.write(buffer, 0, n)
                     }
                     output.toString("UTF-8")
@@ -270,6 +299,7 @@ class AndroidUpdates private constructor(private val context: Context) {
     }
 
     companion object {
+        private const val SITE = "https://svoi.space/updates.json"
         @Volatile private var instance: AndroidUpdates? = null
         fun get(context: Context): AndroidUpdates = instance ?: synchronized(this) { instance ?: AndroidUpdates(context.applicationContext).also { instance = it } }
     }

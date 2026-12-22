@@ -273,6 +273,11 @@ class SvoiController {
     }
     preferences.value = await api.request('settings');
     await poll();
+    if (api.mobile && api.platformName == 'Android') {
+      try {
+        await api.request('android/controls');
+      } catch (_) {}
+    }
     if (preferences.value['autoRefresh'] == true) {
       unawaited(refreshSubscriptions());
     }
@@ -564,8 +569,30 @@ class SvoiController {
         }
       });
 
-  Future<void> toggleConnection() => _connectionAction('starting', () async {
+  Future<void> chooseMobileServer(String id, {bool connect = false}) async {
+    if (busy.value || _closed || !servers.value.any((s) => s.id == id)) return;
+    final active = connection.value['state'] == 'running';
+    final same = active && connection.value['serverId'] == id;
+    await select(id);
+    if (_closed || same || (!connect && !active) || selected.value != id) {
+      return;
+    }
+    await toggleConnection(ensureConnected: true);
+    final actual = connection.value['serverId'];
+    if (!_closed &&
+        connection.value['state'] == 'running' &&
+        actual is String &&
+        actual != id &&
+        servers.value.any((s) => s.id == actual)) {
+      await select(actual);
+    }
+  }
+
+  Future<void> toggleConnection({
+    bool ensureConnected = false,
+  }) => _connectionAction('starting', () async {
     if (connection.value['state'] == 'running' && !pendingConnectionChoice) {
+      if (ensureConnected) return;
       connectionPhase.value = 'stopping';
       connection.value = await api.request('connection/stop', method: 'POST');
       return;

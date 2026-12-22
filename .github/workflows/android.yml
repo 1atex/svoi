@@ -1,7 +1,7 @@
 name: Android preview
 on:
   push:
-    branches: [android-preview]
+    branches: [android-preview, android-candidate]
   workflow_dispatch:
 permissions:
   contents: read

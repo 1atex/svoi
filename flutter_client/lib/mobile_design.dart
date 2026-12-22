@@ -2,7 +2,89 @@ part of 'main.dart';
 
 ThemeData mobileTheme(ThemeData base) {
   final p = base.extension<SvoiColors>() ?? SvoiColors.dark;
+  final input = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(26),
+    borderSide: BorderSide.none,
+  );
   return base.copyWith(
+    splashFactory: InkRipple.splashFactory,
+    colorScheme: base.colorScheme.copyWith(
+      primaryContainer: p.selected,
+      onPrimaryContainer: p.ink,
+      secondary: p.accent,
+      onSecondary: p.onAccent,
+      secondaryContainer: p.selected,
+      onSecondaryContainer: p.accent,
+      surfaceContainer: p.surface,
+      surfaceContainerHigh: p.raised,
+      surfaceContainerLow: p.surface,
+      onSurfaceVariant: p.muted,
+      outlineVariant: p.edge,
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(64, 50),
+        shape: const StadiumBorder(),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(64, 48),
+        shape: const StadiumBorder(),
+        side: BorderSide(color: p.edge),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationThemeData(
+      filled: true,
+      fillColor: p.raised,
+      border: input,
+      enabledBorder: input,
+      focusedBorder: input.copyWith(
+        borderSide: BorderSide(color: p.accent, width: 1.5),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      hintStyle: TextStyle(color: p.muted),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      shape: const StadiumBorder(),
+      backgroundColor: p.raised,
+      selectedColor: p.selected,
+      checkmarkColor: p.accent,
+      side: BorderSide.none,
+      labelStyle: TextStyle(
+        color: p.ink,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      elevation: 0,
+      backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: p.surface,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? p.accent : p.raised,
+      ),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? p.onAccent : p.muted,
+      ),
+    ),
+    scrollbarTheme: ScrollbarThemeData(
+      thickness: const WidgetStatePropertyAll(3),
+      radius: const Radius.circular(4),
+      thumbColor: WidgetStatePropertyAll(p.muted.withValues(alpha: .5)),
+    ),
     textTheme: base.textTheme
         .apply(fontFamily: 'Roboto')
         .copyWith(
@@ -54,10 +136,7 @@ ThemeData mobileTheme(ThemeData base) {
       surfaceTintColor: Colors.transparent,
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: p.edge),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     ),
     listTileTheme: ListTileThemeData(
       iconColor: p.muted,
@@ -77,8 +156,10 @@ ThemeData mobileTheme(ThemeData base) {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: 72,
-      backgroundColor: p.canvas,
+      height: 76,
+      backgroundColor: p.surface,
+      elevation: 0,
+      indicatorShape: const StadiumBorder(),
       indicatorColor: p.selected,
       surfaceTintColor: Colors.transparent,
       iconTheme: WidgetStateProperty.resolveWith(
@@ -115,22 +196,7 @@ class MobilePanel extends StatelessWidget {
     padding: padding,
     decoration: BoxDecoration(
       color: appColors(context).surface,
-      gradient: hero
-          ? LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [
-                appColors(context).heroTint,
-                appColors(context).surface,
-                appColors(context).surface,
-              ],
-              stops: [0, .5, 1],
-            )
-          : null,
-      borderRadius: BorderRadius.circular(24),
-      border: Border.all(
-        color: hero ? appColors(context).edge : appColors(context).edge,
-      ),
+      borderRadius: BorderRadius.circular(hero ? 32 : 22),
     ),
     child: child,
   );
@@ -151,162 +217,33 @@ class MobileConnectionCard extends StatelessWidget {
     final view = ConnectionView(c);
     final busy =
         c.busy.value || (view.phase.isNotEmpty && view.phase != 'checking');
-    final action = view.running ? 'Отключить VPN' : 'Подключить VPN';
-    final color = view.verified
-        ? appColors(context).success
-        : appColors(context).accent;
-    return MobilePanel(
-      hero: true,
+    final p = appColors(context);
+    final color = view.running ? p.success : p.accent;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 340);
+    return AnimatedContainer(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      padding: const EdgeInsets.fromLTRB(12, 18, 12, 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(32),
+        color: Color.alphaBlend(
+          color.withValues(alpha: p.brightness == Brightness.dark ? .12 : .08),
+          p.surface,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 6,
-            children: [
-              Text(
-                'ПОДКЛЮЧЕНИЕ',
-                style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: 1.6,
-                  color: appColors(context).muted,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: view.running ? color : appColors(context).muted,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      view.running ? 'VPN включён' : 'VPN выключен',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: view.running ? color : appColors(context).muted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+          Center(
+            child: _MobilePower(c: c, view: view, color: color, busy: busy),
           ),
-          const SizedBox(height: 12),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stacked =
-                  MediaQuery.textScalerOf(context).scale(16) > 21 ||
-                  constraints.maxWidth < 270;
-              final text = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    view.title,
-                    style: const TextStyle(
-                      fontSize: 23,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    view.detail,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: appColors(context).muted,
-                    ),
-                  ),
-                ],
-              );
-              final power = appColors(context).halloween
-                  ? SizedBox(
-                      width: 128,
-                      height: 128,
-                      child: FittedBox(
-                        child: ConnectionOrbit(
-                          controlKey: const ValueKey('mobile-power'),
-                          running: view.running,
-                          verified: view.verified,
-                          busy: busy,
-                          onPressed: busy ? null : c.toggleConnection,
-                          hint: action,
-                        ),
-                      ),
-                    )
-                  : Container(
-                      width: 128,
-                      height: 128,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: color.withValues(alpha: .18)),
-                      ),
-                      child: Container(
-                        width: 88,
-                        height: 88,
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: color.withValues(alpha: .12),
-                          ),
-                        ),
-                        child: IconButton(
-                          key: const ValueKey('mobile-power'),
-                          tooltip: action,
-                          onPressed: busy ? null : c.toggleConnection,
-                          style: IconButton.styleFrom(
-                            backgroundColor: color.withValues(alpha: .12),
-                            foregroundColor: color,
-                            disabledForegroundColor: appColors(context).muted,
-                            side: BorderSide(
-                              color: color.withValues(alpha: .55),
-                            ),
-                          ),
-                          icon: view.phase.isNotEmpty
-                              ? SizedBox(
-                                  width: 32,
-                                  height: 32,
-                                  child: MediaQuery.disableAnimationsOf(context)
-                                      ? const SvoiIcon(Icons.more_horiz)
-                                      : CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: color,
-                                        ),
-                                )
-                              : const SvoiIcon(
-                                  Icons.power_settings_new_rounded,
-                                  size: 39,
-                                ),
-                        ),
-                      ),
-                    );
-              if (!view.needsStatus) return Center(child: power);
-              return stacked
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        text,
-                        Center(child: power),
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        Expanded(child: text),
-                        const SizedBox(width: 8),
-                        power,
-                      ],
-                    );
-            },
-          ),
+          if (view.needsStatus && view.error.isEmpty && view.phase.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(view.title, textAlign: TextAlign.center),
+            ),
           if (view.error.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
@@ -320,8 +257,8 @@ class MobileConnectionCard extends StatelessWidget {
             ),
           const SizedBox(height: 16),
           Material(
-            color: appColors(context).canvas.withValues(alpha: .65),
-            borderRadius: BorderRadius.circular(16),
+            color: p.surface.withValues(alpha: .82),
+            borderRadius: BorderRadius.circular(22),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
               contentPadding: const EdgeInsets.symmetric(
@@ -351,6 +288,214 @@ class MobileConnectionCard extends StatelessWidget {
               label: const Text('Проверить интернет'),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _MobilePower extends StatelessWidget {
+  const _MobilePower({
+    required this.c,
+    required this.view,
+    required this.color,
+    required this.busy,
+  });
+  final SvoiController c;
+  final ConnectionView view;
+  final Color color;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final running = view.running;
+    final active = view.phase.isNotEmpty;
+    final label = running ? 'Отключить VPN' : 'Подключить VPN';
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final since = DateTime.tryParse(view.state['startedAt']?.toString() ?? '');
+    if (p.halloween) {
+      return SizedBox.square(
+        dimension: 156,
+        child: FittedBox(
+          child: ConnectionOrbit(
+            controlKey: const ValueKey('mobile-power'),
+            running: running,
+            verified: view.verified,
+            busy: busy,
+            onPressed: busy ? null : c.toggleConnection,
+            hint: label,
+          ),
+        ),
+      );
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: running ? 1 : 0),
+      curve: Curves.easeInOutCubicEmphasized,
+      duration: reduced ? Duration.zero : const Duration(milliseconds: 440),
+      builder: (context, t, _) => SizedBox.square(
+        dimension: 162,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned.fill(
+              child: CustomPaint(painter: _MobilePowerRing(color, t)),
+            ),
+            if (active)
+              Positioned.fill(
+                child: CircularProgressIndicator(
+                  color: color,
+                  strokeWidth: 3,
+                  strokeCap: StrokeCap.round,
+                  value: reduced ? .65 : null,
+                ),
+              ),
+            SizedBox.square(
+              dimension: 138,
+              child: Material(
+                color: Color.alphaBlend(
+                  color.withValues(alpha: .055),
+                  p.canvas,
+                ),
+                shape: CircleBorder(
+                  side: BorderSide(
+                    color: color.withValues(alpha: .85),
+                    width: 1.5,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Tooltip(
+                  message: label,
+                  child: InkWell(
+                    key: const ValueKey('mobile-power'),
+                    customBorder: const CircleBorder(),
+                    onTap: busy
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            unawaited(c.toggleConnection());
+                          },
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SvoiIcon(
+                            Icons.power_settings_new_rounded,
+                            color: color,
+                            size: 40 - 10 * t,
+                          ),
+                          if (active || running) ...[
+                            const SizedBox(height: 6),
+                            SizedBox(
+                              width: 118,
+                              child: Text(
+                                active ? view.title : 'Подключён',
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.ink,
+                                ),
+                              ),
+                            ),
+                            if (!active && since != null)
+                              ValueListenableBuilder(
+                                valueListenable: c.foreground,
+                                builder: (context, visible, _) => visible
+                                    ? _VpnTime(since: since, color: color)
+                                    : const SizedBox.shrink(),
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MobilePowerRing extends CustomPainter {
+  const _MobilePowerRing(this.color, this.t);
+  final Color color;
+  final double t;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final path = Path();
+    for (var i = 0; i < 240; i++) {
+      final angle = math.pi * 2 * i / 240;
+      final r =
+          size.shortestSide / 2 - 3 + (1 - t) * 2.4 * math.cos(12 * angle);
+      final point = center + Offset.fromDirection(angle, r);
+      if (i == 0) {
+        path.moveTo(point.dx, point.dy);
+      } else {
+        path.lineTo(point.dx, point.dy);
+      }
+    }
+    path.close();
+    canvas.drawPath(
+      path,
+      Paint()..color = color.withValues(alpha: .14 + .08 * t),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color.withValues(alpha: .38 + .36 * t)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1 + t,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MobilePowerRing oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.t != t;
+}
+
+class _VpnTime extends StatefulWidget {
+  const _VpnTime({required this.since, required this.color});
+  final DateTime since;
+  final Color color;
+  @override
+  State<_VpnTime> createState() => _VpnTimeState();
+}
+
+class _VpnTimeState extends State<_VpnTime> {
+  Timer? timer;
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final diff = math.max(0, DateTime.now().difference(widget.since).inSeconds);
+    final text = [
+      diff ~/ 3600,
+      diff ~/ 60 % 60,
+      diff % 60,
+    ].map((n) => n.toString().padLeft(2, '0')).join(':');
+    return Text(
+      text,
+      style: TextStyle(
+        color: widget.color,
+        fontWeight: FontWeight.w700,
+        fontSize: 15,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
   }
