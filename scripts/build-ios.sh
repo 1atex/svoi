@@ -2,7 +2,8 @@
 set -euo pipefail
 ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$ROOT"
-[[ $(uname -s) == Darwin && $(uname -m) == arm64 ]] || { echo 'Run on an Apple Silicon Mac in a native arm64 Terminal.'; exit 1; }
+[[ $(uname -s) == Darwin ]] || { echo 'Run on macOS with Xcode and the iPhoneOS SDK.'; exit 1; }
+xcrun --sdk iphoneos --show-sdk-path
 mkdir -p .tools/ios-bin apple/ios-client/Frameworks
 for command in go python3 xcodegen; do
   command -v "$command" >/dev/null || { echo "Required tool is missing: $command. Run bash scripts/setup-ios.sh first."; exit 1; }

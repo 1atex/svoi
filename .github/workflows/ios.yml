@@ -43,7 +43,7 @@ concurrency:
 jobs:
   visual:
     if: inputs.visual_smoke == true
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +62,7 @@ jobs:
             .tools/ios-ui/*.log
   interface:
     if: inputs.package_only != true
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -89,7 +89,7 @@ jobs:
             .tools/ios-ui/*.log
   ios:
     if: inputs.interface_only != true
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

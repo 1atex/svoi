@@ -17,6 +17,7 @@ for directory, expected in [(app, 'dev.svoi.app.ios'), (extension, 'dev.svoi.app
     assert str(info['CFBundleVersion']) == str(config['build'])
     assert (directory / info['CFBundleExecutable']).stat().st_mode & stat.S_IXUSR
     executable = (directory / info['CFBundleExecutable']).read_bytes()
+    assert executable[:8] == bytes.fromhex('cffaedfe0c000001'), 'Expected an arm64 iPhone binary'
     assert b'UI preview: native VPN is not linked' not in executable, 'Do not package the interface test host'
     assert b'interface-preview' not in executable, 'Interface fixtures must be compiled out of the device build'
     assert all((directory / 'core' / name).is_file() for name in ['geoip.dat', 'geosite.dat'])
