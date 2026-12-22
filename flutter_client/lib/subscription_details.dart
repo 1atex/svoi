@@ -131,6 +131,7 @@ class SubscriptionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = appColors(context);
     final updated = source == null ? '' : subscriptionUpdated(source!);
     final m = source == null
         ? <String, dynamic>{}
@@ -145,7 +146,7 @@ class SubscriptionHeader extends StatelessWidget {
       onTap: onToggle,
       borderRadius: BorderRadius.circular(8),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
             ?reorderHandle,
@@ -205,7 +206,7 @@ class SubscriptionHeader extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             margin: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
-              color: appColors(context).raised,
+              color: p.ink.withValues(alpha: .05),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
@@ -271,12 +272,14 @@ class SubscriptionHeader extends StatelessWidget {
         child: Material(
           color: source == null
               ? Colors.transparent
-              : appColors(context).surface,
+              : p.brightness == Brightness.light
+              ? p.surface
+              : Color.lerp(p.canvas, p.surface, .48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
             side: source == null
                 ? BorderSide.none
-                : BorderSide(color: appColors(context).edge),
+                : BorderSide(color: Color.lerp(p.canvas, p.edge, .68)!),
           ),
           child: Padding(
             padding: source == null
@@ -406,45 +409,52 @@ class SubscriptionTrafficBar extends StatelessWidget {
         label: 'Трафик подписки',
         value: full,
         child: ExcludeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      text,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: appColors(context).muted,
-                      ),
-                    ),
-                  ),
-                  if (hasUsage && total != null && total > 0)
-                    Text(
-                      '${(100 * used / total).toStringAsFixed(0)}%',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: appColors(context).muted,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 5),
-              LinearProgressIndicator(
-                value: hasUsage && total != null && total > 0
-                    ? (used / total).clamp(0.0, 1.0)
-                    : 0,
+          child: LayoutBuilder(
+            builder: (context, bounds) {
+              final p = appColors(context);
+              final usage = Text(
+                text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: p.muted),
+              );
+              if (!hasUsage || total == null || total <= 0) return usage;
+              final meter = LinearProgressIndicator(
+                value: (used / total).clamp(0.0, 1.0),
                 minHeight: 3,
                 borderRadius: BorderRadius.circular(3),
-                backgroundColor: appColors(context).edge,
-                color: exhausted
-                    ? appColors(context).error
-                    : appColors(context).accent,
-              ),
-            ],
+                backgroundColor: p.edge,
+                color: exhausted ? p.error : p.accent,
+              );
+              final percent = Text(
+                '${(100 * used / total).clamp(0, 100).toStringAsFixed(0)}%',
+                style: TextStyle(fontSize: 12, color: p.muted),
+              );
+              if (bounds.maxWidth <
+                  MediaQuery.textScalerOf(context).scale(270)) {
+                return Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: usage),
+                        percent,
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    meter,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  usage,
+                  const SizedBox(width: 12),
+                  Expanded(child: meter),
+                  const SizedBox(width: 10),
+                  percent,
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -478,7 +488,7 @@ class SubscriptionSummary extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.only(top: 2),
+      padding: const EdgeInsets.only(top: 5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -529,21 +539,14 @@ class SubscriptionSummary extends StatelessWidget {
             ),
           if (announcement.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 6),
               child: Tooltip(
                 message: 'Сообщение провайдера: $announcement',
                 child: InkWell(
                   onTap: onDetails,
                   borderRadius: BorderRadius.circular(7),
-                  child: Ink(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: appColors(context).accent.withValues(alpha: .06),
-                      borderRadius: BorderRadius.circular(7),
-                    ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(
                       children: [
                         SvoiIcon(

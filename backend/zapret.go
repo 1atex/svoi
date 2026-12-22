@@ -335,6 +335,12 @@ func (z *Zapret) API(w http.ResponseWriter, r *http.Request, folder string) erro
 			return err
 		}
 	case r.Method == "POST" && r.URL.Path == "/api/zapret/select":
+		z.mu.Lock()
+		busy := z.job.Busy
+		z.mu.Unlock()
+		if busy {
+			return fail(409, "Дождитесь завершения проверки или обновления")
+		}
 		var in struct {
 			Strategy string `json:"strategy"`
 		}

@@ -237,97 +237,111 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
           }
         }
         return Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+          padding: const EdgeInsets.fromLTRB(18, 16, 5, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: ConnectionSearch(
-                      controller: search,
-                      onChanged: (value) =>
-                          setState(() => query = value.trim().toLowerCase()),
-                      onClear: () {
-                        search.clear();
-                        setState(() => query = '');
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  AppButton(
-                    primary: true,
-                    label: 'Добавить подписку',
-                    icon: LucideIcons.plus,
-                    onPressed: c.busy.value
-                        ? null
-                        : () => importDialog(context, c),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                alignment: WrapAlignment.start,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  if (MediaQuery.sizeOf(context).width >= 930)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Text(
-                        'Серверы',
-                        style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -.5,
-                          color: appColors(context).ink,
+              Padding(
+                padding: const EdgeInsets.only(right: 13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ConnectionSearch(
+                            controller: search,
+                            onChanged: (value) => setState(
+                              () => query = value.trim().toLowerCase(),
+                            ),
+                            onClear: () {
+                              search.clear();
+                              setState(() => query = '');
+                            },
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 12),
+                        AppButton(
+                          primary: true,
+                          label: 'Добавить подписку',
+                          icon: LucideIcons.plus,
+                          onPressed: c.busy.value
+                              ? null
+                              : () => importDialog(context, c),
+                        ),
+                      ],
                     ),
-                  FilterChip(
-                    side: BorderSide.none,
-                    backgroundColor: Colors.transparent,
-                    label: const Text('Избранные'),
-                    avatar: const SvoiIcon(LucideIcons.star, size: 14),
-                    selected: favoritesOnly,
-                    onSelected: (v) => setState(() => favoritesOnly = v),
-                  ),
-                  FilterChip(
-                    side: BorderSide.none,
-                    backgroundColor: Colors.transparent,
-                    avatar: const SvoiIcon(LucideIcons.arrowDownUp, size: 14),
-                    label: const Text('По задержке'),
-                    selected: byLatency,
-                    onSelected: (v) => setState(() => byLatency = v),
-                  ),
-                  if (knownSources.length > 1 && query.isEmpty)
-                    TextButton.icon(
-                      icon: SvoiIcon(
-                        collapsed.length >= knownSources.length
-                            ? LucideIcons.chevronDown
-                            : LucideIcons.layers,
-                        size: 14,
-                      ),
-                      label: Text(
-                        knownSources.every(
-                              (id) => collapsed.contains('source:$id'),
-                            )
-                            ? 'Развернуть все'
-                            : 'Свернуть все',
-                      ),
-                      onPressed: () => setState(() {
-                        final keys = knownSources.map((id) => 'source:$id');
-                        if (keys.every(collapsed.contains)) {
-                          collapsed.removeAll(keys);
-                        } else {
-                          collapsed.addAll(keys);
-                        }
-                      }),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      alignment: WrapAlignment.start,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        if (MediaQuery.sizeOf(context).width >= 930)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: Text(
+                              'Серверы',
+                              style: TextStyle(
+                                fontSize: 21,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -.5,
+                                color: appColors(context).ink,
+                              ),
+                            ),
+                          ),
+                        FilterChip(
+                          side: BorderSide.none,
+                          backgroundColor: Colors.transparent,
+                          label: const Text('Избранные'),
+                          avatar: const SvoiIcon(LucideIcons.star, size: 14),
+                          selected: favoritesOnly,
+                          onSelected: (v) => setState(() => favoritesOnly = v),
+                        ),
+                        FilterChip(
+                          side: BorderSide.none,
+                          backgroundColor: Colors.transparent,
+                          avatar: const SvoiIcon(
+                            LucideIcons.arrowDownUp,
+                            size: 14,
+                          ),
+                          label: const Text('По задержке'),
+                          selected: byLatency,
+                          onSelected: (v) => setState(() => byLatency = v),
+                        ),
+                        if (knownSources.length > 1 && query.isEmpty)
+                          TextButton.icon(
+                            icon: SvoiIcon(
+                              collapsed.length >= knownSources.length
+                                  ? LucideIcons.chevronDown
+                                  : LucideIcons.layers,
+                              size: 14,
+                            ),
+                            label: Text(
+                              knownSources.every(
+                                    (id) => collapsed.contains('source:$id'),
+                                  )
+                                  ? 'Развернуть все'
+                                  : 'Свернуть все',
+                            ),
+                            onPressed: () => setState(() {
+                              final keys = knownSources.map(
+                                (id) => 'source:$id',
+                              );
+                              if (keys.every(collapsed.contains)) {
+                                collapsed.removeAll(keys);
+                              } else {
+                                collapsed.addAll(keys);
+                              }
+                            }),
+                          ),
+                      ],
                     ),
-                ],
+                    const SizedBox(height: 6),
+                  ],
+                ),
               ),
-              const SizedBox(height: 6),
               Expanded(
                 child: filtered.isEmpty && (query.isNotEmpty || favoritesOnly)
                     ? Center(
@@ -353,6 +367,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                       )
                     : ListView.builder(
                         key: const PageStorageKey('desktop-library'),
+                        padding: const EdgeInsets.only(right: 13),
                         itemCount: rows.length,
                         itemBuilder: (context, index) {
                           final row = rows[index];
@@ -380,7 +395,8 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                               c: c,
                               sourceId: group.$4?['id']?.toString(),
                               child: SubscriptionHeader(
-                                reorderHandle: group.$4 == null
+                                reorderHandle:
+                                    group.$4 == null || knownSources.length < 2
                                     ? null
                                     : SubscriptionDragHandle(
                                         c: c,
@@ -447,68 +463,78 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                         },
                       ),
               ),
-              const Divider(),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      filtered.length == c.servers.value.length
-                          ? '${filtered.length} серверов'
-                          : '${filtered.length} из ${c.servers.value.length} серверов',
-                      style: TextStyle(
-                        color: appColors(context).muted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  TextButton.icon(
-                    onPressed: c.probing.value
-                        ? c.cancelProbes
-                        : c.connection.value['available'] == true &&
-                              filtered.any((s) => s.availableForCore)
-                        ? () => c.probe(filtered)
-                        : null,
-                    icon: SvoiIcon(
-                      c.probing.value
-                          ? LucideIcons.square
-                          : LucideIcons.activity,
-                      size: 16,
-                    ),
-                    label: Text(
-                      c.probing.value ? 'Остановить' : 'Проверить задержку',
-                    ),
-                  ),
-                ],
-              ),
-              ValueListenableBuilder(
-                valueListenable: c.refreshProgress,
-                builder: (context, value, _) => value.isEmpty
-                    ? const SizedBox.shrink()
-                    : Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          value,
-                          maxLines: 2,
-                          style: TextStyle(
-                            color: appColors(context).muted,
-                            fontSize: 11,
+              Padding(
+                padding: const EdgeInsets.only(right: 13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Divider(),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            filtered.length == c.servers.value.length
+                                ? '${filtered.length} серверов'
+                                : '${filtered.length} из ${c.servers.value.length} серверов',
+                            style: TextStyle(
+                              color: appColors(context).muted,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
-                      ),
-              ),
-              ValueListenableBuilder(
-                valueListenable: c.probeProgress,
-                builder: (context, value, _) => value.isEmpty
-                    ? const SizedBox.shrink()
-                    : Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: appColors(context).muted,
-                          fontSize: 11,
+                        TextButton.icon(
+                          onPressed: c.probing.value
+                              ? c.cancelProbes
+                              : c.connection.value['available'] == true &&
+                                    filtered.any((s) => s.availableForCore)
+                              ? () => c.probe(filtered)
+                              : null,
+                          icon: SvoiIcon(
+                            c.probing.value
+                                ? LucideIcons.square
+                                : LucideIcons.activity,
+                            size: 16,
+                          ),
+                          label: Text(
+                            c.probing.value
+                                ? 'Остановить'
+                                : 'Проверить задержку',
+                          ),
                         ),
-                      ),
+                      ],
+                    ),
+                    ValueListenableBuilder(
+                      valueListenable: c.refreshProgress,
+                      builder: (context, value, _) => value.isEmpty
+                          ? const SizedBox.shrink()
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                value,
+                                maxLines: 2,
+                                style: TextStyle(
+                                  color: appColors(context).muted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ),
+                    ),
+                    ValueListenableBuilder(
+                      valueListenable: c.probeProgress,
+                      builder: (context, value, _) => value.isEmpty
+                          ? const SizedBox.shrink()
+                          : Text(
+                              value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: appColors(context).muted,
+                                fontSize: 11,
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

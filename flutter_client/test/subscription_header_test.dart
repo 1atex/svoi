@@ -91,7 +91,7 @@ void main() {
       expect(toggles, 1);
     },
   );
-  testWidgets('unlimited quota is static and exhausted quota is clamped', (
+  testWidgets('only known limits with measured usage show a progress bar', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -115,7 +115,7 @@ void main() {
         )
         .map((bar) => bar.value)
         .toList();
-    expect(values, [0.0, 1.0, 0.0]);
+    expect(values, [1.0]);
     expect(find.text('1.0 КиБ / ∞'), findsOneWidget);
     expect(find.text('Расход не указан / 100 Б'), findsOneWidget);
     expect(tester.takeException(), isNull);

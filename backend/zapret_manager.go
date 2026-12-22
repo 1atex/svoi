@@ -26,6 +26,8 @@ type zapretInstall struct {
 	Pending        string `json:"pending,omitempty"`
 }
 type CheckResult struct {
+	host     string
+	status   int
 	Strategy string `json:"strategy"`
 	Target   string `json:"target"`
 	Check    string `json:"check"`
@@ -34,6 +36,7 @@ type CheckResult struct {
 	Millis   int64  `json:"millis,omitempty"`
 }
 type ZapretJob struct {
+	Winner      string        `json:"winner,omitempty"`
 	ResultCount int           `json:"resultCount"`
 	Successful  int           `json:"successful"`
 	Sweep       bool          `json:"sweep"`
@@ -211,7 +214,7 @@ func (z *Zapret) launchJob(kind string, strategies []string, sweep bool) error {
 			z.job.State = "error"
 			z.job.Message = err.Error()
 		}
-		if ctx.Err() != nil {
+		if ctx.Err() != nil && z.job.Winner == "" && (err == ctx.Err() || err == nil || !sweep) {
 			z.job.State = "cancelled"
 			z.job.Message = "Проверка остановлена"
 		}

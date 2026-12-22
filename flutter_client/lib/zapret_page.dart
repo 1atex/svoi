@@ -10,8 +10,9 @@ class ZapretPage extends StatefulWidget {
 class _ZapretPageState extends State<ZapretPage> {
   String kind = 'standard';
   int tab = 0;
-  bool sweep = false, problemsOnly = false;
-  final chosen = <String>{};
+  bool? compare;
+  bool problemsOnly = false;
+  final excluded = <String>{};
   @override
   Widget build(BuildContext context) => FeatureBody(
     children: [
@@ -31,6 +32,18 @@ class _ZapretPageState extends State<ZapretPage> {
               working =
                   acting || job['busy'] == true || z['pausedForVPN'] == true;
           final installed = strategies.isNotEmpty;
+          final sweep = compare ?? (installed && z['elevated'] == true);
+          final selected = strategies
+              .where((s) => !excluded.contains(s))
+              .toList();
+          final checking = job['busy'] == true && job['sweep'] == true;
+          final version = [
+            'Flowseal',
+            if (z['managed'] == true &&
+                z['version']?.toString().isNotEmpty == true)
+              z['version'],
+            if (z['binary'] != null) z['binary'],
+          ].join(' · ');
           final results = (job['results'] as List? ?? [])
               .map((r) => Map<String, dynamic>.from(r))
               .toList();
@@ -40,52 +53,39 @@ class _ZapretPageState extends State<ZapretPage> {
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                runSpacing: 10,
-                spacing: 12,
+                runSpacing: 8,
+                spacing: 10,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
                     children: [
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 14,
-                        children: [
-                          const Text(
-                            'zapret',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w600,
-                            ),
+                      for (final entry in [
+                        (0, 'Управление', LucideIcons.slidersHorizontal),
+                        (1, 'Проверки', LucideIcons.activity),
+                        (2, 'Журнал', LucideIcons.scrollText),
+                      ])
+                        ChoiceChip(
+                          showCheckmark: false,
+                          selected: tab == entry.$1,
+                          avatar: SvoiIcon(
+                            entry.$3,
+                            size: 15,
+                            color: tab == entry.$1
+                                ? appColors(context).accent
+                                : appColors(context).muted,
                           ),
-                          StatusPill(
-                            running
-                                ? 'Работает'
-                                : z['pausedForVPN'] == true
-                                ? 'Пауза на время VPN'
-                                : installed
-                                ? 'Остановлен'
-                                : 'Не установлен',
-                            active: running,
+                          labelStyle: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: tab == entry.$1
+                                ? appColors(context).accent
+                                : appColors(context).muted,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        [
-                          'Flowseal',
-                          if (z['managed'] == true &&
-                              z['version']?.toString().isNotEmpty == true)
-                            z['version'],
-                          if (z['binary'] != null)
-                            z['binary']
-                          else if (!installed)
-                            'не установлен',
-                        ].join(' · '),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: appColors(context).muted,
+                          side: BorderSide.none,
+                          label: Text(entry.$2),
+                          onSelected: (_) => setState(() => tab = entry.$1),
                         ),
-                      ),
                     ],
                   ),
                   OutlinedButton.icon(
@@ -118,7 +118,8 @@ class _ZapretPageState extends State<ZapretPage> {
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+
               if (z['pausedForVPN'] == true)
                 Padding(
                   padding: EdgeInsets.only(bottom: 16),
@@ -129,6 +130,7 @@ class _ZapretPageState extends State<ZapretPage> {
                         'SVOI вернёт прежнюю стратегию после отключения VPN.',
                         style: TextStyle(color: appColors(context).accent),
                       ),
+
                       Wrap(
                         spacing: 8,
                         children: [
@@ -150,41 +152,9 @@ class _ZapretPageState extends State<ZapretPage> {
                     ],
                   ),
                 ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  for (final entry in [
-                    (0, 'Управление', LucideIcons.slidersHorizontal),
-                    (1, 'Проверки', LucideIcons.activity),
-                    (2, 'Журнал', LucideIcons.scrollText),
-                  ])
-                    ChoiceChip(
-                      showCheckmark: false,
-                      selected: tab == entry.$1,
-                      avatar: SvoiIcon(
-                        entry.$3,
-                        size: 15,
-                        color: tab == entry.$1
-                            ? appColors(context).accent
-                            : appColors(context).muted,
-                      ),
-                      labelStyle: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: tab == entry.$1
-                            ? appColors(context).accent
-                            : appColors(context).muted,
-                      ),
-                      side: BorderSide.none,
-                      label: Text(entry.$2),
-                      onSelected: (_) => setState(() => tab = entry.$1),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 18),
               if (job['busy'] == true ||
-                  (job['message']?.toString().isNotEmpty == true &&
+                  ((job['winner'] == null || tab == 1) &&
+                      job['message']?.toString().isNotEmpty == true &&
                       job['state'] != 'idle')) ...[
                 _jobStatus(job, acting, act),
                 const SizedBox(height: 16),
@@ -206,42 +176,70 @@ class _ZapretPageState extends State<ZapretPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'Стратегия обхода',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 16,
-                          ),
+                        Row(
+                          children: [
+                            SvoiIcon(
+                              running && !checking
+                                  ? LucideIcons.shieldCheck
+                                  : LucideIcons.shield,
+                              size: 19,
+                              color: running && !checking
+                                  ? appColors(context).success
+                                  : appColors(context).muted,
+                            ),
+                            const SizedBox(width: 9),
+                            const Expanded(
+                              child: Text(
+                                'Стратегия обхода',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 16),
-                        DropdownButtonFormField<String>(
-                          key: ValueKey('strategy-$current'),
-                          initialValue: current,
-                          isExpanded: true,
-                          decoration: const InputDecoration(isDense: true),
-                          hint: const Text('Сначала установите zapret'),
-                          items: strategies
-                              .map(
-                                (s) => DropdownMenuItem(
-                                  value: s,
-                                  child: Text(
-                                    s,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 13),
+                        if (running && current != null)
+                          SelectableText(
+                            current,
+                            style: TextStyle(
+                              fontFamily: 'Consolas',
+                              fontSize: 15,
+                              color: appColors(context).ink,
+                            ),
+                          )
+                        else
+                          DropdownButtonFormField<String>(
+                            key: ValueKey('strategy-$current'),
+                            initialValue: current,
+                            isExpanded: true,
+                            decoration: const InputDecoration(isDense: true),
+                            hint: const Text('Сначала установите zapret'),
+                            items: strategies
+                                .map(
+                                  (s) => DropdownMenuItem(
+                                    value: s,
+                                    child: Text(
+                                      s,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 13),
+                                    ),
                                   ),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: working || running
-                              ? null
-                              : (v) async {
-                                  if (v == null) return;
-                                  await act('select', {'strategy': v});
-                                },
-                        ),
+                                )
+                                .toList(),
+                            onChanged: working || running
+                                ? null
+                                : (v) async {
+                                    if (v == null) return;
+                                    await act('select', {'strategy': v});
+                                  },
+                          ),
                         const SizedBox(height: 12),
                         Text(
-                          running
+                          checking
+                              ? 'Сравниваем стратегии. Дождитесь окончания проверки.'
+                              : running
                               ? 'Чтобы сменить стратегию, сначала остановите zapret.'
                               : 'Сравнить стратегии можно на вкладке «Проверки».',
                           style: TextStyle(
@@ -253,7 +251,9 @@ class _ZapretPageState extends State<ZapretPage> {
                         const SizedBox(height: 18),
                         AppButton(
                           key: const ValueKey('zapret-power'),
-                          label: !installed
+                          label: checking
+                              ? 'Проверяем стратегии…'
+                              : !installed
                               ? 'Скачать и установить'
                               : running
                               ? 'Остановить zapret'
@@ -263,7 +263,7 @@ class _ZapretPageState extends State<ZapretPage> {
                               : running
                               ? LucideIcons.square
                               : LucideIcons.play,
-                          primary: true,
+                          primary: !running,
                           expand: true,
                           onPressed: working
                               ? null
@@ -337,7 +337,9 @@ class _ZapretPageState extends State<ZapretPage> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'SVOI скачивает и распаковывает релиз из GitHub Flowseal.',
+                          installed
+                              ? version
+                              : 'Официальная сборка Flowseal с GitHub.',
                           style: TextStyle(
                             color: appColors(context).muted,
                             fontSize: 12,
@@ -470,88 +472,128 @@ class _ZapretPageState extends State<ZapretPage> {
                         SwitchListTile(
                           contentPadding: EdgeInsets.zero,
                           title: const Text(
-                            'Перебрать стратегии',
-                            style: TextStyle(fontSize: 13),
+                            'Подобрать лучшую стратегию',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                           subtitle: Text(
-                            'Запускает выбранные варианты по очереди',
+                            sweep
+                                ? 'Отключите VPN. При смене стратегий возможны короткие перерывы в соединении.'
+                                : 'Проверить только текущую сеть без смены стратегии.',
                             style: TextStyle(
                               color: appColors(context).muted,
-                              fontSize: 11,
+                              fontSize: 12,
                             ),
                           ),
                           value: sweep,
                           onChanged: working
                               ? null
-                              : (v) => setState(() => sweep = v),
+                              : (v) => setState(() => compare = v),
                         ),
-                        if (sweep) ...[
-                          Text(
-                            'Выбрано ${chosen.intersection(strategies.toSet()).length} из ${strategies.length}',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: appColors(context).muted,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          if (strategies.isEmpty)
-                            Text(
-                              'Сначала установите zapret во вкладке «Управление».',
+                        if (sweep && (!installed || z['elevated'] != true))
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Text(
+                              !installed
+                                  ? 'Сначала установите zapret во вкладке «Управление».'
+                                  : 'Для подбора запустите SVOI от имени администратора.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: appColors(context).muted,
                               ),
                             ),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
+                          ),
+                        if (sweep && selected.length > 64)
+                          Text(
+                            'Оставьте до 64 стратегий для одного запуска.',
+                            style: TextStyle(
+                              color: appColors(context).accent,
+                              fontSize: 12,
+                            ),
+                          ),
+                        if (sweep && installed) ...[
+                          ExpansionTile(
+                            tilePadding: EdgeInsets.zero,
+                            title: Text(
+                              'Стратегии · ${selected.length} из ${strategies.length}',
+                              style: const TextStyle(fontSize: 13),
+                            ),
                             children: [
-                              for (final s in strategies)
-                                FilterChip(
-                                  label: Text(s),
-                                  selected: chosen.contains(s),
-                                  onSelected: working
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton(
+                                  onPressed: working
                                       ? null
-                                      : (v) => setState(() {
-                                          if (v) {
-                                            chosen.add(s);
+                                      : () => setState(() {
+                                          if (selected.length ==
+                                              strategies.length) {
+                                            excluded.addAll(strategies);
                                           } else {
-                                            chosen.remove(s);
+                                            excluded.clear();
                                           }
                                         }),
+                                  child: Text(
+                                    selected.length == strategies.length
+                                        ? 'Снять выбор'
+                                        : 'Выбрать все',
+                                  ),
                                 ),
+                              ),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: [
+                                    for (final s in strategies)
+                                      FilterChip(
+                                        label: Text(
+                                          s,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        selected: !excluded.contains(s),
+                                        onSelected: working
+                                            ? null
+                                            : (v) => setState(() {
+                                                if (v) {
+                                                  excluded.remove(s);
+                                                } else {
+                                                  excluded.add(s);
+                                                }
+                                              }),
+                                      ),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 10),
                         ],
                         Wrap(
                           spacing: 10,
                           runSpacing: 10,
                           children: [
                             AppButton(
-                              label: 'Начать проверку',
-                              icon: LucideIcons.activity,
+                              label: sweep
+                                  ? 'Подобрать стратегию'
+                                  : 'Начать проверку',
+                              icon: sweep
+                                  ? LucideIcons.play
+                                  : LucideIcons.activity,
                               primary: true,
                               onPressed:
                                   working ||
                                       (sweep &&
                                           (z['elevated'] != true ||
-                                              chosen
-                                                  .intersection(
-                                                    strategies.toSet(),
-                                                  )
-                                                  .isEmpty))
+                                              selected.isEmpty ||
+                                              selected.length > 64))
                                   ? null
                                   : () => act('job', {
                                       'kind': kind,
                                       'sweep': sweep,
-                                      'strategies': sweep
-                                          ? chosen
-                                                .intersection(
-                                                  strategies.toSet(),
-                                                )
-                                                .toList()
-                                          : [],
+                                      'strategies': sweep ? selected : [],
                                     }),
                             ),
                             AppButton(
@@ -569,7 +611,13 @@ class _ZapretPageState extends State<ZapretPage> {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Активный VPN влияет на результат. Таймаут сам по себе не доказывает DPI-блокировку.',
+                          checking
+                              ? 'Проверяем стратегии по очереди. При отмене вернём прежний выбор.'
+                              : sweep
+                              ? running
+                                    ? 'После проверки включим лучший вариант.'
+                                    : 'Сохраним лучший вариант для следующего запуска zapret.'
+                              : 'Активный VPN влияет на результат. Таймаут сам по себе не доказывает DPI-блокировку.',
                           style: TextStyle(
                             fontSize: 11,
                             color: appColors(context).muted,
@@ -579,7 +627,7 @@ class _ZapretPageState extends State<ZapretPage> {
                       ],
                     ),
                   ),
-                  _results(results, job),
+                  _results(results, job, sweep),
                 ),
               if (tab == 2)
                 Panel(
@@ -658,6 +706,14 @@ class _ZapretPageState extends State<ZapretPage> {
           children: [
             Row(
               children: [
+                if (job['winner'] != null) ...[
+                  SvoiIcon(
+                    LucideIcons.circleCheck,
+                    size: 18,
+                    color: appColors(context).success,
+                  ),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
                   child: Text(
                     job['message']?.toString() ?? 'Подготовка…',
@@ -690,6 +746,7 @@ class _ZapretPageState extends State<ZapretPage> {
   Widget _results(
     List<Map<String, dynamic>> results,
     Map<String, dynamic> job,
+    bool sweep,
   ) {
     final visible = results
         .where((r) => !problemsOnly || r['state'] != 'ok')
@@ -724,7 +781,11 @@ class _ZapretPageState extends State<ZapretPage> {
             Padding(
               padding: EdgeInsets.symmetric(vertical: 22),
               child: Text(
-                'Запустите проверку — здесь появятся ответы и ошибки.',
+                job['busy'] == true
+                    ? 'Ждём первые ответы…'
+                    : sweep
+                    ? 'Сначала сравним число доступных сайтов, затем количество успешных запросов и время ответа.'
+                    : 'Здесь появятся ответы сайтов и время запроса.',
                 style: TextStyle(fontSize: 12, color: appColors(context).muted),
               ),
             ),

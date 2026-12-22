@@ -8,6 +8,8 @@ import 'package:svoi_flutter/main.dart';
 class FeatureBackend extends DemoBackend {
   final calls = <String>[];
   Object? jobBody;
+  List<String> strategies = ['general.bat'];
+  String? winner;
   bool jobBusy = false;
   bool elevated = true, running = false;
   List<Map<String, dynamic>> results = [];
@@ -57,12 +59,20 @@ class FeatureBackend extends DemoBackend {
         'elevated': elevated,
         'version': 'test',
         'managed': true,
-        'strategies': ['general.bat'],
+        'strategies': strategies,
+        'savedStrategy': winner,
         'logs': ['Ready'],
         'job': {
           'busy': jobBusy,
-          'state': jobBusy ? 'running' : 'idle',
-          'message': 'Test status',
+          'state': jobBusy
+              ? 'running'
+              : winner != null
+              ? 'done'
+              : 'idle',
+          'winner': winner,
+          'message': winner == null
+              ? 'Test status'
+              : 'Лучший результат — $winner',
           'results': results,
           'total': 2,
           'completed': 0,
@@ -157,6 +167,51 @@ void main() {
     await c.close();
   });
 
+  testWidgets(
+    'zapret automatically compares all strategies and shows the backend winner',
+    (tester) async {
+      final api = FeatureBackend()
+        ..strategies = ['general.bat', 'general ALT.bat'];
+      final controller = SvoiController(api);
+      await controller.initialize();
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: svoiTheme(),
+          home: Scaffold(body: ZapretPage(c: controller)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Проверки'));
+      await tester.pumpAndSettle();
+      final choose = find.text('Подобрать стратегию');
+      await tester.ensureVisible(choose);
+      await tester.tap(choose);
+      await tester.pump();
+      expect(api.jobBody, {
+        'kind': 'standard',
+        'sweep': true,
+        'strategies': api.strategies,
+      });
+      api.jobBusy = false;
+      api.winner = api.strategies.last;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('Лучший результат — general ALT.bat'), findsOneWidget);
+      final manage = find.widgetWithText(ChoiceChip, 'Управление');
+      await tester.ensureVisible(manage);
+      await tester.pumpAndSettle();
+      await tester.tap(manage);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('strategy-general ALT.bat')),
+        findsOneWidget,
+      );
+      expect(api.calls.where((v) => v == 'POST zapret/start'), isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await controller.close();
+    },
+  );
+
   testWidgets('zapret starts and cancels a standard checker through the API', (
     tester,
   ) async {
@@ -176,6 +231,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Проверки'));
     await tester.pumpAndSettle();
+    expect(find.text('Подобрать стратегию'), findsOneWidget);
+    await tester.tap(find.text('Подобрать лучшую стратегию'));
+    await tester.pumpAndSettle();
     final start = find.text('Начать проверку');
     await tester.ensureVisible(start);
     await tester.tap(start);
@@ -189,12 +247,11 @@ void main() {
     expect(api.calls, contains('POST zapret/cancel'));
     await tester.tap(find.text('DPI-checkers · HTTP и TLS'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Перебрать стратегии'));
+    await tester.tap(find.text('Подобрать лучшую стратегию'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilterChip, 'general.bat'));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(start);
-    await tester.tap(start);
+    final choose = find.text('Подобрать стратегию');
+    await tester.ensureVisible(choose);
+    await tester.tap(choose);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(api.jobBody, {
@@ -234,6 +291,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.running, true);
       expect(find.text('Остановить zapret'), findsOneWidget);
+      expect(find.text('Работает'), findsNothing);
       await tester.tap(find.text('Остановить zapret'));
       await tester.pumpAndSettle();
       expect(api.running, false);

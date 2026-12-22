@@ -147,30 +147,23 @@ func (z *Zapret) checkNetwork(ctx context.Context, folder, kind string, strategi
 	previous, wasRunning := z.strategy, z.cmd != nil
 	z.mu.Unlock()
 	testFolder := folder
+	preferred := previous
+	var best strategyScore
 	if sweep {
+		if !wasRunning {
+			preferred = z.app.localSettings().ZapretStrategy
+		}
 		if e := z.stopProcess(); e != nil {
 			return e
 		}
 		defer func() {
-			if e := z.stopProcess(); e != nil {
-				err = e
-				return
-			}
-			if testFolder != folder {
-				os.RemoveAll(testFolder)
-			}
-			if wasRunning {
-				if e := z.start(folder, previous, true); e != nil {
-					err = fmt.Errorf("Не удалось восстановить стратегию %s: %w", previous, e)
-				}
-			}
+			err = z.finishSweep(ctx, folder, testFolder, previous, wasRunning, best, err)
 		}()
-	}
-
-	if sweep && kind == "dpi" {
-		testFolder, err = makeZapretTestCopy(folder)
-		if err != nil {
-			return err
+		if kind == "dpi" {
+			testFolder, err = makeZapretTestCopy(folder)
+			if err != nil {
+				return err
+			}
 		}
 	}
 	for _, strategy := range groups {
@@ -179,20 +172,20 @@ func (z *Zapret) checkNetwork(ctx context.Context, folder, kind string, strategi
 		}
 		if sweep {
 			z.message("Запускаем " + strategy)
-			if e := z.start(testFolder, strategy, true); e != nil {
+			if e := z.startForCheck(ctx, testFolder, strategy); e != nil {
+				if ctx.Err() != nil {
+					return ctx.Err()
+				}
 				z.addResult(CheckResult{Strategy: strategy, Check: "Запуск", State: "error", Detail: e.Error()})
-				continue
-			}
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(800 * time.Millisecond):
-			}
-			if !z.running() {
-				z.addResult(CheckResult{Strategy: strategy, Check: "Запуск", State: "error", Detail: "winws завершился"})
+				z.mu.Lock()
+				z.job.Completed += n - 1
+				z.mu.Unlock()
 				continue
 			}
 		}
+		z.mu.Lock()
+		offset := len(z.job.Results)
+		z.mu.Unlock()
 		z.message("Проверяем: " + strategy)
 		jobs := make(chan func())
 		var wg sync.WaitGroup
@@ -226,10 +219,35 @@ func (z *Zapret) checkNetwork(ctx context.Context, folder, kind string, strategi
 		close(jobs)
 		wg.Wait()
 		if sweep {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			if z.running() {
+				z.mu.Lock()
+				batch := z.job.Results[offset:]
+				z.mu.Unlock()
+				if len(batch) == n {
+					score := scoreStrategy(strategy, batch)
+					if score.betterThan(best, preferred) {
+						best = score
+					}
+				}
+			} else {
+				z.addResult(CheckResult{Strategy: strategy, Check: "Запуск", State: "error", Detail: "Процесс zapret завершился во время проверки"})
+				z.mu.Lock()
+				z.job.Total++
+				z.mu.Unlock()
+			}
 			if e := z.stopProcess(); e != nil {
 				return e
 			}
 		}
+	}
+	if sweep {
+		if best.Name == "" {
+			z.message("Нет подходящих ответов от сайтов. Стратегия не изменена.")
+		}
+		return ctx.Err()
 	}
 	z.message("Проверка завершена. HTTP-ответ подтверждает соединение, но не доступность всех функций сервиса.")
 	return ctx.Err()
@@ -285,7 +303,7 @@ func makeZapretTestCopy(folder string) (string, error) {
 	return dest, nil
 }
 func runNetworkCheck(parent context.Context, t checkTarget, protocol string, dpi bool) CheckResult {
-	r := CheckResult{Target: t.Name, Check: protocol, State: "error"}
+	r := CheckResult{host: strings.ToLower(t.Host), Target: t.Name, Check: protocol, State: "error"}
 	ctx, cancel := context.WithTimeout(parent, 6*time.Second)
 	defer cancel()
 	start := time.Now()
@@ -353,6 +371,7 @@ func runNetworkCheck(parent context.Context, t checkTarget, protocol string, dpi
 			downloaded, e = io.Copy(io.Discard, io.LimitReader(response.Body, 65536))
 		}
 		response.Body.Close()
+		r.status = response.StatusCode
 		r.Detail = fmt.Sprintf("HTTP %d", response.StatusCode)
 		if dpi {
 			r.Detail += fmt.Sprintf(" · принято %d Б", downloaded)

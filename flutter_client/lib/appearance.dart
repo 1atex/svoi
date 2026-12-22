@@ -493,8 +493,25 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
       ),
     ),
     scrollbarTheme: ScrollbarThemeData(
-      thumbColor: WidgetStatePropertyAll(p.muted.withValues(alpha: .6)),
-      thickness: const WidgetStatePropertyAll(6),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => p.ink.withValues(
+          alpha: states.contains(WidgetState.dragged)
+              ? 0.58
+              : states.contains(WidgetState.hovered)
+              ? 0.42
+              : .23,
+        ),
+      ),
+      thickness: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.dragged) ||
+                states.contains(WidgetState.hovered)
+            ? 4.0
+            : 2.5,
+      ),
+      trackVisibility: const WidgetStatePropertyAll(false),
+      crossAxisMargin: 3,
+      mainAxisMargin: 4,
       radius: const Radius.circular(6),
     ),
     tooltipTheme: TooltipThemeData(
