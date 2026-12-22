@@ -18,11 +18,14 @@ elif connection_only:
 test_arguments = ['-only-testing:SVOIInterfaceTests/InterfaceTests/' + name for name in selected_tests]
 subprocess.run(['xcodegen', 'generate'], cwd=root / 'apple/ios-client', check=True)
 runtimes = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'runtimes', '-j']))['runtimes']
-runtime = next(item['identifier'] for item in reversed(runtimes) if item.get('isAvailable') and 'iOS' in item['name'])
+target = os.environ.get('SVOI_TEST_RUNTIME', 'iOS')
+runtime = next(item['identifier'] for item in reversed(runtimes) if item.get('isAvailable') and item['name'].startswith(target))
 types = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devicetypes', '-j']))['devicetypes']
 for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generation)']), ('pro', ['iPhone 17 Pro', 'iPhone 16 Pro'])]:
     if len(sys.argv) > 1 and name != sys.argv[1]:
         continue
+    if target.startswith('iOS 18'):
+        preferred = ['iPhone SE (3rd generation)'] if name == 'compact' else ['iPhone 16 Pro']
     device = next(item for title in preferred for item in types if item['name'] == title)
     udid = subprocess.check_output(['xcrun', 'simctl', 'create', f'SVOI-{name}', device['identifier'], runtime], text=True).strip()
     result = output / f'{name}.xcresult'
