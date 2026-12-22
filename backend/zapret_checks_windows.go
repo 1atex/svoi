@@ -51,7 +51,7 @@ foreach($name in @('zapret','WinDivert','WinDivert14')){
  $svc=@($services+$drivers | Where-Object Name -eq $name)
  if($svc.Count){Add-Result ('Служба '+$name) 'info' (($svc | ForEach-Object State)-join ', ')}else{Add-Result ('Служба '+$name) 'info' 'Не установлена'}
 }
-$winws=@($processes | Where-Object ProcessName -eq 'winws')
+$winws=@($processes | Where-Object { $_.ProcessName -in @('winws','winws2') })
 Add-Result 'winws' 'info' ('Запущено процессов: '+$winws.Count)
 try {$proxy=Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings';if($proxy.ProxyEnable -eq 1){Add-Result 'Системный прокси' 'warning' 'Включён; может повлиять на приложения'}else{Add-Result 'Системный прокси' 'ok' 'Отключён'}}catch{Add-Result 'Системный прокси' 'unknown' 'Не удалось прочитать настройки'}
 try {$tcp=@(Get-NetTCPSetting | Select-Object -ExpandProperty Timestamps -Unique);if($tcp -contains 'Enabled'){Add-Result 'TCP timestamps' 'ok' ($tcp -join ', ')}else{Add-Result 'TCP timestamps' 'warning' ('Состояние: '+($tcp -join ', '))}}catch{Add-Result 'TCP timestamps' 'unknown' 'Get-NetTCPSetting недоступен'}
@@ -65,7 +65,8 @@ $folder=$env:SVOI_DIAG_DIR
 if(-not $folder){Add-Result 'Файлы zapret' 'warning' 'zapret ещё не установлен'}else{
  if($folder -match '[\u0400-\u04ff]'){Add-Result 'Кириллица в пути' 'warning' 'Есть кириллица; при ошибках запуска используйте путь латиницей'}else{Add-Result 'Кириллица в пути' 'ok' 'Не обнаружена'}
  if($env:OneDrive -and $folder.StartsWith($env:OneDrive.TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)){Add-Result 'OneDrive' 'warning' 'zapret расположен в синхронизируемой папке'}else{Add-Result 'OneDrive' 'ok' 'Папка zapret вне OneDrive'}
- foreach($name in @('bin\winws.exe','bin\WinDivert.dll','bin\WinDivert64.sys')){if(Test-Path -LiteralPath (Join-Path $folder $name)){Add-Result $name 'ok' 'Файл существует'}else{Add-Result $name 'error' 'Файл отсутствует'}}
+ $binary=if(Test-Path -LiteralPath (Join-Path $folder 'bin\winws2.exe')){'bin\winws2.exe'}else{'bin\winws.exe'}
+ foreach($name in @($binary,'bin\WinDivert.dll','bin\WinDivert64.sys')){if(Test-Path -LiteralPath (Join-Path $folder $name)){Add-Result $name 'ok' 'Файл существует'}else{Add-Result $name 'error' 'Файл отсутствует'}}
 }
 try {$doh=@(Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters' -Recurse -ErrorAction Stop|Get-ItemProperty|Where-Object {$_.DohFlags -gt 0});if($doh.Count){Add-Result 'Защищённый DNS Windows' 'ok' 'Найдены параметры DoH'}else{Add-Result 'Защищённый DNS Windows' 'warning' 'DoH не обнаружен. DNS браузера отдельно не проверяется'}}catch{Add-Result 'Защищённый DNS Windows' 'unknown' 'Параметры DoH недоступны; DNS браузера отдельно не проверяется'}
 try {$hosts=Get-Content -LiteralPath (Join-Path $env:SystemRoot 'System32\drivers\etc\hosts');$yt=@($hosts|Where-Object {$_ -notmatch '^\s*#' -and $_ -match 'youtube\.com|youtu\.be'});if($yt.Count){Add-Result 'Hosts YouTube' 'warning' 'Найдены записи YouTube в hosts'}else{Add-Result 'Hosts YouTube' 'ok' 'Записи YouTube не найдены'}}catch{Add-Result 'Hosts YouTube' 'unknown' 'Не удалось прочитать hosts'}

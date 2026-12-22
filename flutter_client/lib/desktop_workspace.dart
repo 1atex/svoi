@@ -248,10 +248,35 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                     onSelected: (v) => setState(() => favoritesOnly = v),
                   ),
                   FilterChip(
+                    avatar: const SvoiIcon(LucideIcons.arrowDownUp, size: 14),
                     label: const Text('По задержке'),
                     selected: byLatency,
                     onSelected: (v) => setState(() => byLatency = v),
                   ),
+                  if (knownSources.length > 1 && query.isEmpty)
+                    TextButton.icon(
+                      icon: SvoiIcon(
+                        collapsed.length >= knownSources.length
+                            ? LucideIcons.chevronDown
+                            : LucideIcons.layers,
+                        size: 14,
+                      ),
+                      label: Text(
+                        knownSources.every(
+                              (id) => collapsed.contains('source:$id'),
+                            )
+                            ? 'Развернуть все'
+                            : 'Свернуть все',
+                      ),
+                      onPressed: () => setState(() {
+                        final keys = knownSources.map((id) => 'source:$id');
+                        if (keys.every(collapsed.contains)) {
+                          collapsed.removeAll(keys);
+                        } else {
+                          collapsed.addAll(keys);
+                        }
+                      }),
+                    ),
                 ],
               ),
               const SizedBox(height: 6),
@@ -343,7 +368,15 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                                     group.$3.any((s) => s.availableForCore) &&
                                         !c.probing.value &&
                                         c.connection.value['available'] == true
-                                    ? () => c.probe(group.$3)
+                                    ? () => c.probe(
+                                        c.servers.value
+                                            .where(
+                                              (s) =>
+                                                  s.json['subscriptionId'] ==
+                                                  group.$4?['id'],
+                                            )
+                                            .toList(),
+                                      )
                                     : null,
                                 onDetails: group.$4 == null
                                     ? null
@@ -471,6 +504,22 @@ class DesktopServerRow extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
                 child: Row(
                   children: [
+                    AnimatedContainer(
+                      duration: connectionMotion(context),
+                      width: 3,
+                      height: active
+                          ? 28
+                          : selected
+                          ? 18
+                          : 0,
+                      margin: const EdgeInsets.only(right: 6),
+                      decoration: BoxDecoration(
+                        color: active
+                            ? appColors(context).success
+                            : appColors(context).accent,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
                     AnimatedScale(
                       scale: selected ? 1 : .92,
                       duration: connectionMotion(context),
@@ -517,6 +566,15 @@ class DesktopServerRow extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (c.favorites.value.contains(server.id))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        child: SvoiIcon(
+                          LucideIcons.star,
+                          size: 14,
+                          color: appColors(context).accent,
+                        ),
+                      ),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 144),
                       child: ServerPingButton(c: c, server: server),

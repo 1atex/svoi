@@ -199,8 +199,13 @@ class SubscriptionHeader extends StatelessWidget {
       children: [
         Tooltip(
           message: 'Серверов в списке: $count',
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: appColors(context).raised,
+              borderRadius: BorderRadius.circular(8),
+            ),
             child: Text(
               '$count',
               style: TextStyle(fontSize: 12, color: appColors(context).muted),
@@ -384,48 +389,45 @@ class SubscriptionTrafficBar extends StatelessWidget {
         label: 'Трафик подписки',
         value: full,
         child: ExcludeSemantics(
-          child: SizedBox(
-            height: MediaQuery.textScalerOf(context).scale(12) + 14,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned.fill(
-                  child: LinearProgressIndicator(
-                    value: hasUsage && total != null && total > 0
-                        ? (used / total).clamp(0.0, 1.0)
-                        : 0,
-                    borderRadius: BorderRadius.circular(7),
-                    backgroundColor: appColors(context).canvas,
-                    color:
-                        (exhausted
-                                ? Theme.of(context).colorScheme.error
-                                : appColors(context).accent)
-                            .withValues(alpha: .25),
-                  ),
-                ),
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(
-                        color: exhausted
-                            ? Theme.of(context).colorScheme.error
-                            : appColors(context).edge,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: appColors(context).muted,
                       ),
                     ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
+                  if (hasUsage && total != null && total > 0)
+                    Text(
+                      '${(100 * used / total).toStringAsFixed(0)}%',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: appColors(context).muted,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 5),
+              LinearProgressIndicator(
+                value: hasUsage && total != null && total > 0
+                    ? (used / total).clamp(0.0, 1.0)
+                    : 0,
+                minHeight: 3,
+                borderRadius: BorderRadius.circular(3),
+                backgroundColor: appColors(context).edge,
+                color: exhausted
+                    ? appColors(context).error
+                    : appColors(context).accent,
+              ),
+            ],
           ),
         ),
       ),

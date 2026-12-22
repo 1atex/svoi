@@ -48,6 +48,7 @@ part 'speed_tools.dart';
 part 'portable_tools.dart';
 part 'speed_chart.dart';
 part 'subscription_details.dart';
+part 'subscription_tools.dart';
 part 'subscription_import.dart';
 part 'activity_motion.dart';
 part 'subscription_order.dart';

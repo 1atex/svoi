@@ -108,6 +108,9 @@ func (z *Zapret) activatePending() error {
 		if err := copyZapretUserFiles(old, dest); err != nil {
 			return err
 		}
+		if err := validateZapretFolder(dest); err != nil {
+			return err
+		}
 	}
 	next := z.installed
 	next.Directory, next.Version = next.Pending, next.PendingVersion
@@ -115,7 +118,7 @@ func (z *Zapret) activatePending() error {
 	return z.saveInstallLocked(next)
 }
 func copyZapretUserFiles(old, dest string) error {
-	for _, name := range []string{"lists/list-general-user.txt", "lists/list-exclude-user.txt", "lists/ipset-exclude-user.txt", "utils/targets.txt"} {
+	for _, name := range []string{"lists/list-general-user.txt", "lists/list-exclude-user.txt", "lists/ipset-exclude-user.txt", "utils/targets.txt", "utils/game_filter.enabled", "utils/youtube_ws.enabled"} {
 		b, err := os.ReadFile(filepath.Join(old, name))
 		if os.IsNotExist(err) {
 			continue
@@ -373,10 +376,22 @@ func (z *Zapret) updatePackage(ctx context.Context) error {
 	return nil
 }
 func validateZapretFolder(root string) error {
-	for _, p := range []string{"bin/winws.exe", "bin/WinDivert.dll", "bin/WinDivert64.sys", "service.bat", "lists/list-general.txt"} {
+	exe := zapretBinary(root)
+	files := []string{"bin/" + exe, "bin/WinDivert.dll", "bin/WinDivert64.sys", "service.bat", "lists/list-general.txt"}
+	if exe == "winws2.exe" {
+		files = append(files, "bin/cygwin1.dll", "lua/blobs.lua", "lua/zapret-lib.lua", "lua/zapret-antidpi.lua")
+	}
+	for _, p := range files {
 		f, e := os.Stat(filepath.Join(root, p))
 		if e != nil || f.IsDir() || f.Size() == 0 {
 			return fmt.Errorf("В архиве отсутствует %s", p)
+		}
+	}
+	if exe == "winws2.exe" {
+		for _, name := range zapretStrategies(root) {
+			if _, err := parseZapretStrategy(root, name); err != nil {
+				return fmt.Errorf("%s: %w", name, err)
+			}
 		}
 	}
 	if len(zapretStrategies(root)) == 0 {

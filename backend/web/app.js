@@ -50,7 +50,7 @@ function render(){
  $('#nav-count').textContent=group.devices.length;$('#device-total').textContent=group.devices.length;
  const self=group.devices.find(d=>d.id===group.self);$('#switch-session').textContent=self?.name?.slice(0,1).toUpperCase()||'S';
  $$('.invite-button').forEach(b=>b.hidden=!group.owner);$('#leave-group').hidden=group.owner;
- for(const name of ['hwid','os','model','locale','userAgent']){const input=$(`[name="${name}"]`,$('#identity-form'));input.value=group.identity[name];input.disabled=!group.owner;}
+ for(const name of ['hwid','os','model','locale','userAgent','familyIp']){const input=$(`[name="${name}"]`,$('#identity-form'));input.value=group.identity[name]||'';input.disabled=!group.owner;}
  $('#identity-form button[type="submit"]').hidden=!group.owner;
  renderDevices($('#overview-devices'),group.devices.slice(0,3));renderDevices($('#all-devices'),group.devices);
  $$('.import-config-button').forEach(b=>b.hidden=!group.owner);

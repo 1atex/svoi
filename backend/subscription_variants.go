@@ -246,6 +246,7 @@ func applySubscriptionVariants(g *Group, sub *Subscription, results map[string]s
 	for _, core := range order {
 		kept = append(kept, cache[core]...)
 	}
+	sub.clean = nil
 	g.Servers, sub.Variants = kept, statuses
 	var chosen *subscriptionVariantResult
 	for _, core := range order {

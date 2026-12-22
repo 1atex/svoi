@@ -90,7 +90,16 @@ class _ZapretPageState extends State<ZapretPage> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Flowseal · ${z['version']?.toString().isNotEmpty == true ? z['version'] : 'не установлен'}',
+                          [
+                            'Flowseal',
+                            if (z['managed'] == true &&
+                                z['version']?.toString().isNotEmpty == true)
+                              z['version'],
+                            if (z['binary'] != null)
+                              z['binary']
+                            else if (!installed)
+                              'не установлен',
+                          ].join(' · '),
                           style: TextStyle(
                             fontSize: 12,
                             color: appColors(context).muted,

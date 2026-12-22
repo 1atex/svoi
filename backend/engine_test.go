@@ -182,6 +182,22 @@ func TestXrayVLESSRoundTrip(t *testing.T) {
 		t.Fatal("connection not verified")
 	}
 	workingProcess := engine.cmd.Process.Pid
+	t.Run("isolated subscription probe", func(t *testing.T) {
+		a, owner, sid := variantTestSubscription(t)
+		a.engine = engine
+		a.settings.Probe.URL = target.URL
+		server.SubscriptionID = sid
+		a.state.Groups[0].Servers = []ServerConfig{server}
+		list := cleanXrayNodes([]ServerConfig{server}, sid)
+		r := httptest.NewRequest("POST", "/api/library/probe?id="+sid+"&revision="+list.Revision+"&node="+list.Nodes[0].ID, nil)
+		r.RemoteAddr = "127.0.0.1:12345"
+		r.Header.Set("Authorization", "Bearer "+owner)
+		w := httptest.NewRecorder()
+		a.handler().ServeHTTP(w, r)
+		if expect(t, w, 200)["latency"] == nil || engine.cmd.Process.Pid != workingProcess {
+			t.Fatal("probe disturbed VPN")
+		}
+	})
 	invalid := server
 	invalid.Outbound = json.RawMessage(`{"protocol":"not-a-real-protocol"}`)
 	if err := engine.Start(invalid, "local"); err == nil {

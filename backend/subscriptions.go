@@ -7,13 +7,17 @@ import (
 )
 
 type Subscription struct {
-	Variants       map[string]SubscriptionVariantStatus `json:"variants,omitempty"`
-	ResponseFormat string                               `json:"responseFormat,omitempty"`
-	Metadata       *SubscriptionMetadata                `json:"metadata,omitempty"`
-	ID             string                               `json:"id"`
-	Name           string                               `json:"name"`
-	URL            string                               `json:"url,omitempty"`
-	Report         *Report                              `json:"report,omitempty"`
+	clean              *cleanList
+	HistoryInitialized bool                                 `json:"historyInitialized,omitempty"`
+	History            []addressRecord                      `json:"history,omitempty"`
+	ResolveHosts       bool                                 `json:"resolveHosts,omitempty"`
+	Variants           map[string]SubscriptionVariantStatus `json:"variants,omitempty"`
+	ResponseFormat     string                               `json:"responseFormat,omitempty"`
+	Metadata           *SubscriptionMetadata                `json:"metadata,omitempty"`
+	ID                 string                               `json:"id"`
+	Name               string                               `json:"name"`
+	URL                string                               `json:"url,omitempty"`
+	Report             *Report                              `json:"report,omitempty"`
 }
 
 func migrateSubscriptions(g *Group) {
@@ -48,7 +52,12 @@ func syncLegacySubscription(g *Group) {
 	}
 }
 func replaceSubscriptionServers(g *Group, s *Subscription, servers []ServerConfig, report *Report) {
+	s.clean = nil
 	s.Variants = nil
+	s.HistoryInitialized = report != nil
+	if report != nil && len(servers) > 0 {
+		s.mergeHistory(literalAddresses(servers), report.FetchedAt)
+	}
 	if report == nil {
 		s.Metadata = nil
 	}
@@ -179,6 +188,8 @@ func (a *App) subscriptionsAPI(w http.ResponseWriter, r *http.Request, g *Group,
 				s.ResponseFormat = *in.ResponseFormat
 			}
 			if in.URL != "" && in.URL != s.URL {
+				s.History = nil
+				s.ResolveHosts = false
 				s.URL = in.URL
 				s.Metadata = nil
 				replaceSubscriptionServers(g, s, nil, nil)

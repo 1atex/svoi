@@ -201,103 +201,180 @@ Future<void> editSource(
   SvoiController c,
   Map<String, dynamic> source,
 ) async {
+  final owner = c.group.value['owner'] != false;
+  final visible = c.servers.value
+      .where((v) => v.json['subscriptionId'] == source['id'])
+      .length;
   await showDialog<void>(
     context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text(subscriptionDisplayName(source)),
-      content: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
+    builder: (dialog) => DefaultTabController(
+      length: owner ? 3 : 1,
+      child: Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 650, maxHeight: 600),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                '${source['count']} серверов · ${source['remote'] == true ? source['host'] : 'Импорт из файла'}',
-              ),
-              const SizedBox(height: 12),
-              if (source['report'] != null)
-                Text('Обновлено: ${source['report']['fetchedAt']}'),
-              SubscriptionDetails(source: source),
-              for (final warning in source['report']?['warnings'] ?? [])
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    warning.toString(),
-                    style: TextStyle(color: appColors(context).accent),
-                  ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 10, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            subscriptionDisplayName(source),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 19,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            [
+                              if (source['remote'] == true)
+                                source['host'] ?? 'Подписка'
+                              else
+                                'Импорт из файла',
+                              'Серверов · $visible',
+                            ].join('   /   '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: appColors(context).muted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Закрыть',
+                      onPressed: () => Navigator.pop(dialog),
+                      icon: const SvoiIcon(LucideIcons.x, size: 18),
+                    ),
+                  ],
                 ),
+              ),
+              TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                labelColor: appColors(context).accent,
+                indicatorColor: appColors(context).accent,
+                tabs: [
+                  const Tab(text: 'Обзор'),
+                  if (owner) const Tab(text: 'Xray Connect'),
+                  if (owner) const Tab(text: 'История IP'),
+                ],
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    ListView(
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        if (subscriptionUpdated(source).isNotEmpty)
+                          Text(subscriptionUpdated(source)),
+                        SubscriptionDetails(source: source),
+                        for (final warning
+                            in source['report']?['warnings'] ?? [])
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              warning.toString(),
+                              style: TextStyle(
+                                color: appColors(context).accent,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 18),
+                        if (owner)
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              TextButton(
+                                onPressed: () async {
+                                  Navigator.pop(dialog);
+                                  final fields = await editFields(
+                                    context,
+                                    'Настройки подписки',
+                                    {
+                                      'name': 'Название',
+                                      if (source['remote'] == true) 'url': 'Новая HTTPS-ссылка (необязательно)',
+                                    },
+                                    {'name': source['name']},
+                                    hint: 'Пустая ссылка сохраняет текущую. Изменения URL применятся после обновления подписки.',
+                                  );
+                                  if (fields == null) return;
+                                  await c.mutateGroup(
+                                    'subscriptions/${Uri.encodeComponent(source['id'])}',
+                                    body: fields,
+                                  );
+                                  if (c.message.value.isEmpty &&
+                                      (fields['url']?.isNotEmpty ?? false)) {
+                                    await c.refreshSource(source['id']);
+                                  }
+                                },
+                                child: const Text('Изменить'),
+                              ),
+                              if (source['remote'] == true)
+                                TextButton(
+                                  onPressed: () async {
+                                    await c.action(() async {
+                                      final exported = await c.api.request(
+                                        'subscription/export?id=${Uri.encodeComponent(source['id'])}',
+                                      );
+                                      await saveText(
+                                        'svoi-subscription.txt',
+                                        exported['text'] ??
+                                            jsonEncode(exported),
+                                      );
+                                    });
+                                  },
+                                  child: const Text('Сохранить оригинал'),
+                                ),
+                              TextButton(
+                                onPressed: () async {
+                                  Navigator.pop(dialog);
+                                  if (!await confirmAction(
+                                    context,
+                                    'Удалить подписку?',
+                                    '«${source['name']}» и ${source['count']} серверов будут удалены из списка. Активное соединение сохранится до отключения.',
+                                  )) {
+                                    return;
+                                  }
+                                  await c.mutateGroup(
+                                    'subscriptions/${Uri.encodeComponent(source['id'])}',
+                                    method: 'DELETE',
+                                  );
+                                },
+                                child: Text(
+                                  'Удалить',
+                                  style: TextStyle(
+                                    color: appColors(context).error,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                    if (owner)
+                      SubscriptionTools(c: c, source: source, history: false),
+                    if (owner)
+                      SubscriptionTools(c: c, source: source, history: true),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () async {
-            Navigator.pop(dialog);
-            final fields = await editFields(
-              context,
-              'Настройки подписки',
-              {
-                'name': 'Название',
-                if (source['remote'] == true)
-                  'url': 'Новая HTTPS-ссылка (необязательно)',
-              },
-              {'name': source['name']},
-              hint: 'Пустая ссылка сохраняет текущую. Изменения URL применятся после обновления подписки.',
-            );
-            if (fields == null) return;
-            await c.mutateGroup(
-              'subscriptions/${Uri.encodeComponent(source['id'])}',
-              body: fields,
-            );
-            if (c.message.value.isEmpty &&
-                (fields['url']?.isNotEmpty ?? false)) {
-              await c.refreshSource(source['id']);
-            }
-          },
-          child: const Text('Изменить'),
-        ),
-        if (source['remote'] == true)
-          TextButton(
-            onPressed: () async {
-              await c.action(() async {
-                final exported = await c.api.request(
-                  'subscription/export?id=${Uri.encodeComponent(source['id'])}',
-                );
-                await saveText(
-                  'svoi-subscription.txt',
-                  exported['text'] ?? jsonEncode(exported),
-                );
-              });
-            },
-            child: const Text('Сохранить'),
-          ),
-        TextButton(
-          onPressed: () async {
-            Navigator.pop(dialog);
-            if (!await confirmAction(
-              context,
-              'Удалить подписку?',
-              '«${source['name']}» и ${source['count']} серверов будут удалены из списка. Активное соединение сохранится до отключения.',
-            )) {
-              return;
-            }
-            await c.mutateGroup(
-              'subscriptions/${Uri.encodeComponent(source['id'])}',
-              method: 'DELETE',
-            );
-          },
-          child: Text(
-            'Удалить',
-            style: TextStyle(color: appColors(context).error),
-          ),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(dialog),
-          child: const Text('Закрыть'),
-        ),
-      ],
     ),
   );
 }
@@ -531,7 +608,7 @@ class ProfilePage extends StatelessWidget {
           ),
           Section(
             'Параметры запроса',
-            subtitle: 'Используются при загрузке подписок этого профиля.',
+            subtitle: 'Общий IP передаётся в X-Remnawave-Real-IP при загрузке подписок. Он не меняет внешний IP. Оставьте поле пустым, чтобы не отправлять заголовок.',
             children: [
               for (final entry in {
                 'hwid': 'HWID',
@@ -539,6 +616,7 @@ class ProfilePage extends StatelessWidget {
                 'model': 'Устройство',
                 'locale': 'Язык',
                 'userAgent': 'User-Agent',
+                'familyIp': 'Общий IP группы (необязательно)',
               }.entries)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -572,9 +650,10 @@ class ProfilePage extends StatelessWidget {
                               'model': 'Устройство',
                               'locale': 'Язык',
                               'userAgent': 'User-Agent',
+                              'familyIp': 'Общий IP группы (необязательно)',
                             },
                             identity,
-                            hint: 'Печатные ASCII-символы, до 180 в каждом поле. Новые значения применятся при следующем обновлении подписок.',
+                            hint: 'Общий IPv4 или IPv6 без порта. Применяется при следующем обновлении. Для устройств с копией профиля повторите перенос.',
                           );
                           if (result != null) {
                             await c.mutateGroup(

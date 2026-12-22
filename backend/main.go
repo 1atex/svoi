@@ -33,6 +33,7 @@ var nativeVersion = "0.7.1-rc.4"
 var assets embed.FS
 
 type Identity struct {
+	FamilyIP  string `json:"familyIp,omitempty"`
 	HWID      string `json:"hwid"`
 	OS        string `json:"os"`
 	Model     string `json:"model"`
@@ -146,6 +147,20 @@ func openApp(path string) (*App, error) {
 			a.state.Groups[i].Identity.UserAgent = "Happ/0.4.1"
 		}
 		migrateSubscriptions(&a.state.Groups[i])
+		g := &a.state.Groups[i]
+		for j := range g.Subscriptions {
+			sub := &g.Subscriptions[j]
+			if !sub.HistoryInitialized && sub.Report != nil {
+				var cached []ServerConfig
+				for _, s := range g.Servers {
+					if s.SubscriptionID == sub.ID {
+						cached = append(cached, s)
+					}
+				}
+				sub.mergeHistory(literalAddresses(cached), sub.Report.FetchedAt)
+				sub.HistoryInitialized = true
+			}
+		}
 		for j := range a.state.Groups[i].Servers {
 			a.state.Groups[i].Servers[j].updateProtocolMetadata()
 		}
@@ -196,7 +211,17 @@ func decode(w http.ResponseWriter, r *http.Request) (input, error) {
 func validText(s string, max int) bool {
 	return strings.TrimSpace(s) != "" && len([]rune(s)) <= max && !strings.ContainsAny(s, "\r\n\x00")
 }
+func validFamilyIP(s string) bool {
+	if s == "" {
+		return true
+	}
+	ip, err := netip.ParseAddr(s)
+	return err == nil && ip.Zone() == "" && ip.IsGlobalUnicast()
+}
 func validIdentity(i Identity) bool {
+	if !validFamilyIP(i.FamilyIP) {
+		return false
+	}
 	for _, s := range []string{i.HWID, i.OS, i.Model, i.Locale, i.UserAgent} {
 		if !validText(s, 180) {
 			return false
@@ -296,6 +321,9 @@ func (a *App) dispatch(w http.ResponseWriter, r *http.Request) error {
 	}
 	if r.URL.Path == "/api/subscription/refresh" && r.Method == "POST" || r.URL.Path == "/api/subscription/export" && r.Method == "GET" {
 		return a.fetch(w, r)
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/library/") {
+		return a.libraryAPI(w, r)
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/connection") {
 		return a.engineAPI(w, r)
@@ -492,6 +520,10 @@ func (a *App) dispatch(w http.ResponseWriter, r *http.Request) error {
 		if err != nil {
 			return err
 		}
+		in.Identity.FamilyIP = strings.TrimSpace(in.Identity.FamilyIP)
+		if !validFamilyIP(in.Identity.FamilyIP) {
+			return fail(400, "Укажите один IPv4 или IPv6 без порта или оставьте поле пустым")
+		}
 		if !validIdentity(in.Identity) {
 			return fail(400, "Все поля обязательны: до 180 печатных ASCII-символов")
 		}
@@ -516,6 +548,10 @@ func (a *App) dispatch(w http.ResponseWriter, r *http.Request) error {
 			if s == nil {
 				g.Subscriptions = append(g.Subscriptions, Subscription{ID: "legacy", Name: "Подписка"})
 				s = &g.Subscriptions[0]
+			}
+			if s.URL != in.URL {
+				s.History = nil
+				s.ResolveHosts = false
 			}
 			s.URL = in.URL
 			replaceSubscriptionServers(g, s, nil, nil)
@@ -586,7 +622,11 @@ func headers(i Identity) map[string]string {
 	if i.UserAgent == "" || i.UserAgent == "SVOI/0.2" {
 		i.UserAgent = "Happ/0.4.1"
 	}
-	return map[string]string{"x-hwid": i.HWID, "x-device-os": i.OS, "x-device-model": i.Model, "x-device-locale": i.Locale, "User-Agent": i.UserAgent}
+	h := map[string]string{"x-hwid": i.HWID, "x-device-os": i.OS, "x-device-model": i.Model, "x-device-locale": i.Locale, "User-Agent": i.UserAgent}
+	if i.FamilyIP != "" && validFamilyIP(i.FamilyIP) {
+		h["X-Remnawave-Real-IP"] = i.FamilyIP
+	}
+	return h
 }
 func inspectSubscription(b []byte) (Report, error) {
 	parsed, err := parseSubscription(b)
@@ -606,6 +646,7 @@ func (a *App) fetch(w http.ResponseWriter, r *http.Request) error {
 		return fail(404, "Подписка не найдена")
 	}
 	raw := sub.URL
+	resolveHosts := sub.ResolveHosts
 	responseFormat := subscriptionResponseFormat(sub.ResponseFormat)
 	sid := sub.ID
 	identity := g.Identity
@@ -653,6 +694,10 @@ func (a *App) fetch(w http.ResponseWriter, r *http.Request) error {
 			return fail(504, "Не удалось завершить проверку форматов подписки; рабочий кеш сохранён")
 		}
 	}
+	var observations []addressRecord
+	if !export {
+		observations = collectAddresses(r.Context(), results, resolveHosts, net.DefaultResolver.LookupNetIP)
+	}
 	if err := r.Context().Err(); err != nil {
 		return err
 	}
@@ -683,6 +728,10 @@ func (a *App) fetch(w http.ResponseWriter, r *http.Request) error {
 	var refreshErr error
 	if err = a.transaction(func() error {
 		report, refreshErr = applySubscriptionVariants(g, sub, results, responseFormat)
+		if refreshErr == nil {
+			sub.HistoryInitialized = true
+			sub.mergeHistory(observations, report.FetchedAt)
+		}
 		return nil
 	}); err != nil {
 		return err

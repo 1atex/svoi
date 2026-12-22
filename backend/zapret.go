@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -96,6 +97,9 @@ func (z *Zapret) snapshotSince(folder string, summary bool, since string) map[st
 	z.mu.Unlock()
 
 	status["strategies"] = zapretStrategies(folder)
+	if folder != "" {
+		status["binary"] = zapretBinary(folder)
+	}
 	if z.app != nil {
 		status["savedStrategy"] = z.app.localSettings().ZapretStrategy
 		status["pausedForVPN"] = z.app.handoff.paused != nil
@@ -117,21 +121,36 @@ func parseZapretStrategy(folder, name string) ([]string, error) {
 		return nil, fmt.Errorf("Слишком большой файл стратегии")
 	}
 	text := strings.ReplaceAll(string(b), "\r\n", "\n")
-	text = strings.ReplaceAll(text, "^\n", "")
+	text = regexp.MustCompile(`\^[ \t]*\n(?:[ \t]*\n)*`).ReplaceAllString(text, " ")
+	binary := ""
 	line := ""
 	for _, s := range strings.Split(text, "\n") {
-		idx := strings.Index(strings.ToLower(s), "winws.exe\"")
+		lower := strings.ToLower(s)
+		exe := "winws.exe"
+		if strings.Contains(lower, "winws2.exe\"") {
+			exe = "winws2.exe"
+		}
+		idx := strings.Index(lower, exe+"\"")
 		if idx >= 0 {
 			if line != "" {
 				return nil, fmt.Errorf("Стратегия содержит несколько запусков winws")
 			}
-			line = strings.TrimSpace(s[idx+len("winws.exe\""):])
+			binary = exe
+			line = strings.TrimSpace(s[idx+len(exe)+1:])
 		}
 	}
 	if line == "" {
-		return nil, fmt.Errorf("Не найдена команда winws.exe")
+		return nil, fmt.Errorf("Не найдена команда winws или winws2")
 	}
 	replacements := map[string]string{"%BIN%": filepath.Join(folder, "bin") + string(os.PathSeparator), "%LISTS%": filepath.Join(folder, "lists") + string(os.PathSeparator), "%GameFilter%": "0", "%GameFilterTCP%": "0", "%GameFilterUDP%": "0"}
+	if binary != zapretBinary(folder) {
+		return nil, fail(400, "Версия стратегии не совпадает с версией zapret в папке")
+	}
+	if binary == "winws2.exe" {
+		if err := zapret2Variables(folder, replacements); err != nil {
+			return nil, err
+		}
+	}
 	for k, v := range replacements {
 		line = strings.ReplaceAll(line, k, v)
 	}
@@ -165,6 +184,11 @@ func parseZapretStrategy(folder, name string) ([]string, error) {
 		return nil, fmt.Errorf("Пустая стратегия")
 	}
 	for _, arg := range args {
+		if strings.HasPrefix(arg, "--lua-init=") {
+			if binary != "winws2.exe" || !validZapretLua(folder, strings.TrimPrefix(arg, "--lua-init=")) {
+				return nil, fail(400, "Неподдерживаемый модуль Lua в стратегии")
+			}
+		}
 		if !strings.HasPrefix(arg, "--") {
 			return nil, fmt.Errorf("Неподдерживаемая команда в стратегии")
 		}
@@ -197,9 +221,9 @@ func (z *Zapret) start(folder, name string, internal bool) error {
 	if err != nil {
 		return err
 	}
-	binary := filepath.Join(folder, "bin", "winws.exe")
+	binary := filepath.Join(folder, "bin", zapretBinary(folder))
 	if _, err = os.Stat(binary); err != nil {
-		return fail(400, "В выбранной папке нет bin/winws.exe")
+		return fail(400, "В папке bin нет исполняемого файла zapret")
 	}
 
 	for _, n := range []string{"list-general-user.txt", "list-exclude-user.txt", "ipset-exclude-user.txt"} {
