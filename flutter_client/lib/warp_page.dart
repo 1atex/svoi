@@ -46,11 +46,45 @@ class WarpPage extends StatelessWidget {
             'disconnecting' => 'Отключаем WARP…',
             _ => 'Проверьте службу WARP',
           };
+          ButtonStyle? actionStyle(int index) {
+            if (!expressive) return null;
+            return TextButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              backgroundColor: p.raised,
+              foregroundColor: p.ink,
+              shape: segmentShape(context, index, 2, false),
+            );
+          }
+
           final body = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (expressive)
-                const _ToolHeading('Cloudflare WARP', LucideIcons.cloud)
+                Row(
+                  children: [
+                    SvoiIcon(
+                      LucideIcons.cloud,
+                      color: state == 'connected'
+                          ? p.secondaryAccent
+                          : p.accent,
+                      size: 26,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Cloudflare WARP',
+                        style: TextStyle(
+                          color: state == 'connected'
+                              ? p.secondaryAccent
+                              : p.accent,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
               else
                 Row(
                   children: [
@@ -71,13 +105,16 @@ class WarpPage extends StatelessWidget {
               Text(
                 title,
                 style: TextStyle(
-                  fontSize: expressive ? 26 : 23,
-                  letterSpacing: expressive ? -.5 : null,
-                  fontWeight: FontWeight.w600,
-                  color: state == 'connected' ? p.success : p.ink,
+                  fontSize: expressive ? 32 : 23,
+                  height: expressive ? 1.15 : null,
+                  letterSpacing: expressive ? -.85 : null,
+                  fontWeight: expressive ? FontWeight.w700 : FontWeight.w600,
+                  color: state == 'connected'
+                      ? (expressive ? p.secondaryAccent : p.success)
+                      : p.ink,
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: expressive ? 14 : 8),
               Text(
                 installed
                     ? 'WARP выбирает страну выхода автоматически. Подписка VPN не нужна.'
@@ -205,7 +242,7 @@ class WarpPage extends StatelessWidget {
               showElapsed: false,
               foreground: c.visible,
               running: state == 'connected',
-              verified: false,
+              verified: state == 'connected',
               busy: acting || ['connecting', 'disconnecting'].contains(state),
               hint: active ? 'Отключить WARP' : 'Включить WARP',
               onPressed:
@@ -217,27 +254,62 @@ class WarpPage extends StatelessWidget {
           return Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 840),
+              constraints: BoxConstraints(maxWidth: expressive ? 880 : 840),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Panel(
+                  _ToolSurface(
+                    padding: const EdgeInsets.fromLTRB(26, 24, 26, 22),
+                    shape: BorderRadius.vertical(
+                      top: const Radius.circular(36),
+                      bottom: Radius.circular(installed ? 12 : 36),
+                    ),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 14,
-                            horizontal: 8,
-                          ),
+                          padding: expressive
+                              ? EdgeInsets.zero
+                              : const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                  horizontal: 8,
+                                ),
                           child: LayoutBuilder(
                             builder: (context, box) {
                               if (!installed || state == 'unregistered') {
                                 return body;
                               }
-                              if (box.maxWidth < 590) {
+                              final control = !expressive
+                                  ? dial
+                                  : AnimatedContainer(
+                                      duration: connectionMotion(context),
+                                      curve: Curves.easeOutCubic,
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: state == 'connected'
+                                            ? p.secondaryContainer
+                                            : p.selected,
+                                        borderRadius: BorderRadius.only(
+                                          topLeft: Radius.circular(
+                                            state == 'connected' ? 34 : 118,
+                                          ),
+                                          topRight: const Radius.circular(28),
+                                          bottomLeft: const Radius.circular(28),
+                                          bottomRight: Radius.circular(
+                                            state == 'connected' ? 118 : 34,
+                                          ),
+                                        ),
+                                      ),
+                                      child: dial,
+                                    );
+                              if (box.maxWidth < 590 ||
+                                  MediaQuery.textScalerOf(context).scale(14) >
+                                      19) {
                                 return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
-                                    dial,
+                                    control,
                                     const SizedBox(height: 20),
                                     body,
                                   ],
@@ -247,24 +319,28 @@ class WarpPage extends StatelessWidget {
                                 children: [
                                   Expanded(child: body),
                                   const SizedBox(width: 32),
-                                  SizedBox(width: 232, child: dial),
+                                  SizedBox(
+                                    width: expressive ? 256 : 232,
+                                    child: control,
+                                  ),
                                 ],
                               );
                             },
                           ),
                         ),
                         if (expressive)
-                          const SizedBox(height: 6)
+                          const SizedBox(height: 20)
                         else
                           const Divider(height: 28),
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Wrap(
                             alignment: WrapAlignment.start,
-                            spacing: 10,
+                            spacing: expressive ? 3 : 10,
                             runSpacing: 8,
                             children: [
                               TextButton.icon(
+                                style: actionStyle(0),
                                 onPressed: acting
                                     ? null
                                     : () => act('refresh', null),
@@ -275,6 +351,7 @@ class WarpPage extends StatelessWidget {
                                 label: const Text('Обновить состояние'),
                               ),
                               TextButton.icon(
+                                style: actionStyle(1),
                                 onPressed: () => open(
                                   context,
                                   'https://developers.cloudflare.com/warp-client/get-started/${Platform.isMacOS
@@ -297,9 +374,37 @@ class WarpPage extends StatelessWidget {
                   ),
                   if (installed && expressive)
                     Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: _ToolNote(
-                        'WARP продолжит работать после выхода из SVOI. Для завершения сеанса отключите WARP.',
+                      padding: const EdgeInsets.only(top: 4),
+                      child: _ToolSurface(
+                        shape: const BorderRadius.vertical(
+                          top: Radius.circular(12),
+                          bottom: Radius.circular(28),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 26,
+                          vertical: 18,
+                        ),
+                        color: Color.lerp(p.canvas, p.surface, .72),
+                        child: Row(
+                          children: [
+                            SvoiIcon(
+                              LucideIcons.info,
+                              size: 17,
+                              color: p.muted,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'После выхода из SVOI служба WARP остаётся активной. Отключите её перед выходом, если хотите завершить сеанс.',
+                                style: TextStyle(
+                                  color: p.muted,
+                                  fontSize: 13,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     )
                   else if (installed)

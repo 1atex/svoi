@@ -85,42 +85,47 @@ class DesktopWorkspace extends StatelessWidget {
             c.refreshErrors,
             c.busy,
           ]),
-          builder: (context, _) => SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: Column(
-                  children: [
-                    if (c.subscriptions.value.isEmpty)
-                      ImportWelcome(c: c)
-                    else ...[
-                      CorePicker(c: c),
-                      const SizedBox(height: 20),
-                      const Text(
-                        'Нет конфигураций для выбранного ядра. Обновите подписку или выберите другое ядро.',
-                      ),
-                      const SizedBox(height: 20),
-                    ],
-                    for (final source in c.subscriptions.value)
-                      SubscriptionHeader(
-                        name: subscriptionDisplayName(source),
-                        source: source,
-                        count: 0,
-                        collapsed: true,
-                        onToggle: () => editSource(context, c, source),
-                        onDetails: () => editSource(context, c, source),
-                        refreshing: c.refreshingSources.value.contains(
-                          source['id'],
+          builder: (context, _) => Align(
+            alignment: isExpressive(context)
+                ? const Alignment(0, -.3)
+                : Alignment.topCenter,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: Column(
+                    children: [
+                      if (c.subscriptions.value.isEmpty)
+                        ImportWelcome(c: c)
+                      else ...[
+                        CorePicker(c: c),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'Нет конфигураций для выбранного ядра. Обновите подписку или выберите другое ядро.',
                         ),
-                        refreshError: c.sourceIssue(source),
-                        onCancelRefresh: () =>
-                            c.cancelRefresh(source['id'].toString()),
-                        onRefresh: source['remote'] == true && !c.busy.value
-                            ? () => c.refreshSource(source['id'].toString())
-                            : null,
-                      ),
-                  ],
+                        const SizedBox(height: 20),
+                      ],
+                      for (final source in c.subscriptions.value)
+                        SubscriptionHeader(
+                          name: subscriptionDisplayName(source),
+                          source: source,
+                          count: 0,
+                          collapsed: true,
+                          onToggle: () => editSource(context, c, source),
+                          onDetails: () => editSource(context, c, source),
+                          refreshing: c.refreshingSources.value.contains(
+                            source['id'],
+                          ),
+                          refreshError: c.sourceIssue(source),
+                          onCancelRefresh: () =>
+                              c.cancelRefresh(source['id'].toString()),
+                          onRefresh: source['remote'] == true && !c.busy.value
+                              ? () => c.refreshSource(source['id'].toString())
+                              : null,
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -140,7 +145,10 @@ class DesktopWorkspace extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: library),
-              if (compact) const Divider() else const VerticalDivider(width: 1),
+              if (compact)
+                const Divider()
+              else if (!isExpressive(context))
+                const VerticalDivider(width: 1),
               SizedBox(
                 width: compact
                     ? null
@@ -171,9 +179,39 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
   final _filteredCollapsed = <String>{};
   String query = '';
   bool favoritesOnly = false, byLatency = false;
+  String? protocol;
+  List<String> protocols = const [];
+
+  void _updateProtocols() {
+    protocols =
+        widget.c.servers.value.expand((s) => s.protocolNames).toSet().toList()
+          ..sort();
+    if (protocol != null && !protocols.contains(protocol)) {
+      protocol = null;
+      _filteredCollapsed.clear();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _updateProtocols();
+    widget.c.servers.addListener(_updateProtocols);
+  }
+
+  @override
+  void didUpdateWidget(DesktopLibrary oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.c != widget.c) {
+      oldWidget.c.servers.removeListener(_updateProtocols);
+      widget.c.servers.addListener(_updateProtocols);
+      _updateProtocols();
+    }
+  }
 
   @override
   void dispose() {
+    widget.c.servers.removeListener(_updateProtocols);
     search.dispose();
     super.dispose();
   }
@@ -201,11 +239,14 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
           c.servers.value.where(
             (s) =>
                 s.search.contains(query) &&
+                (protocol == null || s.protocolNames.contains(protocol)) &&
                 (!favoritesOnly || c.favorites.value.contains(s.id)),
           ),
           latency: byLatency,
         );
-        final showMatches = query.isNotEmpty || favoritesOnly;
+        final showMatches =
+            query.isNotEmpty || favoritesOnly || protocol != null;
+        final onlyStars = favoritesOnly && query.isEmpty && protocol == null;
         final folded = showMatches ? _filteredCollapsed : collapsed;
         final bySource = <String, List<ServerEntry>>{
           for (final source in c.subscriptions.value)
@@ -228,8 +269,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
         ];
         final rows = <Object>[];
         for (final group in groups) {
-          if (group.$3.isEmpty &&
-              (query.isNotEmpty || favoritesOnly || group.$4 == null)) {
+          if (group.$3.isEmpty && (showMatches || group.$4 == null)) {
             continue;
           }
           rows.add(group);
@@ -251,6 +291,13 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
             folded.addAll(visibleGroups);
           }
         });
+        final headerLabel =
+            expressive &&
+            MediaQuery.sizeOf(context).width >= 1000 &&
+            MediaQuery.textScalerOf(context).scale(14) <= 16;
+        final actionsVisible = c.subscriptions.value.any(
+          (s) => s['remote'] == true,
+        );
         return Padding(
           padding: EdgeInsets.fromLTRB(18, tight ? 9 : 16, 5, tight ? 2 : 8),
           child: Column(
@@ -263,6 +310,19 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                   children: [
                     Row(
                       children: [
+                        if (headerLabel) ...[
+                          Text(
+                            'Серверы',
+                            style: TextStyle(
+                              fontSize: 29,
+                              height: 1.15,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -.85,
+                              color: p.ink,
+                            ),
+                          ),
+                          const SizedBox(width: 20),
+                        ],
                         Expanded(
                           child: ConnectionSearch(
                             focusNode: widget.searchFocus,
@@ -281,21 +341,25 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        AppButton(
-                          primary: true,
-                          tonal: true,
-                          label: 'Добавить подписку',
-                          icon: LucideIcons.plus,
-                          onPressed: c.busy.value
-                              ? null
-                              : () => importDialog(context, c),
-                        ),
+                        if (expressive)
+                          _ImportSplitButton(c: c)
+                        else
+                          AppButton(
+                            primary: true,
+                            tonal: true,
+                            label: 'Добавить подписку',
+                            icon: LucideIcons.plus,
+                            onPressed: c.busy.value
+                                ? null
+                                : () => importDialog(context, c),
+                          ),
                       ],
                     ),
                     SizedBox(height: tight ? 0 : 6),
                     Row(
                       children: [
-                        if (MediaQuery.sizeOf(context).width >= 930 &&
+                        if (!expressive &&
+                            MediaQuery.sizeOf(context).width >= 930 &&
                             MediaQuery.textScalerOf(context).scale(14) <= 18)
                           Padding(
                             padding: const EdgeInsets.only(right: 14),
@@ -313,19 +377,29 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                           ),
                         FilterChip(
                           showCheckmark: false,
-                          selectedColor: p.selected,
+                          shape: segmentShape(context, 0, 2, favoritesOnly),
+                          selectedColor: expressive
+                              ? p.secondaryContainer
+                              : p.selected,
                           side: BorderSide.none,
-                          backgroundColor: isExpressive(context)
-                              ? appColors(context).raised
+                          backgroundColor: expressive
+                              ? p.raised
                               : Colors.transparent,
                           label: const Text('Избранные'),
                           avatar: SvoiIcon(
-                            LucideIcons.star,
-                            size: 15,
-                            color: favoritesOnly ? p.accent : p.muted,
+                            favoritesOnly
+                                ? Icons.star_rounded
+                                : LucideIcons.star,
+                            size: 16,
+                            color: favoritesOnly
+                                ? (expressive ? p.secondaryAccent : p.accent)
+                                : p.muted,
                           ),
                           labelStyle: TextStyle(
-                            color: favoritesOnly ? p.accent : p.ink,
+                            color: favoritesOnly
+                                ? (expressive ? p.secondaryAccent : p.accent)
+                                : p.ink,
+                            fontWeight: FontWeight.w600,
                             fontSize: 12,
                           ),
                           selected: favoritesOnly,
@@ -334,28 +408,55 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                             _filteredCollapsed.clear();
                           }),
                         ),
-                        const SizedBox(width: 6),
+                        SizedBox(width: expressive ? 3 : 6),
                         FilterChip(
                           showCheckmark: false,
-                          selectedColor: p.selected,
+                          shape: segmentShape(context, 1, 2, byLatency),
+                          selectedColor: expressive
+                              ? p.secondaryContainer
+                              : p.selected,
                           side: BorderSide.none,
-                          backgroundColor: isExpressive(context)
-                              ? appColors(context).raised
+                          backgroundColor: expressive
+                              ? p.raised
                               : Colors.transparent,
+                          label: const Text('По задержке'),
+                          avatar: AnimatedRotation(
+                            turns: byLatency ? .5 : 0,
+                            duration: connectionMotion(context),
+                            child: SvoiIcon(
+                              LucideIcons.arrowDownUp,
+                              size: 15,
+                              color: byLatency
+                                  ? (expressive ? p.secondaryAccent : p.accent)
+                                  : p.muted,
+                            ),
+                          ),
                           labelStyle: TextStyle(
-                            color: byLatency ? p.accent : p.ink,
+                            color: byLatency
+                                ? (expressive ? p.secondaryAccent : p.accent)
+                                : p.ink,
+                            fontWeight: FontWeight.w600,
                             fontSize: 12,
                           ),
-                          avatar: SvoiIcon(
-                            LucideIcons.arrowDownUp,
-                            color: byLatency ? p.accent : p.muted,
-                            size: 14,
-                          ),
-                          label: const Text('По задержке'),
                           selected: byLatency,
                           onSelected: (v) => setState(() => byLatency = v),
                         ),
-                        const Spacer(),
+                        if (protocols.length > 1 || protocol != null)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: _ProtocolPicker(
+                                values: protocols,
+                                selected: protocol,
+                                onSelect: (v) => setState(() {
+                                  protocol = v.isEmpty ? null : v;
+                                  _filteredCollapsed.clear();
+                                }),
+                              ),
+                            ),
+                          )
+                        else
+                          const Spacer(),
                         if (visibleGroups.length > 1)
                           if (MediaQuery.sizeOf(context).width < 945 ||
                               MediaQuery.textScalerOf(context).scale(14) > 16)
@@ -396,7 +497,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                 ),
               ),
               Expanded(
-                child: filtered.isEmpty && (query.isNotEmpty || favoritesOnly)
+                child: filtered.isEmpty && showMatches
                     ? Center(
                         child: SingleChildScrollView(
                           child: Column(
@@ -404,14 +505,14 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                             children: [
                               if (expressive) ...[
                                 SurfaceIcon(
-                                  favoritesOnly && query.isEmpty
+                                  onlyStars
                                       ? LucideIcons.star
                                       : LucideIcons.search,
                                 ),
                                 const SizedBox(height: 12),
                               ],
                               Text(
-                                favoritesOnly && query.isEmpty
+                                onlyStars
                                     ? 'В избранном пока пусто'
                                     : 'Серверы не найдены',
                                 style: TextStyle(
@@ -427,7 +528,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                                     bottom: 10,
                                   ),
                                   child: Text(
-                                    favoritesOnly && query.isEmpty
+                                    onlyStars
                                         ? 'Нажмите звезду рядом с сервером.'
                                         : 'Попробуйте другую страну, название или протокол.',
                                     textAlign: TextAlign.center,
@@ -443,6 +544,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                                   setState(() {
                                     query = '';
                                     favoritesOnly = false;
+                                    protocol = null;
                                     _filteredCollapsed.clear();
                                     byLatency = false;
                                   });
@@ -461,7 +563,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                           final row = rows[index];
                           if (row is ServerEntry) {
                             return DesktopServerRow(
-                              key: ValueKey('row-$index-${row.id}'),
+                              key: ValueKey('row-${row.id}'),
                               c: c,
                               last:
                                   index == rows.length - 1 ||
@@ -555,11 +657,24 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
               Padding(
                 padding: const EdgeInsets.only(right: 13),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Divider(),
-                    SizedBox(
-                      height: tight ? 42 : 50,
+                    if (!expressive) const Divider(),
+                    if (expressive) const SizedBox(height: 6),
+                    Container(
+                      height: tight
+                          ? 42
+                          : expressive
+                          ? 52
+                          : 50,
+                      padding: expressive
+                          ? const EdgeInsets.only(left: 16, right: 6)
+                          : null,
+                      decoration: !expressive
+                          ? null
+                          : BoxDecoration(
+                              color: p.raised,
+                              borderRadius: BorderRadius.circular(28),
+                            ),
                       child: Row(
                         children: [
                           Expanded(
@@ -599,8 +714,9 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          color: p.muted,
-                                          fontSize: 12,
+                                          color: expressive ? p.ink : p.muted,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 13,
                                           fontFeatures: const [
                                             FontFeature.tabularFigures(),
                                           ],
@@ -612,14 +728,41 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                               },
                             ),
                           ),
+                          if (expressive &&
+                              actionsVisible &&
+                              MediaQuery.textScalerOf(context).scale(14) <= 19)
+                            ValueListenableBuilder(
+                              valueListenable: c.refreshingSources,
+                              builder: (context, busy, _) => IconButton(
+                                tooltip: 'Обновить все подписки',
+                                onPressed: busy.isNotEmpty || c.busy.value
+                                    ? null
+                                    : c.refreshSubscriptions,
+                                icon: const SvoiIcon(
+                                  LucideIcons.refreshCw,
+                                  size: 17,
+                                ),
+                              ),
+                            ),
+                          if (expressive) const SizedBox(width: 6),
                           TextButton.icon(
                             style: expressive
                                 ? TextButton.styleFrom(
-                                    backgroundColor: p.selected,
+                                    backgroundColor: c.probing.value
+                                        ? p.selected
+                                        : p.secondaryContainer,
+                                    foregroundColor: c.probing.value
+                                        ? p.accent
+                                        : p.secondaryAccent,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        c.probing.value ? 14 : 24,
+                                      ),
+                                    ),
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,
                                     ),
-                                    minimumSize: const Size(0, 36),
+                                    minimumSize: const Size(0, 40),
                                     tapTargetSize:
                                         MaterialTapTargetSize.shrinkWrap,
                                   )
@@ -703,7 +846,9 @@ class DesktopServerRow extends StatelessWidget {
           : server.id == c.lastUsed.value
           ? 'Последний запуск'
           : server.country.label;
-      final accent = active ? p.success : p.accent;
+      final accent = active
+          ? (isExpressive(context) ? p.connectionTone : p.success)
+          : p.accent;
       final expressive = isExpressive(context);
       final highlighted = selected || active;
       final radius = expressive
@@ -719,7 +864,7 @@ class DesktopServerRow extends StatelessWidget {
         child: Material(
           color: highlighted
               ? Color.alphaBlend(
-                  accent.withValues(alpha: expressive ? .18 : .105),
+                  accent.withValues(alpha: expressive ? .22 : .105),
                   p.canvas,
                 )
               : expressive
@@ -748,7 +893,7 @@ class DesktopServerRow extends StatelessWidget {
                   children: [
                     if (expressive)
                       SizedBox(
-                        width: 36,
+                        width: 32,
                         child: AnimatedScale(
                           duration: connectionMotion(context),
                           curve: Curves.easeOutBack,
@@ -763,7 +908,7 @@ class DesktopServerRow extends StatelessWidget {
                               child: SvoiIcon(
                                 active ? LucideIcons.power : LucideIcons.check,
                                 size: 13,
-                                color: p.onAccent,
+                                color: active ? p.onConnectionTone : p.onAccent,
                               ),
                             ),
                           ),
@@ -797,7 +942,7 @@ class DesktopServerRow extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 14,
+                                      fontSize: expressive ? 14.5 : 14,
                                       fontWeight: selected || active
                                           ? FontWeight.w600
                                           : FontWeight.w500,
@@ -846,7 +991,11 @@ class DesktopServerRow extends StatelessWidget {
                     if (wide) const SizedBox(width: 12),
                     if (wide)
                       SizedBox(
-                        width: expressive ? 136 : 146,
+                        width: expressive
+                            ? (MediaQuery.sizeOf(context).width < 960
+                                  ? 106
+                                  : 132)
+                            : 146,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -1019,10 +1168,12 @@ class DesktopConnection extends StatelessWidget {
       final active = c.servers.value
           .where((s) => s.id == c.connection.value['serverId'])
           .firstOrNull;
+      final expressive = isExpressive(context) && !compact;
       final selection = Row(
         children: [
           CountryMark(
             country: server?.country ?? const ServerCountry(null, ''),
+            plain: expressive,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1036,27 +1187,41 @@ class DesktopConnection extends StatelessWidget {
                     server?.country.title ?? 'Выберите сервер',
                     maxLines: compact ? 1 : 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                    style: TextStyle(
+                      fontSize: expressive ? 19 : 16,
+                      letterSpacing: expressive ? -.3 : 0,
+                      fontWeight: expressive
+                          ? FontWeight.w700
+                          : FontWeight.w600,
                     ),
                   ),
                 ),
-                Text(
-                  server == null
-                      ? 'Откройте список серверов'
-                      : '${server.protocol}${pending ? ' · Для переключения' : ''}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: appColors(context).muted,
-                    fontSize: 11,
+                if (expressive && server != null && !pending) ...[
+                  const SizedBox(height: 3),
+                  _ConnectionProtocol(server: server, c: c),
+                ] else
+                  Text(
+                    server == null
+                        ? 'Откройте список серверов'
+                        : '${server.protocol}${pending ? ' · Для переключения' : ''}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: appColors(context).muted,
+                      fontSize: 11,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
           IconButton(
+            style: expressive
+                ? IconButton.styleFrom(
+                    backgroundColor: appColors(context).canvas
+                        .withValues(alpha: .42),
+                    foregroundColor: appColors(context).ink,
+                  )
+                : null,
             tooltip: 'Конфигурация сервера',
             onPressed: server == null || !server.availableForCore
                 ? null
@@ -1209,4 +1374,214 @@ class DesktopConnection extends StatelessWidget {
       );
     },
   );
+}
+
+class _ProtocolPicker extends StatelessWidget {
+  const _ProtocolPicker({
+    required this.values,
+    required this.selected,
+    required this.onSelect,
+  });
+  final List<String> values;
+  final String? selected;
+  final ValueChanged<String> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final active = selected != null;
+    final color = active ? p.secondaryAccent : p.ink;
+    final label = selected ?? 'Протокол';
+    return LayoutBuilder(
+      builder: (context, box) {
+        final compact =
+            box.maxWidth < MediaQuery.textScalerOf(context).scale(112);
+        return Align(
+          alignment: Alignment.centerLeft,
+          child: PopupMenuButton<String>(
+            key: const ValueKey('protocol-picker'),
+            tooltip: active ? 'Протокол · $label' : 'Фильтр по протоколу',
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 5),
+            borderRadius: BorderRadius.circular(20),
+            onSelected: onSelect,
+            itemBuilder: (_) => [
+              for (final v in ['', ...values])
+                CheckedPopupMenuItem<String>(
+                  checked: (selected ?? '') == v,
+                  value: v,
+                  child: Text(
+                    v.isEmpty ? 'Все протоколы' : v,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            child: Ink(
+              height: 32,
+              decoration: ShapeDecoration(
+                color: active ? p.secondaryContainer : p.raised,
+                shape: const StadiumBorder(),
+              ),
+              padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 13),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (compact)
+                    SvoiIcon(LucideIcons.listFilter, size: 16, color: color)
+                  else ...[
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: color,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    SvoiIcon(LucideIcons.chevronDown, size: 15, color: color),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ImportSplitButton extends StatelessWidget {
+  const _ImportSplitButton({required this.c});
+  final SvoiController c;
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final enabled = !c.busy.value;
+    final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 46),
+            padding: EdgeInsets.only(left: largeText ? 12 : 18, right: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.horizontal(
+                left: const Radius.circular(25),
+                right: Radius.circular(largeText ? 25 : 5),
+              ),
+            ),
+            foregroundColor: p.onAccent,
+            backgroundColor: p.accent,
+          ),
+          icon: const SvoiIcon(LucideIcons.plus, size: 17),
+          label: const Text('Добавить подписку'),
+          onPressed: enabled ? () => importDialog(context, c) : null,
+        ),
+        if (!largeText) ...[
+          const SizedBox(width: 3),
+          PopupMenuButton<ImportSource>(
+            key: const ValueKey('import-shortcuts'),
+            tooltip: 'Другие способы добавления',
+            enabled: enabled,
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 5),
+            onSelected: (source) => importDialog(context, c, source: source),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: ImportSource.clipboard,
+                child: MenuLabel(
+                  LucideIcons.clipboardPaste,
+                  'Вставить из буфера',
+                ),
+              ),
+              PopupMenuItem(
+                value: ImportSource.file,
+                child: MenuLabel(LucideIcons.fileInput, 'Открыть файл'),
+              ),
+              PopupMenuItem(
+                value: ImportSource.code,
+                child: MenuLabel(LucideIcons.users, 'Ввести код SVOI'),
+              ),
+            ],
+            child: Ink(
+              width: 44,
+              height: 46,
+              decoration: BoxDecoration(
+                color: enabled ? p.accent : p.raised,
+                borderRadius: const BorderRadius.horizontal(
+                  left: Radius.circular(5),
+                  right: Radius.circular(25),
+                ),
+              ),
+              child: SvoiIcon(
+                LucideIcons.chevronDown,
+                size: 18,
+                color: enabled ? p.onAccent : p.muted,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _ConnectionProtocol extends StatelessWidget {
+  const _ConnectionProtocol({required this.server, required this.c});
+  final ServerEntry server;
+  final SvoiController c;
+  @override
+  Widget build(BuildContext context) {
+    final probe = c.probes[server.id];
+    final p = appColors(context);
+    final protocol = Text(
+      server.protocol,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 12,
+        color: p.muted,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    if (probe == null || !server.availableForCore) return protocol;
+    return ValueListenableBuilder(
+      valueListenable: probe,
+      builder: (context, result, _) {
+        final ms = result.latency;
+        if (ms == null || result.error != null || result.busy) return protocol;
+        return Row(
+          children: [
+            Flexible(child: protocol),
+            const SizedBox(width: 10),
+            Tooltip(
+              message: 'Задержка · ${clockLabel(result.checkedAt)}',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SvoiIcon(LucideIcons.activity, size: 14, color: p.ink),
+                  const SizedBox(width: 5),
+                  Text(
+                    '$ms мс',
+                    style: TextStyle(
+                      color: p.ink,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

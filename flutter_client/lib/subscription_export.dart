@@ -53,32 +53,42 @@ class _SubscriptionExportState extends State<SubscriptionExport> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SegmentedButton<bool>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                selectedForegroundColor: p.accent,
-                selectedBackgroundColor: p.selected,
-                foregroundColor: p.muted,
-                side: BorderSide(color: p.edge),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(expressive ? 22 : 9),
+            if (expressive)
+              _LibraryChoices(
+                items: const [
+                  (LucideIcons.fileCode, 'Xray JSON'),
+                  (Icons.link_rounded, 'Ссылки'),
+                ],
+                selected: uri ? 1 : 0,
+                onChanged: (i) => setState(() => uri = i == 1),
+              )
+            else
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                style: SegmentedButton.styleFrom(
+                  selectedForegroundColor: p.accent,
+                  selectedBackgroundColor: p.selected,
+                  foregroundColor: p.muted,
+                  side: BorderSide(color: p.edge),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
                 ),
+                segments: const [
+                  ButtonSegment(
+                    icon: SvoiIcon(LucideIcons.fileCode, size: 17),
+                    value: false,
+                    label: Text('Xray JSON'),
+                  ),
+                  ButtonSegment(
+                    icon: SvoiIcon(Icons.link_rounded, size: 17),
+                    value: true,
+                    label: Text('Ссылки'),
+                  ),
+                ],
+                selected: {uri},
+                onSelectionChanged: (v) => setState(() => uri = v.first),
               ),
-              segments: const [
-                ButtonSegment(
-                  icon: SvoiIcon(LucideIcons.fileCode, size: 17),
-                  value: false,
-                  label: Text('Xray JSON'),
-                ),
-                ButtonSegment(
-                  icon: SvoiIcon(Icons.link_rounded, size: 17),
-                  value: true,
-                  label: Text('Ссылки'),
-                ),
-              ],
-              selected: {uri},
-              onSelectionChanged: (v) => setState(() => uri = v.first),
-            ),
             const SizedBox(height: 12),
             Text(
               uri
@@ -152,7 +162,19 @@ class _SubscriptionExportState extends State<SubscriptionExport> {
               child: ExpansionTile(
                 shape: expressive ? const Border() : null,
                 collapsedShape: expressive ? const Border() : null,
-                title: const Text('Выбрать узлы'),
+                leading: expressive
+                    ? SvoiIcon(
+                        LucideIcons.layers,
+                        size: 18,
+                        color: p.secondaryAccent,
+                      )
+                    : null,
+                title: Text(
+                  'Выбрать узлы',
+                  style: expressive
+                      ? const TextStyle(fontWeight: FontWeight.w600)
+                      : null,
+                ),
                 tilePadding: expressive
                     ? const EdgeInsets.symmetric(horizontal: 14)
                     : EdgeInsets.zero,
@@ -190,6 +212,17 @@ class _SubscriptionExportState extends State<SubscriptionExport> {
                           final id = r['id'] as String;
                           final allowed = !uri || widget.links.contains(id);
                           return CheckboxListTile(
+                            secondary: expressive && !allowed
+                                ? Tooltip(
+                                    message: 'Только в JSON',
+                                    child: SvoiIcon(
+                                      LucideIcons.fileCode,
+                                      size: 18,
+                                      color: p.muted,
+                                    ),
+                                  )
+                                : null,
+
                             dense: true,
                             contentPadding: expressive
                                 ? const EdgeInsets.symmetric(horizontal: 14)

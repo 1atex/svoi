@@ -91,13 +91,15 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> {
         fontWeight: FontWeight.w600,
       );
       var tabsWidth = 0.0;
+      final widths = <double>[];
       for (final tab in tabs) {
         final painter = TextPainter(
           text: TextSpan(text: tab.$2, style: tabStyle),
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
         )..layout();
-        tabsWidth += painter.width + 57;
+        widths.add(painter.width.ceilToDouble() + 57);
+        tabsWidth += widths.last;
         painter.dispose();
       }
       final labels =
@@ -147,36 +149,23 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> {
                   ),
                 ),
               ),
-              if (widget.onPage != null)
+              if (widget.onPage != null && expressive)
+                _TopNavigation(
+                  tabs: tabs,
+                  widths: widths,
+                  labels: labels,
+                  narrow: narrow,
+                  selected: widget.page,
+                  onPage: widget.onPage!,
+                  style: tabStyle,
+                )
+              else if (widget.onPage != null)
                 for (final (index, label, icon) in tabs)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: Stack(
                       alignment: Alignment.bottomCenter,
                       children: [
-                        if (expressive)
-                          Positioned.fill(
-                            child: AnimatedContainer(
-                              duration: connectionMotion(context),
-                              curve: Curves.easeOutCubic,
-                              margin: EdgeInsets.symmetric(
-                                vertical: 2,
-                                horizontal: widget.page == index ? 0 : 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: widget.page == index
-                                    ? Color.alphaBlend(
-                                        appColors(context).accent
-                                            .withValues(alpha: .17),
-                                        appColors(context).surface,
-                                      )
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(
-                                  widget.page == index ? 24 : 12,
-                                ),
-                              ),
-                            ),
-                          ),
                         Tooltip(
                           message: label,
                           child: TextButton(
@@ -195,9 +184,7 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> {
                                   : appColors(context).muted,
                               textStyle: tabStyle,
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  expressive ? 24 : 9,
-                                ),
+                                borderRadius: BorderRadius.circular(9),
                               ),
                             ),
                             onPressed: () => widget.onPage!(index),
@@ -218,24 +205,23 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> {
                             ),
                           ),
                         ),
-                        if (!expressive)
-                          Positioned(
-                            bottom: 0,
-                            left: 10,
-                            right: 10,
-                            child: IgnorePointer(
-                              child: AnimatedContainer(
-                                duration: connectionMotion(context),
-                                height: 2,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(2),
-                                  color: widget.page == index
-                                      ? appColors(context).accent
-                                      : Colors.transparent,
-                                ),
+                        Positioned(
+                          bottom: 0,
+                          left: 10,
+                          right: 10,
+                          child: IgnorePointer(
+                            child: AnimatedContainer(
+                              duration: connectionMotion(context),
+                              height: 2,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(2),
+                                color: widget.page == index
+                                    ? appColors(context).accent
+                                    : Colors.transparent,
                               ),
                             ),
                           ),
+                        ),
                       ],
                     ),
                   ),
@@ -372,4 +358,98 @@ class DesktopStartup extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _TopNavigation extends StatelessWidget {
+  const _TopNavigation({
+    required this.tabs,
+    required this.widths,
+    required this.selected,
+    required this.labels,
+    required this.onPage,
+    required this.style,
+    required this.narrow,
+  });
+  final List<(int, String, IconData)> tabs;
+  final List<double> widths;
+  final bool labels, narrow;
+  final int? selected;
+  final ValueChanged<int> onPage;
+  final TextStyle style;
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final sizes = labels
+        ? widths
+        : List<double>.filled(tabs.length, narrow ? 42 : 54);
+    final current = tabs.indexWhere((tab) => tab.$1 == selected);
+    return Material(
+      color: p.surface,
+      borderRadius: BorderRadius.circular(26),
+      child: Stack(
+        children: [
+          if (current >= 0)
+            AnimatedPositioned(
+              duration: _motion(context, ms: 360),
+              curve: _spatialSpring,
+              left:
+                  sizes.take(current).fold<double>(0, (sum, w) => sum + w) + 3,
+              top: 3,
+              bottom: 3,
+              width: sizes[current] - 6,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(26),
+                  color: p.tonalSurface,
+                ),
+              ),
+            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (i, tab) in tabs.indexed)
+                Semantics(
+                  selected: current == i,
+                  child: Tooltip(
+                    message: tab.$2,
+                    excludeFromSemantics: labels,
+                    child: SizedBox(
+                      height: 46,
+                      width: sizes[i],
+                      child: TextButton(
+                        key: ValueKey('desktop-tab-${tab.$1}'),
+                        onPressed: () => onPage(tab.$1),
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          minimumSize: Size.zero,
+                          foregroundColor: current == i ? p.accent : p.muted,
+                          textStyle: style,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            AnimatedScale(
+                              duration: _motion(context, ms: 320),
+                              curve: _spatialSpring,
+                              scale: current == i ? 1.12 : 1,
+                              child: SvoiIcon(tab.$3, size: 18),
+                            ),
+                            if (labels) ...[
+                              const SizedBox(width: 9),
+                              Text(tab.$2),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

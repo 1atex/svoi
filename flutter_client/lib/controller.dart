@@ -46,6 +46,23 @@ class ServerEntry {
         final name => name.toUpperCase(),
       };
 
+  late final Set<String> protocolNames = _protocolNames();
+
+  Set<String> _protocolNames() {
+    final values = json['protocols'];
+    if (json['fullProfile'] == true && json['profileNode'] != true) {
+      return values is List
+          ? values
+                .whereType<String>()
+                .where((s) => s.trim().isNotEmpty)
+                .map(protocolName)
+                .toSet()
+          : const {};
+    }
+    final value = json['protocol']?.toString() ?? '';
+    return value.trim().isEmpty ? const {} : {protocolName(value)};
+  }
+
   String get protocol {
     if (json['fullProfile'] != true || json['profileNode'] == true) {
       return protocolName(json['protocol']?.toString() ?? '');
@@ -60,11 +77,7 @@ class ServerEntry {
     if (values is! List || values.isEmpty) {
       return sourceCore == null ? 'Профиль Xray' : profileLabel;
     }
-    final names = values
-        .whereType<String>()
-        .map(protocolName)
-        .toSet()
-        .join(' / ');
+    final names = protocolNames.join(' / ');
     return names.isEmpty ? profileLabel : '$names · $profileLabel';
   }
 }

@@ -144,6 +144,50 @@ class SvoiColors extends ThemeExtension<SvoiColors> {
   final Brightness brightness;
   final bool halloween;
 
+  Color get secondaryAccent {
+    if (brightness == Brightness.light) return const Color(0xff006857);
+    if (canvas == Colors.black) return const Color(0xffc7cfda);
+    if (accent == const Color(0xff62e4b5)) return const Color(0xffc8c0ff);
+    if (accent == const Color(0xffff9acb)) return const Color(0xffb5ccff);
+    if (halloween) return const Color(0xffd0baff);
+    return const Color(0xff88dfcc);
+  }
+
+  Color get secondaryContainer => Color.alphaBlend(
+    secondaryAccent.withValues(
+      alpha: brightness == Brightness.light ? .12 : .16,
+    ),
+    surface,
+  );
+  Color get connectionTone => brightness == Brightness.light
+      ? const Color(0xff006857)
+      : const Color(0xff91e5c4);
+  Color get onConnectionTone =>
+      brightness == Brightness.light ? Colors.white : const Color(0xff08261e);
+  Color get tonalSurface => Color.alphaBlend(
+    accent.withValues(alpha: brightness == Brightness.light ? .10 : .16),
+    surface,
+  );
+  static const expressiveDark = SvoiColors(
+    canvas: Color(0xff121211),
+    surface: Color(0xff1f1f1e),
+    raised: Color(0xff2e2d2b),
+    edge: Color(0xff41403c),
+    muted: Color(0xffbfbab2),
+    accent: Color(0xffe7b96a),
+    ink: Color(0xfffaf4ec),
+    success: Color(0xff94dfbf),
+    error: Color(0xffffb4ae),
+    onAccent: Color(0xff251a07),
+    titlebar: Color(0xff121211),
+    selected: Color(0xff493821),
+    errorSurface: Color(0xff3d2423),
+    powerOff: Color(0xff42331e),
+    powerOn: Color(0xff183c34),
+    heroTint: Color(0xff393024),
+    brightness: Brightness.dark,
+  );
+
   static const dark = SvoiColors(
     canvas: Color(0xff101013),
     surface: Color(0xff19191e),
@@ -313,7 +357,9 @@ bool isExpressive(BuildContext context) =>
 
 ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark, bool? expressive}) {
   final expressiveStyle = expressive ?? Platform.isWindows;
-  final p = palette;
+  final p = expressiveStyle && identical(palette, SvoiColors.dark)
+      ? SvoiColors.expressiveDark
+      : palette;
   final scheme =
       ColorScheme.fromSeed(
         seedColor: p.accent,
@@ -332,10 +378,12 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark, bool? expressive}) {
         outlineVariant: p.edge,
         primaryContainer: p.selected,
         onPrimaryContainer: p.ink,
-        secondaryContainer: p.selected,
+        secondaryContainer: expressiveStyle ? p.secondaryContainer : p.selected,
         onSecondaryContainer: p.ink,
-        secondary: p.accent,
-        onSecondary: p.onAccent,
+        secondary: expressiveStyle ? p.secondaryAccent : p.accent,
+        onSecondary: expressiveStyle && p.brightness == Brightness.dark
+            ? const Color(0xff101615)
+            : p.onAccent,
         surfaceTint: Colors.transparent,
         outline: p.edge,
         error: p.error,
@@ -374,7 +422,9 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark, bool? expressive}) {
     extensions: [p],
     colorScheme: scheme,
     scaffoldBackgroundColor: p.canvas,
-    splashFactory: NoSplash.splashFactory,
+    splashFactory: expressiveStyle
+        ? InkRipple.splashFactory
+        : NoSplash.splashFactory,
     hoverColor: p.ink.withValues(alpha: .05),
     focusColor: p.accent.withValues(alpha: .16),
     textSelectionTheme: TextSelectionThemeData(
@@ -413,6 +463,9 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark, bool? expressive}) {
       labelStyle: label,
       unselectedLabelStyle: label,
       dividerColor: p.edge,
+      indicatorAnimation: expressiveStyle
+          ? TabIndicatorAnimation.elastic
+          : null,
       indicatorSize: expressiveStyle
           ? TabBarIndicatorSize.tab
           : TabBarIndicatorSize.label,
@@ -467,7 +520,32 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark, bool? expressive}) {
       selectedColor: p.accent,
     ),
     iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(foregroundColor: p.muted),
+      style: IconButton.styleFrom(foregroundColor: p.muted).copyWith(
+        shape: expressiveStyle
+            ? WidgetStateProperty.resolveWith(
+                (states) => RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    states.contains(WidgetState.pressed)
+                        ? 9
+                        : states.contains(WidgetState.hovered)
+                        ? 14
+                        : 24,
+                  ),
+                ),
+              )
+            : null,
+        overlayColor: expressiveStyle
+            ? WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.focused)
+                    ? p.accent.withValues(alpha: .24)
+                    : states.contains(WidgetState.pressed)
+                    ? p.accent.withValues(alpha: .2)
+                    : states.contains(WidgetState.hovered)
+                    ? p.ink.withValues(alpha: .09)
+                    : null,
+              )
+            : null,
+      ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
@@ -483,7 +561,13 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark, bool? expressive}) {
       elevation: expressiveStyle ? 3 : 12,
       shadowColor: Colors.black54,
       barrierColor: Colors.black54,
-      titleTextStyle: title,
+      titleTextStyle: expressiveStyle
+          ? title.copyWith(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.35,
+            )
+          : title,
       contentTextStyle: TextStyle(
         fontFamily: 'Segoe UI',
         fontSize: 14,
@@ -590,7 +674,7 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark, bool? expressive}) {
       ),
       textStyle: TextStyle(fontFamily: 'Segoe UI', color: p.ink, fontSize: 12),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      waitDuration: Duration(milliseconds: 500),
+      waitDuration: Duration(milliseconds: expressiveStyle ? 360 : 500),
     ),
   );
 }
@@ -602,96 +686,138 @@ class AppearancePanel extends StatelessWidget {
     final store = AppearanceScope.of(context);
     if (store == null) return const SizedBox.shrink();
     final expressive = store.expressive;
-    final labels = {
-      AppAppearance.dark: 'Классика',
-      AppAppearance.light: 'Светлая',
-      AppAppearance.system: Platform.isLinux
-          ? 'Как в системе'
-          : 'Как в Windows',
-      AppAppearance.ocean: 'Океан',
-      AppAppearance.emerald: 'Изумруд',
-      AppAppearance.rose: 'Роза',
-      AppAppearance.mono: 'AMOLED',
-      AppAppearance.halloween: 'Хэллоуин',
-    };
-    return Section(
-      'Оформление',
-
-      children: [
-        SwitchListTile(
-          key: const ValueKey('appearance-expressive'),
-          contentPadding: EdgeInsets.zero,
-          secondary: expressive
-              ? const SurfaceIcon(Icons.auto_awesome_outlined)
-              : null,
-          title: const Text(
-            'Material 3 Expressive',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-          value: store.expressive,
-          onChanged: (active) async {
-            try {
-              await store.selectExpressive(active);
-            } catch (_) {
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Не удалось сохранить стиль интерфейса.'),
-                  ),
-                );
-              }
-            }
-          },
-        ),
-        Divider(height: expressive ? 14 : 24),
-        IconStylePicker(store: store),
-        Divider(height: expressive ? 22 : 32),
-        const Text('Тема', style: TextStyle(fontWeight: FontWeight.w600)),
-        SizedBox(height: expressive ? 9 : 12),
-        LayoutBuilder(
-          builder: (context, bounds) {
-            final scale = MediaQuery.textScalerOf(context).scale(14);
-            final columns = bounds.maxWidth >= scale * 45
-                ? 4
-                : bounds.maxWidth >= scale * 21
-                ? 2
-                : 1;
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final choice in labels.keys)
-                  SizedBox(
-                    width: (bounds.maxWidth - 12 * (columns - 1)) / columns,
-                    child: _AppearanceCard(
-                      choice: choice,
-                      label: labels[choice]!,
-                      selected: store.value == choice,
-                      onPressed: () async {
-                        try {
-                          await store.select(choice);
-                        } catch (_) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Тема применена, но не сохранена. Проверьте доступ к папке данных и выберите тему ещё раз.',
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                  ),
-              ],
+    const choices = [
+      AppAppearance.dark,
+      AppAppearance.light,
+      AppAppearance.system,
+      AppAppearance.ocean,
+      AppAppearance.emerald,
+      AppAppearance.rose,
+      AppAppearance.mono,
+      AppAppearance.halloween,
+    ];
+    final p = appColors(context);
+    final toggle = SwitchListTile(
+      key: const ValueKey('appearance-expressive'),
+      contentPadding: EdgeInsets.zero,
+      secondary: expressive
+          ? const SurfaceIcon(Icons.auto_awesome_outlined)
+          : null,
+      title: const Text(
+        'Material 3 Expressive',
+        style: TextStyle(fontWeight: FontWeight.w600),
+      ),
+      value: store.expressive,
+      onChanged: (active) async {
+        try {
+          await store.selectExpressive(active);
+        } catch (_) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Не удалось сохранить стиль интерфейса.'),
+              ),
             );
-          },
+          }
+        }
+      },
+    );
+    final themes = LayoutBuilder(
+      builder: (context, bounds) {
+        final scale = MediaQuery.textScalerOf(context).scale(14);
+        final columns = bounds.maxWidth >= scale * 45
+            ? 4
+            : bounds.maxWidth >= scale * 21
+            ? 2
+            : 1;
+        final gap = expressive ? 8.0 : 12.0;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final choice in choices)
+              SizedBox(
+                width: (bounds.maxWidth - gap * (columns - 1)) / columns,
+                child: _AppearanceCard(
+                  choice: choice,
+                  label: _appearanceName(choice),
+                  selected: store.value == choice,
+                  onPressed: () async {
+                    try {
+                      await store.select(choice);
+                    } catch (_) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Тема применена, но не сохранена. Проверьте доступ к папке данных и выберите тему ещё раз.',
+                            ),
+                          ),
+                        );
+                      }
+                    }
+                  },
+                ),
+              ),
+          ],
+        );
+      },
+    );
+    if (!expressive) {
+      return Section(
+        'Оформление',
+        children: [
+          toggle,
+          const Divider(height: 24),
+          IconStylePicker(store: store),
+          const Divider(height: 32),
+          const Text('Тема', style: TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          themes,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(26),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: toggle,
+          ),
         ),
+        const SizedBox(height: 22),
+        Text(
+          'Тема',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 19,
+            color: p.ink,
+          ),
+        ),
+        const SizedBox(height: 12),
+        themes,
+        const SizedBox(height: 22),
+        IconStylePicker(store: store),
       ],
     );
   }
 }
+
+String _appearanceName(AppAppearance choice) => switch (choice) {
+  AppAppearance.dark => 'Классика',
+  AppAppearance.light => 'Светлая',
+  AppAppearance.system =>
+    Platform.isWindows ? 'Как в Windows' : 'Как в системе',
+  AppAppearance.ocean => 'Океан',
+  AppAppearance.emerald => 'Изумруд',
+  AppAppearance.rose => 'Роза',
+  AppAppearance.mono => 'AMOLED',
+  AppAppearance.halloween => 'Хэллоуин',
+};
 
 class IconStylePicker extends StatelessWidget {
   const IconStylePicker({super.key, required this.store});
@@ -703,9 +829,14 @@ class IconStylePicker extends StatelessWidget {
     builder: (context, selected, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        Text(
           'Иконки интерфейса',
-          style: TextStyle(fontWeight: FontWeight.w600),
+          style: TextStyle(
+            fontWeight: isExpressive(context)
+                ? FontWeight.w700
+                : FontWeight.w600,
+            fontSize: isExpressive(context) ? 19 : null,
+          ),
         ),
         SizedBox(height: isExpressive(context) ? 9 : 12),
         LayoutBuilder(
@@ -713,13 +844,14 @@ class IconStylePicker extends StatelessWidget {
             final expressive = isExpressive(context);
             final p = appColors(context);
             final columns = bounds.maxWidth >= 440 ? 2 : 1;
-            final width = (bounds.maxWidth - 12 * (columns - 1)) / columns;
+            final gap = expressive ? 4.0 : 12.0;
+            final width = (bounds.maxWidth - gap * (columns - 1)) / columns;
             final compact =
                 expressive &&
                 width >= 160 + MediaQuery.textScalerOf(context).scale(114);
             return Wrap(
-              spacing: 12,
-              runSpacing: 12,
+              spacing: gap,
+              runSpacing: gap,
               children: [
                 for (final style in UiIconStyle.values)
                   SizedBox(
@@ -732,15 +864,24 @@ class IconStylePicker extends StatelessWidget {
                           : 'Двухцветные иконки',
                       child: Material(
                         color: selected == style
-                            ? appColors(context).selected
-                            : expressive
-                            ? p.raised
+                            ? (expressive ? p.secondaryContainer : p.selected)
                             : p.surface,
                         animationDuration: connectionMotion(context),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            expressive ? (selected == style ? 28 : 15) : 14,
-                          ),
+                          borderRadius: !expressive
+                              ? BorderRadius.circular(14)
+                              : selected == style
+                              ? BorderRadius.circular(28)
+                              : columns == 1
+                              ? BorderRadius.circular(16)
+                              : BorderRadius.horizontal(
+                                  left: Radius.circular(
+                                    style == UiIconStyle.outline ? 28 : 8,
+                                  ),
+                                  right: Radius.circular(
+                                    style == UiIconStyle.outline ? 8 : 28,
+                                  ),
+                                ),
                           side: expressive
                               ? BorderSide.none
                               : BorderSide(
@@ -770,7 +911,7 @@ class IconStylePicker extends StatelessWidget {
                           child: Padding(
                             padding: EdgeInsets.symmetric(
                               horizontal: 16,
-                              vertical: compact ? 12 : 16,
+                              vertical: 16,
                             ),
                             child: Flex(
                               direction: compact
@@ -796,7 +937,11 @@ class IconStylePicker extends StatelessWidget {
                                         child: SvoiIcon(
                                           icon,
                                           size: compact ? 22 : 26,
-                                          color: p.accent,
+                                          color: expressive
+                                              ? (selected == style
+                                                    ? p.secondaryAccent
+                                                    : p.ink)
+                                              : p.accent,
                                           style: style,
                                         ),
                                       ),
@@ -816,7 +961,9 @@ class IconStylePicker extends StatelessWidget {
                                         SvoiIcon(
                                           LucideIcons.circleCheck,
                                           size: 18,
-                                          color: p.accent,
+                                          color: expressive
+                                              ? p.secondaryAccent
+                                              : p.accent,
                                         ),
                                     ],
                                   ),
@@ -824,7 +971,9 @@ class IconStylePicker extends StatelessWidget {
                                   SvoiIcon(
                                     LucideIcons.circleCheck,
                                     size: 18,
-                                    color: p.accent,
+                                    color: expressive
+                                        ? p.secondaryAccent
+                                        : p.accent,
                                   ),
                               ],
                             ),
@@ -859,13 +1008,16 @@ class _AppearanceCard extends StatelessWidget {
   final VoidCallback onPressed;
   @override
   Widget build(BuildContext context) {
-    final p =
+    final preview =
         choice == AppAppearance.system &&
             MediaQuery.platformBrightnessOf(context) == Brightness.light
         ? SvoiColors.light
         : SvoiColors.forAppearance(choice);
     final current = appColors(context);
     final expressive = isExpressive(context);
+    final p = expressive && identical(preview, SvoiColors.dark)
+        ? SvoiColors.expressiveDark
+        : preview;
     return Semantics(
       selected: selected,
       button: true,
@@ -873,14 +1025,16 @@ class _AppearanceCard extends StatelessWidget {
       excludeSemantics: true,
       onTap: onPressed,
       child: Material(
-        color: expressive
-            ? selected
-                  ? current.selected
-                  : current.raised
-            : current.surface,
+        color: expressive && selected ? current.accent : current.surface,
         animationDuration: connectionMotion(context),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(expressive ? 18 : 14),
+          borderRadius: BorderRadius.circular(
+            expressive
+                ? selected
+                      ? 26
+                      : 16
+                : 14,
+          ),
           side: BorderSide(
             color: selected
                 ? current.accent
@@ -895,95 +1049,218 @@ class _AppearanceCard extends StatelessWidget {
           key: ValueKey('theme-${choice.name}'),
           onTap: onPressed,
           child: Padding(
-            padding: EdgeInsets.all(expressive ? 9 : 12),
+            padding: EdgeInsets.all(expressive ? 8 : 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  height: expressive ? 50 : 64,
-                  decoration: BoxDecoration(
-                    color: p.canvas,
-                    borderRadius: BorderRadius.circular(expressive ? 11 : 8),
-                    border: Border.all(color: p.edge),
+                if (expressive)
+                  _PalettePreview(
+                    colors: p,
+                    system: choice == AppAppearance.system,
+                    selected: selected,
+                  )
+                else
+                  Container(
+                    height: 64,
+                    decoration: BoxDecoration(
+                      color: p.canvas,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: p.edge),
+                    ),
+                    padding: const EdgeInsets.all(9),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              for (var i = 0; i < 3; i++)
+                                Container(
+                                  height: 7,
+                                  margin: const EdgeInsets.only(bottom: 5),
+                                  decoration: BoxDecoration(
+                                    color: i == 0 ? p.selected : p.surface,
+                                    borderRadius: BorderRadius.circular(3),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        if (choice == AppAppearance.halloween)
+                          CustomPaint(
+                            size: const Size(32, 32),
+                            painter: PumpkinPainter(p.accent),
+                          )
+                        else
+                          Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: p.powerOff,
+                              borderRadius: BorderRadius.circular(15),
+                              border: Border.all(color: p.accent),
+                            ),
+                            child: SvoiIcon(
+                              LucideIcons.power,
+                              color: p.accent,
+                              size: 15,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: expressive ? 5 : 9,
-                  ),
+                SizedBox(height: expressive ? 9 : 12),
+                Padding(
+                  padding: expressive
+                      ? const EdgeInsets.fromLTRB(6, 0, 6, 4)
+                      : EdgeInsets.zero,
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (var i = 0; i < 3; i++)
-                              Container(
-                                height: 7,
-                                margin: const EdgeInsets.only(bottom: 5),
-                                decoration: BoxDecoration(
-                                  color: i == 0 ? p.selected : p.surface,
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                              ),
-                          ],
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            color: expressive && selected
+                                ? current.onAccent
+                                : current.ink,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      if (choice == AppAppearance.halloween)
-                        CustomPaint(
-                          size: const Size(32, 32),
-                          painter: PumpkinPainter(p.accent),
-                        )
-                      else
-                        Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: expressive ? p.accent : p.powerOff,
-                            borderRadius: BorderRadius.circular(
-                              expressive ? 9 : 15,
-                            ),
-                            border: Border.all(color: p.accent),
-                          ),
+                      if (selected)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
                           child: SvoiIcon(
-                            LucideIcons.power,
-                            color: expressive ? p.onAccent : p.accent,
-                            size: 15,
+                            LucideIcons.circleCheck,
+                            size: 18,
+                            color: expressive
+                                ? current.onAccent
+                                : current.accent,
                           ),
                         ),
                     ],
                   ),
                 ),
-                SizedBox(height: expressive ? 7 : 12),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: expressive && selected
-                              ? current.accent
-                              : current.ink,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    if (selected)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 4),
-                        child: SvoiIcon(
-                          LucideIcons.circleCheck,
-                          size: 18,
-                          color: current.accent,
-                        ),
-                      ),
-                  ],
-                ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _PalettePreview extends StatelessWidget {
+  const _PalettePreview({
+    required this.colors,
+    required this.system,
+    required this.selected,
+  });
+  final SvoiColors colors;
+  final bool system, selected;
+  @override
+  Widget build(BuildContext context) {
+    final duration = connectionMotion(context);
+    final controls = system
+        ? colors.brightness == Brightness.light
+              ? SvoiColors.expressiveDark
+              : SvoiColors.light
+        : colors;
+    return AnimatedContainer(
+      duration: duration,
+      curve: Curves.easeOutCubic,
+      height: 74,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(selected ? 19 : 11),
+        color: colors.canvas,
+        border: Border.all(color: colors.edge),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int i = 0; i < 3; i++) ...[
+                    if (i > 0) const SizedBox(height: 3),
+                    Container(
+                      height: 14,
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      decoration: BoxDecoration(
+                        color: i == 1 ? colors.selected : colors.surface,
+                        borderRadius: BorderRadius.circular(i == 1 ? 8 : 4),
+                      ),
+                      child: Row(
+                        children: [
+                          SizedBox.square(
+                            dimension: 6,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: i == 1 ? colors.accent : colors.muted,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FractionallySizedBox(
+                                widthFactor: i == 1
+                                    ? .9
+                                    : i == 0
+                                    ? .58
+                                    : .76,
+                                child: Container(
+                                  height: 3,
+                                  decoration: BoxDecoration(
+                                    color: i == 1
+                                        ? colors.accent
+                                        : colors.muted.withValues(alpha: .58),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          Container(
+            width: 56,
+            color: system ? controls.canvas : null,
+            alignment: Alignment.center,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 4),
+              child: colors.halloween
+                  ? CustomPaint(
+                      size: const Size(36, 36),
+                      painter: PumpkinPainter(colors.accent),
+                    )
+                  : ExpressiveEmblem(
+                      size: 44,
+                      active: selected,
+                      color: controls.accent,
+                      child: SvoiIcon(
+                        LucideIcons.power,
+                        size: 21,
+                        color: controls.onAccent,
+                      ),
+                    ),
+            ),
+          ),
+        ],
       ),
     );
   }

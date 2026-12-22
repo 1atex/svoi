@@ -1,5 +1,61 @@
 part of 'main.dart';
 
+class _ToolSurface extends StatelessWidget {
+  const _ToolSurface({
+    required this.child,
+    this.color,
+    this.padding = const EdgeInsets.all(24),
+    this.shape = const BorderRadius.all(Radius.circular(28)),
+  });
+  final Widget child;
+  final Color? color;
+  final EdgeInsets padding;
+  final BorderRadius shape;
+  @override
+  Widget build(BuildContext context) {
+    if (!isExpressive(context)) return Panel(child: child);
+    return Material(
+      color: color ?? appColors(context).surface,
+      animationDuration: connectionMotion(context),
+      shape: RoundedRectangleBorder(borderRadius: shape),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(padding: padding, child: child),
+    );
+  }
+}
+
+ButtonStyle _toolAction(
+  BuildContext context, {
+  bool secondary = false,
+  bool active = false,
+}) {
+  final p = appColors(context);
+  return FilledButton.styleFrom(
+    minimumSize: const Size(0, 48),
+    padding: const EdgeInsets.symmetric(horizontal: 21, vertical: 10),
+    backgroundColor: secondary ? p.secondaryContainer : p.accent,
+    foregroundColor: secondary ? p.secondaryAccent : p.onAccent,
+    textStyle: const TextStyle(
+      fontFamily: 'Segoe UI',
+      fontSize: 14,
+      fontWeight: FontWeight.w600,
+    ),
+    animationDuration: connectionMotion(context),
+  ).copyWith(
+    shape: WidgetStateProperty.resolveWith(
+      (states) => RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(
+          states.contains(WidgetState.pressed)
+              ? 10
+              : active
+              ? 16
+              : 26,
+        ),
+      ),
+    ),
+  );
+}
+
 class _ToolHeading extends StatelessWidget {
   const _ToolHeading(this.title, this.icon, {this.color, this.action});
   final String title;
@@ -27,7 +83,7 @@ class _ToolHeading extends StatelessWidget {
         Expanded(
           child: Text(
             title,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
           ),
         ),
         if (action != null) ...[const SizedBox(width: 6), action!],
@@ -93,6 +149,7 @@ class NetworkToolsPage extends StatelessWidget {
     child: LayoutBuilder(
       builder: (context, box) {
         final tabs = DefaultTabController.of(context);
+        final expressive = isExpressive(context);
         final p = appColors(context);
         final content = TabBarView(
           children: [
@@ -156,16 +213,27 @@ class NetworkToolsPage extends StatelessWidget {
                   builder: (context, _) => ListView(
                     padding: const EdgeInsets.fromLTRB(12, 26, 12, 12),
                     children: [
-                      const Padding(
-                        padding: EdgeInsets.only(left: 12, bottom: 16),
-                        child: Eyebrow('ДИАГНОСТИКА'),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12, bottom: 16),
+                        child: expressive
+                            ? const Text(
+                                'Диагностика',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              )
+                            : const Eyebrow('ДИАГНОСТИКА'),
                       ),
                       for (final (i, tool) in tools.indexed)
                         Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
+                          padding: EdgeInsets.only(bottom: expressive ? 3 : 6),
                           child: Material(
+                            animationDuration: connectionMotion(context),
                             color: tabs.index == i
                                 ? p.selected
+                                : expressive
+                                ? p.surface
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(
                               isExpressive(context)
@@ -173,7 +241,7 @@ class NetworkToolsPage extends StatelessWidget {
                                   : 9,
                             ),
                             child: ListTile(
-                              minTileHeight: 44,
+                              minTileHeight: expressive ? 52 : 44,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                               ),
@@ -186,10 +254,15 @@ class NetworkToolsPage extends StatelessWidget {
                                       : 9,
                                 ),
                               ),
-                              leading: SvoiIcon(
-                                tool.$2,
-                                size: 17,
-                                color: tabs.index == i ? p.accent : p.muted,
+                              leading: AnimatedScale(
+                                scale: expressive && tabs.index == i ? 1.13 : 1,
+                                duration: connectionMotion(context),
+                                curve: Curves.easeOutCubic,
+                                child: SvoiIcon(
+                                  tool.$2,
+                                  size: 17,
+                                  color: tabs.index == i ? p.accent : p.muted,
+                                ),
                               ),
                               selected: tabs.index == i,
                               title: Text(
@@ -494,6 +567,9 @@ class _SiteCheckPanelState extends State<SiteCheckPanel> {
             Align(
               alignment: Alignment.centerLeft,
               child: FilledButton.icon(
+                style: isExpressive(context)
+                    ? _toolAction(context, active: working)
+                    : null,
                 onPressed: working ? stop : run,
                 icon: SvoiIcon(
                   working ? LucideIcons.square : LucideIcons.search,
@@ -523,6 +599,9 @@ class _SiteCheckPanelState extends State<SiteCheckPanel> {
                     route == 'direct'
                         ? LucideIcons.monitor
                         : LucideIcons.layers,
+                    color: route == 'direct'
+                        ? appColors(context).secondaryAccent
+                        : appColors(context).accent,
                   )
                 else
                   Text(

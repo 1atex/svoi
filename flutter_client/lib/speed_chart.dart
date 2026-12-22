@@ -87,7 +87,7 @@ class SpeedChart extends StatelessWidget {
             runSpacing: 8,
             children: [
               _legend(p.accent, 'Загрузка', false),
-              _legend(p.ink, 'Отдача', true),
+              _legend(expressive ? p.secondaryAccent : p.ink, 'Отдача', true),
               Text(
                 'Мбит/с · секунды каждой фазы',
                 style: TextStyle(color: p.muted, fontSize: 10),
@@ -218,7 +218,11 @@ class _SpeedPainter extends CustomPainter {
     }
 
     series(down, p.accent, false);
-    series(up, p.ink.withValues(alpha: 0.8), true);
+    series(
+      up,
+      expressive ? p.secondaryAccent : p.ink.withValues(alpha: 0.8),
+      true,
+    );
   }
 
   @override

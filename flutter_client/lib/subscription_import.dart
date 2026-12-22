@@ -1,7 +1,10 @@
 part of 'main.dart';
 
+enum ImportSource { text, code, file, clipboard }
+
 class SubscriptionImportDialog extends StatefulWidget {
-  const SubscriptionImportDialog({super.key});
+  const SubscriptionImportDialog({super.key, this.source = ImportSource.text});
+  final ImportSource source;
   @override
   State<SubscriptionImportDialog> createState() =>
       _SubscriptionImportDialogState();
@@ -17,6 +20,27 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
   bool get local =>
       !input.text.trim().startsWith('https://') &&
       !input.text.trim().startsWith('SVOI1.');
+
+  @override
+  void initState() {
+    super.initState();
+    mode = switch (widget.source) {
+      ImportSource.file => 2,
+      ImportSource.code => 1,
+      _ => 0,
+    };
+    if (widget.source == ImportSource.clipboard ||
+        widget.source == ImportSource.file) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (widget.source == ImportSource.file) {
+          openFile();
+        } else {
+          paste();
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -114,9 +138,18 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
   Widget build(BuildContext context) {
     final p = appColors(context);
     final expressive = isExpressive(context);
-    final compact =
-        MediaQuery.sizeOf(context).width < 580 ||
-        MediaQuery.textScalerOf(context).scale(14) > 18;
+    const modes = [
+      (Icons.link_rounded, 'Ссылка / текст'),
+      (LucideIcons.users, 'Код SVOI'),
+      (Icons.article_outlined, 'Из файла'),
+    ];
+    void selectMode(int index) {
+      setState(() {
+        mode = index;
+        error = '';
+      });
+    }
+
     final hasInput = input.text.trim().isNotEmpty;
     final isCode = input.text.trim().startsWith('SVOI1.');
     return AlertDialog(
@@ -128,50 +161,39 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: expressive ? 3 : 8,
-              runSpacing: 8,
-              children: [
-                for (final item in [
-                  (Icons.link_rounded, 'Ссылка / текст'),
-                  (LucideIcons.users, 'Код SVOI'),
-                  (Icons.article_outlined, 'Из файла'),
-                ].indexed)
-                  ChoiceChip(
-                    shape: compact
-                        ? null
-                        : segmentShape(context, item.$1, 3, mode == item.$1),
-                    labelPadding: expressive && !compact
-                        ? const EdgeInsets.symmetric(horizontal: 20)
-                        : null,
-                    padding: expressive && compact
-                        ? const EdgeInsets.symmetric(horizontal: 4, vertical: 6)
-                        : null,
-                    avatar: SvoiIcon(
-                      item.$2.$1,
-                      size: 16,
-                      color: mode == item.$1 ? p.accent : p.muted,
+            if (expressive)
+              _LibraryChoices(
+                items: modes,
+                selected: mode,
+                onChanged: reading ? null : selectMode,
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (i, item) in modes.indexed)
+                    ChoiceChip(
+                      avatar: SvoiIcon(
+                        item.$1,
+                        size: 16,
+                        color: mode == i ? p.accent : p.muted,
+                      ),
+                      label: Text(item.$2),
+                      selected: mode == i,
+                      showCheckmark: false,
+                      side: BorderSide.none,
+                      backgroundColor: p.raised,
+                      labelStyle: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: mode == i ? p.accent : p.muted,
+                      ),
+                      onSelected: reading ? null : (_) => selectMode(i),
                     ),
-                    label: Text(item.$2.$2),
-                    selected: mode == item.$1,
-                    showCheckmark: false,
-                    side: BorderSide.none,
-                    backgroundColor: p.raised,
-                    labelStyle: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: mode == item.$1 ? p.accent : p.muted,
-                    ),
-                    onSelected: reading
-                        ? null
-                        : (_) => setState(() {
-                            mode = item.$1;
-                            error = '';
-                          }),
-                  ),
-              ],
-            ),
-            SizedBox(height: expressive ? 6 : 20),
+                ],
+              ),
+            SizedBox(height: expressive ? 12 : 20),
             AnimatedSize(
               duration: connectionMotion(context),
               alignment: Alignment.topCenter,
@@ -238,6 +260,17 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                                 ),
                               ),
                               TextButton.icon(
+                                style: expressive
+                                    ? TextButton.styleFrom(
+                                        foregroundColor: p.secondaryAccent,
+                                        minimumSize: const Size(0, 32),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                        ),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      )
+                                    : null,
                                 onPressed: paste,
                                 icon: const SvoiIcon(
                                   LucideIcons.clipboardPaste,
@@ -307,13 +340,18 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                       : EdgeInsets.zero,
                   leading: SvoiIcon(
                     LucideIcons.slidersHorizontal,
-                    color: p.muted,
+                    color: expressive ? p.secondaryAccent : p.muted,
                     size: 18,
                   ),
                   tilePadding: expressive
                       ? const EdgeInsets.symmetric(horizontal: 14)
                       : EdgeInsets.zero,
-                  title: const Text('Параметры импорта'),
+                  title: Text(
+                    'Параметры импорта',
+                    style: expressive
+                        ? const TextStyle(fontWeight: FontWeight.w600)
+                        : null,
+                  ),
                   subtitle: Text(
                     [
                       clean ? 'Отдельные узлы Xray' : 'Исходный профиль',
@@ -329,7 +367,7 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                       title: const Text('Только узлы Xray'),
                       subtitle: Text(
                         local
-                            ? 'Убрать маршруты, DNS, правила и дубли. Для ссылок и Xray JSON.'
+                            ? 'Без маршрутов, DNS и дублей. Для ссылок и Xray JSON.'
                             : 'При каждом обновлении убирать маршруты, DNS и дубли в варианте Xray. Другие ядра сохраняют свои настройки.',
                       ),
                       value: clean,

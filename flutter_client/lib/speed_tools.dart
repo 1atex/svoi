@@ -360,9 +360,11 @@ class _SpeedToolsState extends State<SpeedTools> {
             key: const ValueKey('speed-results-scroll'),
             padding: const EdgeInsets.all(24),
             children: [
-              const WorkspaceTitle(
+              WorkspaceTitle(
                 'Интернетометр',
-                subtitle: 'Проверим скорость напрямую и через выбранные серверы по очереди. Можно выбрать до трёх серверов. Системный VPN не включится.',
+                subtitle: expressive
+                    ? 'Сначала замер напрямую, затем по очереди через выбранные серверы. Системный VPN не включится.'
+                    : 'Проверим скорость напрямую и через выбранные серверы по очереди. Можно выбрать до трёх серверов. Системный VPN не включится.',
               ),
               const SizedBox(height: 18),
               if (showSetup)
@@ -376,27 +378,46 @@ class _SpeedToolsState extends State<SpeedTools> {
                           LucideIcons.layers,
                           action: Tooltip(
                             message: 'Можно выбрать до трёх серверов',
-                            child: AnimatedContainer(
-                              duration: connectionMotion(context),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: selected.isEmpty ? p.raised : p.selected,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                '${selected.length} / 3',
-                                style: TextStyle(
-                                  color: selected.isEmpty ? p.muted : p.accent,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (MediaQuery.sizeOf(context).width >= 490)
+                                  for (var n = 1; n <= 3; n++)
+                                    AnimatedContainer(
+                                      duration: connectionMotion(context),
+                                      curve: Curves.easeOutCubic,
+                                      margin: const EdgeInsets.only(right: 3),
+                                      width: n <= selected.length ? 22 : 14,
+                                      height: 10,
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.horizontal(
+                                          left: Radius.circular(
+                                            n == 1 ? 10 : 3,
+                                          ),
+                                          right: Radius.circular(
+                                            n == 3 ? 10 : 3,
+                                          ),
+                                        ),
+                                        color: n <= selected.length
+                                            ? p.accent
+                                            : p.edge,
+                                      ),
+                                    ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${selected.length} / 3',
+                                  style: TextStyle(
+                                    color: selected.isEmpty
+                                        ? p.muted
+                                        : p.accent,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                           ),
                         ),
@@ -469,6 +490,44 @@ class _SpeedToolsState extends State<SpeedTools> {
                             style: TextStyle(color: p.muted, height: 1.6),
                           ),
                         ),
+
+                      if (expressive &&
+                          selected.isNotEmpty &&
+                          query.isNotEmpty) ...[
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final entry in c.servers.value.where(
+                              (v) => selected.contains(v.id),
+                            ))
+                              InputChip(
+                                key: ValueKey('speed-remove-${entry.id}'),
+                                deleteButtonTooltipMessage:
+                                    'Убрать из сравнения',
+                                deleteIcon: const SvoiIcon(
+                                  LucideIcons.x,
+                                  size: 15,
+                                ),
+                                onDeleted: working
+                                    ? null
+                                    : () {
+                                        setState(() {
+                                          selected.remove(entry.id);
+                                          error = '';
+                                        });
+                                        _save();
+                                      },
+                                label: Text(
+                                  entry.country.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
                       if (visible.isNotEmpty)
                         SizedBox(
                           height: visible.length < 4
@@ -498,7 +557,12 @@ class _SpeedToolsState extends State<SpeedTools> {
                                       plain: true,
                                     ),
                                     selected: selected.contains(s.id),
-                                    selectedTileColor: p.selected,
+                                    selectedTileColor: expressive
+                                        ? p.secondaryContainer
+                                        : p.selected,
+                                    activeColor: expressive
+                                        ? p.secondaryAccent
+                                        : p.accent,
                                     tileColor: expressive
                                         ? Color.lerp(p.canvas, p.surface, .35)
                                         : null,
@@ -568,8 +632,8 @@ class _SpeedToolsState extends State<SpeedTools> {
                                       !s.availableForCore
                                           ? 'Недоступен для выбранного ядра'
                                           : s.json['fullProfile'] == true
-                                          ? 'Полный профиль Xray'
-                                          : '${s.protocol.toUpperCase()} · ${s.country.label}',
+                                          ? s.protocol
+                                          : '${s.protocol} · ${s.country.label}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -816,9 +880,18 @@ class _SpeedToolsState extends State<SpeedTools> {
             ],
           ),
         ),
-        const Divider(height: 1),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        if (!expressive) const Divider(height: 1),
+        Container(
+          margin: expressive ? const EdgeInsets.fromLTRB(18, 0, 18, 14) : null,
+          decoration: expressive
+              ? BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(28),
+                )
+              : null,
+          padding: expressive
+              ? const EdgeInsets.fromLTRB(18, 10, 10, 10)
+              : const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -846,6 +919,9 @@ class _SpeedToolsState extends State<SpeedTools> {
                     runSpacing: 8,
                     children: [
                       FilledButton.icon(
+                        style: expressive
+                            ? _toolAction(context, active: working)
+                            : null,
                         onPressed:
                             working ||
                                 tunActive ||
@@ -894,8 +970,16 @@ class _SpeedToolsState extends State<SpeedTools> {
                 children: [
                   TextSpan(
                     text: value,
-                    style: const TextStyle(
-                      fontSize: 25,
+                    style: TextStyle(
+                      color: !isExpressive(context)
+                          ? p.ink
+                          : switch (label) {
+                              'Загрузка' => p.accent,
+                              'Отдача' => p.secondaryAccent,
+                              _ => p.ink,
+                            },
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      fontSize: isExpressive(context) ? 28 : 25,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

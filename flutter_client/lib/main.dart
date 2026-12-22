@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -25,6 +28,7 @@ part 'night_island.dart';
 part 'core_picker.dart';
 part 'update_banner.dart';
 part 'design.dart';
+part 'expressive.dart';
 part 'overview.dart';
 part 'desktop_workspace.dart';
 part 'connection_preview.dart';
@@ -529,13 +533,16 @@ class _SvoiShellState extends State<SvoiShell> {
                       ),
               ),
               Expanded(
-                child: switch (page) {
-                  4 => ZapretPage(c: c),
-                  7 => WarpPage(c: c),
-                  5 => PreferencesPage(c: c),
-                  6 => NetworkToolsPage(c: c),
-                  _ => DesktopWorkspace(c: c, searchFocus: _serverSearch),
-                },
+                child: _PageEntrance(
+                  page: page,
+                  child: switch (page) {
+                    4 => ZapretPage(c: c),
+                    7 => WarpPage(c: c),
+                    5 => PreferencesPage(c: c),
+                    6 => NetworkToolsPage(c: c),
+                    _ => DesktopWorkspace(c: c, searchFocus: _serverSearch),
+                  },
+                ),
               ),
             ],
           ),
@@ -572,10 +579,14 @@ class Panel extends StatelessWidget {
   );
 }
 
-Future<void> importDialog(BuildContext context, SvoiController c) async {
+Future<void> importDialog(
+  BuildContext context,
+  SvoiController c, {
+  ImportSource source = ImportSource.text,
+}) async {
   final result = await showDialog<Map<String, String>>(
     context: context,
-    builder: (_) => const SubscriptionImportDialog(),
+    builder: (_) => SubscriptionImportDialog(source: source),
   );
   if (result != null && context.mounted) {
     final value = result['content']!;

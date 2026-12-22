@@ -21,6 +21,7 @@ class _ZapretPageState extends State<ZapretPage> {
         path: 'zapret',
         builder: (context, z, acting, act) {
           final expressive = isExpressive(context);
+          final p = appColors(context);
           final logs = (z['logs'] as List? ?? []).join('\n');
           final strategies = List<String>.from(z['strategies'] ?? []);
           final current =
@@ -75,20 +76,36 @@ class _ZapretPageState extends State<ZapretPage> {
                             tab == entry.$1,
                           ),
                           showCheckmark: false,
+                          chipAnimationStyle: expressive
+                              ? ChipAnimationStyle(
+                                  selectAnimation: AnimationStyle(
+                                    duration: connectionMotion(context),
+                                    reverseDuration: connectionMotion(context),
+                                  ),
+                                )
+                              : null,
+                          padding: expressive
+                              ? const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                  horizontal: 10,
+                                )
+                              : null,
+                          selectedColor: expressive ? p.accent : null,
+                          backgroundColor: expressive ? p.raised : null,
                           selected: tab == entry.$1,
                           avatar: SvoiIcon(
                             entry.$3,
                             size: 15,
                             color: tab == entry.$1
-                                ? appColors(context).accent
-                                : appColors(context).muted,
+                                ? (expressive ? p.onAccent : p.accent)
+                                : (expressive ? p.ink : p.muted),
                           ),
                           labelStyle: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: tab == entry.$1
-                                ? appColors(context).accent
-                                : appColors(context).muted,
+                                ? (expressive ? p.onAccent : p.accent)
+                                : (expressive ? p.ink : p.muted),
                           ),
                           side: BorderSide.none,
                           label: Text(entry.$2),
@@ -179,281 +196,487 @@ class _ZapretPageState extends State<ZapretPage> {
                   ),
                 ),
               if (tab == 0)
-                _columns(
-                  Panel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (expressive)
-                          _ToolHeading(
-                            'Стратегия обхода',
-                            running && !checking
-                                ? LucideIcons.shieldCheck
-                                : LucideIcons.shield,
-                            color: running && !checking
-                                ? appColors(context).success
-                                : null,
-                          )
-                        else
-                          Row(
-                            children: [
-                              SvoiIcon(
-                                running && !checking
-                                    ? LucideIcons.shieldCheck
-                                    : LucideIcons.shield,
-                                size: 19,
-                                color: running && !checking
-                                    ? appColors(context).success
-                                    : appColors(context).muted,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _columns(
+                      _ToolSurface(
+                        color: running && !checking
+                            ? p.secondaryContainer
+                            : Color.alphaBlend(
+                                p.accent.withValues(alpha: .09),
+                                p.surface,
                               ),
-                              const SizedBox(width: 9),
-                              const Expanded(
-                                child: Text(
-                                  'Стратегия обхода',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        const SizedBox(height: 16),
-                        if (running && current != null)
-                          Container(
-                            decoration: !expressive
-                                ? null
-                                : BoxDecoration(
-                                    color: appColors(context).canvas,
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                            padding: expressive
-                                ? const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 13,
-                                  )
-                                : EdgeInsets.zero,
-                            child: SelectableText(
-                              current,
-                              style: TextStyle(
-                                fontFamily: 'Consolas',
-                                fontSize: 15,
-                                color: appColors(context).ink,
-                              ),
-                            ),
-                          )
-                        else
-                          DropdownButtonFormField<String>(
-                            key: ValueKey('strategy-$current'),
-                            initialValue: current,
-                            isExpanded: true,
-                            decoration: const InputDecoration(isDense: true),
-                            hint: const Text('Сначала установите zapret'),
-                            items: strategies
-                                .map(
-                                  (s) => DropdownMenuItem(
-                                    value: s,
-                                    child: Text(
-                                      s,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 13),
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: working || running
-                                ? null
-                                : (v) async {
-                                    if (v == null) return;
-                                    await act('select', {'strategy': v});
-                                  },
-                          ),
-                        const SizedBox(height: 12),
-                        Text(
-                          checking
-                              ? 'Сравниваем стратегии. Дождитесь окончания проверки.'
-                              : running
-                              ? 'Чтобы сменить стратегию, сначала остановите zapret.'
-                              : 'Сравнить стратегии можно на вкладке «Проверки».',
-                          style: TextStyle(
-                            color: appColors(context).muted,
-                            fontSize: 12,
-                            height: 1.5,
-                          ),
+                        shape: const BorderRadius.only(
+                          topLeft: Radius.circular(34),
+                          topRight: Radius.circular(34),
+                          bottomLeft: Radius.circular(34),
+                          bottomRight: Radius.circular(12),
                         ),
-                        const SizedBox(height: 18),
-                        AppButton(
-                          key: const ValueKey('zapret-power'),
-                          label: checking
-                              ? 'Проверяем стратегии…'
-                              : !installed
-                              ? 'Скачать и установить'
-                              : running
-                              ? 'Остановить zapret'
-                              : 'Запустить zapret',
-                          icon: !installed
-                              ? LucideIcons.download
-                              : running
-                              ? LucideIcons.square
-                              : LucideIcons.play,
-                          primary: !running,
-                          expand: true,
-                          onPressed: working
-                              ? null
-                              : !installed
-                              ? () => act('job', {
-                                  'kind': 'update',
-                                  'sweep': false,
-                                  'strategies': [],
-                                })
-                              : running
-                              ? () => act('stop', null)
-                              : current == null || z['elevated'] != true
-                              ? null
-                              : () => act('start', {'strategy': current}),
-                        ),
-                        if (z['elevated'] != true)
-                          Padding(
-                            padding: EdgeInsets.only(top: 12),
-                            child: Text(
-                              'Нужны права администратора. В установщике можно включить постоянный запуск с повышением прав.',
-                              style: TextStyle(
-                                color: appColors(context).accent,
-                                fontSize: 12,
-                                height: 1.5,
-                              ),
-                            ),
-                          ),
-                        if (!expressive) ...[
-                          const SizedBox(height: 16),
-                          Text(
-                            'Автозапуск при входе в Windows — в разделе «Автоматизация».',
-                            style: TextStyle(
-                              color: appColors(context).muted,
-                              fontSize: 12,
-                              height: 1.5,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  Panel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
+
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (expressive)
-                              const Expanded(
-                                child: _ToolHeading(
-                                  'Установка и обновления',
-                                  LucideIcons.download,
+                              Row(
+                                children: [
+                                  ExpressiveEmblem(
+                                    color: running && !checking
+                                        ? p.secondaryAccent
+                                        : p.accent,
+                                    size: 58,
+                                    active: running && !checking,
+                                    child: SvoiIcon(
+                                      running && !checking
+                                          ? LucideIcons.shieldCheck
+                                          : LucideIcons.shield,
+                                      size: 28,
+                                      color: running && !checking
+                                          ? p.secondaryContainer
+                                          : p.onAccent,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'zapret',
+                                          style: TextStyle(
+                                            color: running && !checking
+                                                ? p.secondaryAccent
+                                                : p.accent,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        Text(
+                                          checking
+                                              ? 'Сравнение стратегий'
+                                              : running
+                                              ? 'Активная стратегия'
+                                              : installed
+                                              ? 'Стратегия обхода'
+                                              : 'Установка zapret',
+                                          style: TextStyle(
+                                            color: p.ink,
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 23,
+                                            letterSpacing: -.5,
+                                            height: 1.2,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else
+                              Row(
+                                children: [
+                                  SvoiIcon(
+                                    running && !checking
+                                        ? LucideIcons.shieldCheck
+                                        : LucideIcons.shield,
+                                    size: 19,
+                                    color: running && !checking
+                                        ? appColors(context).success
+                                        : appColors(context).muted,
+                                  ),
+                                  const SizedBox(width: 9),
+                                  const Expanded(
+                                    child: Text(
+                                      'Стратегия обхода',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            const SizedBox(height: 16),
+                            if (!installed && expressive)
+                              Text(
+                                'Скачайте сборку Flowseal, чтобы выбрать стратегию.',
+                                style: TextStyle(color: p.ink, height: 1.5),
+                              )
+                            else if (running && current != null)
+                              Container(
+                                decoration: !expressive
+                                    ? null
+                                    : BoxDecoration(
+                                        color: Color.lerp(
+                                          p.canvas,
+                                          p.surface,
+                                          .65,
+                                        ),
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                padding: expressive
+                                    ? const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 13,
+                                      )
+                                    : EdgeInsets.zero,
+                                child: SelectableText(
+                                  current,
+                                  style: TextStyle(
+                                    fontFamily: 'Consolas',
+                                    fontSize: expressive ? 17 : 15,
+                                    fontWeight: expressive
+                                        ? FontWeight.w600
+                                        : FontWeight.w400,
+                                    color: appColors(context).ink,
+                                  ),
                                 ),
                               )
                             else
-                              const Expanded(
+                              DropdownButtonFormField<String>(
+                                key: ValueKey('strategy-$current'),
+                                initialValue: current,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                ),
+                                hint: const Text('Сначала установите zapret'),
+                                items: strategies
+                                    .map(
+                                      (s) => DropdownMenuItem(
+                                        value: s,
+                                        child: Text(
+                                          s,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 13),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: working || running
+                                    ? null
+                                    : (v) async {
+                                        if (v == null) return;
+                                        await act('select', {'strategy': v});
+                                      },
+                              ),
+                            if (!expressive ||
+                                (installed && (checking || running))) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                checking
+                                    ? 'Сравниваем стратегии. Дождитесь окончания проверки.'
+                                    : running
+                                    ? 'Чтобы сменить стратегию, сначала остановите zapret.'
+                                    : 'Сравнить стратегии можно на вкладке «Проверки».',
+                                style: TextStyle(
+                                  color: appColors(context).muted,
+                                  fontSize: 12,
+                                  height: 1.5,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 20),
+                            AppButton(
+                              key: const ValueKey('zapret-power'),
+                              label: checking
+                                  ? 'Проверяем стратегии…'
+                                  : !installed
+                                  ? 'Скачать и установить'
+                                  : running
+                                  ? 'Остановить zapret'
+                                  : 'Запустить zapret',
+                              icon: !installed
+                                  ? LucideIcons.download
+                                  : running
+                                  ? LucideIcons.square
+                                  : LucideIcons.play,
+                              primary: !running || expressive,
+                              expand: true,
+                              onPressed: working
+                                  ? null
+                                  : !installed
+                                  ? () => act('job', {
+                                      'kind': 'update',
+                                      'sweep': false,
+                                      'strategies': [],
+                                    })
+                                  : running
+                                  ? () => act('stop', null)
+                                  : current == null || z['elevated'] != true
+                                  ? null
+                                  : () => act('start', {'strategy': current}),
+                            ),
+                            if (z['elevated'] != true)
+                              Padding(
+                                padding: EdgeInsets.only(top: 12),
                                 child: Text(
-                                  'Установка и обновления',
+                                  'Нужны права администратора. В установщике можно включить постоянный запуск с повышением прав.',
                                   style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
+                                    color: appColors(context).accent,
+                                    fontSize: 12,
+                                    height: 1.5,
                                   ),
                                 ),
                               ),
-                            if (installed)
-                              TextButton.icon(
-                                onPressed: working
-                                    ? null
-                                    : () => act('job', {
-                                        'kind': 'update',
-                                        'sweep': false,
-                                        'strategies': [],
-                                      }),
-                                icon: const SvoiIcon(
-                                  LucideIcons.refreshCw,
-                                  size: 15,
+                            if (!expressive) ...[
+                              const SizedBox(height: 16),
+                              Text(
+                                'Автозапуск при входе в Windows — в разделе «Автоматизация».',
+                                style: TextStyle(
+                                  color: appColors(context).muted,
+                                  fontSize: 12,
+                                  height: 1.5,
                                 ),
-                                label: const Text('Обновить'),
                               ),
+                            ],
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          installed
-                              ? version
-                              : 'Официальная сборка Flowseal с GitHub.',
-                          style: TextStyle(
-                            color: appColors(context).muted,
-                            fontSize: 12,
-                          ),
+                      ),
+                      _ToolSurface(
+                        shape: const BorderRadius.only(
+                          topLeft: Radius.circular(34),
+                          topRight: Radius.circular(34),
+                          bottomRight: Radius.circular(34),
+                          bottomLeft: Radius.circular(12),
                         ),
-                        if (z['pendingVersion']?.toString().isNotEmpty == true)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Text(
-                              'Версия ${z['pendingVersion']} готова и применится после остановки.',
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                if (expressive)
+                                  const Expanded(
+                                    child: _ToolHeading(
+                                      'Установка и обновления',
+                                      LucideIcons.download,
+                                    ),
+                                  )
+                                else
+                                  const Expanded(
+                                    child: Text(
+                                      'Установка и обновления',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                if (installed)
+                                  TextButton.icon(
+                                    onPressed: working
+                                        ? null
+                                        : () => act('job', {
+                                            'kind': 'update',
+                                            'sweep': false,
+                                            'strategies': [],
+                                          }),
+                                    icon: const SvoiIcon(
+                                      LucideIcons.refreshCw,
+                                      size: 15,
+                                    ),
+                                    label: const Text('Обновить'),
+                                  ),
+                              ],
+                            ),
+                            SizedBox(height: expressive ? 16 : 8),
+                            Text(
+                              installed
+                                  ? version
+                                  : 'Официальная сборка Flowseal с GitHub.',
                               style: TextStyle(
-                                color: appColors(context).accent,
-                                fontSize: 12,
+                                color: appColors(context).muted,
+                                fontSize: expressive ? 14 : 12,
                               ),
                             ),
-                          ),
-                        ListenableBuilder(
-                          listenable: Listenable.merge([
-                            widget.c.preferences,
-                            widget.c.busy,
-                          ]),
-                          builder: (context, _) => SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text(
-                              'Обновлять при запуске',
-                              style: TextStyle(fontSize: 13),
+                            if (expressive) const Divider(height: 30),
+                            if (z['pendingVersion']?.toString().isNotEmpty ==
+                                true)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Text(
+                                  'Версия ${z['pendingVersion']} готова и применится после остановки.',
+                                  style: TextStyle(
+                                    color: appColors(context).accent,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ListenableBuilder(
+                              listenable: Listenable.merge([
+                                widget.c.preferences,
+                                widget.c.busy,
+                              ]),
+                              builder: (context, _) => SwitchListTile(
+                                contentPadding: EdgeInsets.zero,
+                                secondary: expressive
+                                    ? SvoiIcon(
+                                        LucideIcons.refreshCw,
+                                        size: 18,
+                                        color: p.muted,
+                                      )
+                                    : null,
+                                title: const Text(
+                                  'Обновлять при запуске',
+                                  style: TextStyle(fontSize: 13),
+                                ),
+                                value:
+                                    widget
+                                        .c
+                                        .preferences
+                                        .value['zapretAutoUpdate'] ==
+                                    true,
+                                onChanged: working || widget.c.busy.value
+                                    ? null
+                                    : (v) => widget.c.settings({
+                                        'zapretAutoUpdate': v,
+                                      }),
+                              ),
                             ),
-                            value:
-                                widget
-                                    .c
-                                    .preferences
-                                    .value['zapretAutoUpdate'] ==
-                                true,
-                            onChanged: working || widget.c.busy.value
-                                ? null
-                                : (v) => widget.c.settings({
-                                    'zapretAutoUpdate': v,
-                                  }),
-                          ),
-                        ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton.icon(
-                            icon: const SvoiIcon(LucideIcons.folder, size: 15),
-                            label: Text(
-                              z['managed'] == true
-                                  ? 'Использовать свою папку'
-                                  : 'Изменить папку zapret',
-                            ),
-                            onPressed: working || running
-                                ? null
-                                : () async {
-                                    final result = await editFields(
-                                      context,
-                                      'Папка zapret',
-                                      {
-                                        'zapretFolder':
-                                            'Полный путь к своей папке',
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                style: expressive
+                                    ? TextButton.styleFrom(
+                                        padding: EdgeInsets.zero,
+                                      )
+                                    : null,
+                                icon: const SvoiIcon(
+                                  LucideIcons.folder,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  z['managed'] == true
+                                      ? 'Использовать свою папку'
+                                      : 'Изменить папку zapret',
+                                ),
+                                onPressed: working || running
+                                    ? null
+                                    : () async {
+                                        final result = await editFields(
+                                          context,
+                                          'Папка zapret',
+                                          {
+                                            'zapretFolder':
+                                                'Полный путь к своей папке',
+                                          },
+                                          widget.c.preferences.value,
+                                          hint: 'Оставьте пустым, чтобы использовать версию, скачанную SVOI.',
+                                        );
+                                        if (result != null) {
+                                          await widget.c.settings(result);
+                                        }
                                       },
-                                      widget.c.preferences.value,
-                                      hint: 'Оставьте пустым, чтобы использовать версию, скачанную SVOI.',
-                                    );
-                                    if (result != null) {
-                                      await widget.c.settings(result);
-                                    }
-                                  },
-                          ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                    if (expressive && installed) ...[
+                      const SizedBox(height: 8),
+                      _ToolSurface(
+                        shape: const BorderRadius.vertical(
+                          top: Radius.circular(14),
+                          bottom: Radius.circular(32),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 22,
+                          vertical: 20,
+                        ),
+                        child: LayoutBuilder(
+                          builder: (context, bounds) {
+                            final summary = Row(
+                              children: [
+                                Container(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 56,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: p.selected,
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  child: Text(
+                                    '${strategies.length}',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: p.accent,
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.3,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Доступные стратегии',
+                                        style: TextStyle(
+                                          color: p.ink,
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        checking
+                                            ? 'Сравнение продолжается. Можно посмотреть первые результаты.'
+                                            : 'Сравните доступность сайтов и время ответа для разных стратегий.',
+                                        style: TextStyle(
+                                          color: p.muted,
+                                          fontSize: 13,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                            final action = FilledButton.icon(
+                              onPressed: () => setState(() => tab = 1),
+                              style: _toolAction(context, secondary: true),
+                              icon: const SvoiIcon(
+                                LucideIcons.activity,
+                                size: 18,
+                              ),
+                              label: Text(
+                                checking ? 'Ход проверки' : 'К проверкам',
+                              ),
+                            );
+                            if (bounds.maxWidth < 590 ||
+                                MediaQuery.textScalerOf(context).scale(14) >
+                                    18) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  summary,
+                                  const SizedBox(height: 16),
+                                  action,
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                Expanded(child: summary),
+                                const SizedBox(width: 18),
+                                action,
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               if (tab == 1)
                 _columns(
@@ -767,12 +990,14 @@ class _ZapretPageState extends State<ZapretPage> {
   );
 
   Widget _columns(Widget left, Widget right) => LayoutBuilder(
-    builder: (context, constraints) => constraints.maxWidth >= 734
+    builder: (context, constraints) =>
+        constraints.maxWidth >= 734 &&
+            MediaQuery.textScalerOf(context).scale(14) <= 18
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: left),
-              const SizedBox(width: 18),
+              SizedBox(width: isExpressive(context) ? 8 : 18),
               Expanded(child: right),
             ],
           )

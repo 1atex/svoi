@@ -30,7 +30,9 @@ class ConnectionSearch extends StatelessWidget {
             controller: controller,
             onChanged: onChanged,
             placeholder: Text(
-              bounds.maxWidth < MediaQuery.textScalerOf(context).scale(315)
+              bounds.maxWidth <
+                      MediaQuery.textScalerOf(context)
+                          .scale(isExpressive(context) ? 381 : 315)
                   ? 'Найти сервер'
                   : 'Найти сервер, страну или протокол',
               maxLines: 1,
@@ -48,7 +50,12 @@ class ConnectionSearch extends StatelessWidget {
               child: Center(child: SvoiIcon(LucideIcons.search, size: 17)),
             ),
             trailing: controller.text.isEmpty
-                ? null
+                ? (isExpressive(context) &&
+                          focusNode != null &&
+                          bounds.maxWidth >=
+                              MediaQuery.textScalerOf(context).scale(245)
+                      ? const _SearchShortcut(inset: 0)
+                      : null)
                 : SizedBox(
                     width: 28,
                     height: 24,
@@ -126,18 +133,37 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
     ) = widget;
     final p = appColors(context);
     final expressive = isExpressive(context);
+    final emphasis = view.verified ? p.connectionTone : p.accent;
+    final hero = Color.alphaBlend(
+      emphasis.withValues(alpha: p.brightness == Brightness.light ? .115 : .17),
+      p.surface,
+    );
     Widget block(
       Widget child, {
       bool first = false,
+      bool summary = false,
       bool last = false,
       double vertical = 0,
     }) {
       if (!expressive) return child;
       return Material(
-        color: first ? Color.lerp(p.canvas, p.surface, .65) : p.surface,
+        animationDuration: connectionMotion(context),
+        color: (first || summary) ? hero : p.surface,
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(first ? 32 : 6),
-          bottom: Radius.circular(last ? 24 : 6),
+          top: Radius.circular(
+            first
+                ? 34
+                : summary
+                ? 0
+                : 6,
+          ),
+          bottom: Radius.circular(
+            first
+                ? 0
+                : last
+                ? 26
+                : 6,
+          ),
         ),
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 14, vertical: vertical),
@@ -155,7 +181,7 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
           duration: connectionMotion(context),
           curve: Curves.easeOutCubic,
           padding: EdgeInsets.symmetric(
-            vertical: expressive && expanded ? 4 : 20,
+            vertical: expressive ? (expanded ? 4 : 14) : 20,
           ),
           child: Center(
             child: AnimatedContainer(
@@ -200,41 +226,15 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!expressive) power,
-          AnimatedSize(
-            duration: connectionMotion(context),
-            alignment: Alignment.topCenter,
-            child: view.needsStatus
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 12, bottom: 8),
-                    child: Column(
-                      children: [
-                        Text(
-                          view.title,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          view.detail,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: p.muted,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-          SizedBox(height: expressive ? 3 : 8),
+          SizedBox(height: expressive ? 0 : 8),
           block(
             Padding(
-              padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
+              padding: EdgeInsets.fromLTRB(
+                expressive ? 5 : 0,
+                expressive ? 0 : 12,
+                0,
+                expressive ? 20 : 16,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -273,9 +273,41 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
                 ],
               ),
             ),
+            summary: true,
           ),
           separator,
           if (!expressive) const SizedBox(height: 8),
+          AnimatedSize(
+            duration: connectionMotion(context),
+            alignment: Alignment.topCenter,
+            child: view.needsStatus
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 8),
+                    child: Column(
+                      children: [
+                        Text(
+                          view.title,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          view.detail,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: p.muted,
+                            height: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
           block(PublicIPLine(c: c), vertical: 10),
           if (!expressive) const SizedBox(height: 8),
           separator,
@@ -306,9 +338,12 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
                 childrenPadding: const EdgeInsets.only(top: 8, bottom: 16),
                 iconColor: p.accent,
                 collapsedIconColor: p.muted,
-                title: const Text(
+                title: Text(
                   'Параметры подключения',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontSize: expressive ? 15 : 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
                 subtitle: Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -394,7 +429,7 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
       child: !expressive
           ? content
           : Padding(
-              padding: const EdgeInsets.fromLTRB(12, 16, 16, 0),
+              padding: const EdgeInsets.fromLTRB(2, 16, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -403,6 +438,37 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
                 ],
               ),
             ),
+    );
+  }
+}
+
+class _SearchShortcut extends StatelessWidget {
+  const _SearchShortcut({this.inset = 14});
+  final double inset;
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    return Padding(
+      padding: EdgeInsets.only(right: inset),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1.5),
+          decoration: BoxDecoration(
+            border: Border.all(color: p.edge),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            Platform.isMacOS ? '⌘ F' : 'Ctrl F',
+            style: TextStyle(
+              color: p.muted,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

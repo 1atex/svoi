@@ -39,16 +39,7 @@ class _ConnectionDialState extends State<ConnectionDial> {
     final active = widget.running;
     final duration = connectionMotion(context);
     final expressive = isExpressive(context);
-    final filled = expressive && enabled && !active && !widget.busy;
-    final radius = BorderRadius.circular(
-      !expressive
-          ? 64
-          : pressed && enabled
-          ? 30
-          : filled
-          ? (hovered ? 48 : 38)
-          : 64,
-    );
+    final radius = BorderRadius.circular(64);
     if (p.halloween) {
       return SizedBox(
         width: 188,
@@ -62,6 +53,17 @@ class _ConnectionDialState extends State<ConnectionDial> {
             hint: widget.hint,
           ),
         ),
+      );
+    }
+    if (expressive) {
+      return _ExpressivePower(
+        dial: widget,
+        hovered: hovered,
+        pressed: pressed,
+        focused: focused,
+        onHover: (v) => setState(() => hovered = v),
+        onPress: (v) => setState(() => pressed = v),
+        onFocus: (v) => setState(() => focused = v),
       );
     }
     return SizedBox(
@@ -115,7 +117,7 @@ class _ConnectionDialState extends State<ConnectionDial> {
             message: widget.hint,
             child: AnimatedScale(
               duration: duration,
-              curve: expressive ? Curves.easeOutBack : Curves.easeOutCubic,
+              curve: Curves.easeOutCubic,
               scale: pressed && enabled
                   ? .96
                   : hovered && enabled
@@ -131,9 +133,7 @@ class _ConnectionDialState extends State<ConnectionDial> {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: filled
-                        ? [Color.lerp(tone, p.ink, hovered ? .22 : .1)!, tone]
-                        : active
+                    colors: active
                         ? [Color.lerp(p.raised, tone, .28)!, p.surface]
                         : [
                             Color.lerp(p.raised, tone, hovered ? .25 : .12)!,
@@ -192,11 +192,7 @@ class _ConnectionDialState extends State<ConnectionDial> {
                                   ? LucideIcons.ellipsis
                                   : LucideIcons.power,
                               size: active ? 30 : 42,
-                              color: filled
-                                  ? p.onAccent
-                                  : enabled || widget.busy
-                                  ? tone
-                                  : p.muted,
+                              color: enabled || widget.busy ? tone : p.muted,
                             ),
                             if (active && !widget.busy) ...[
                               const SizedBox(height: 8),
@@ -234,7 +230,9 @@ class ConnectionElapsed extends StatefulWidget {
     super.key,
     required this.startedAt,
     required this.foreground,
+    this.tone,
   });
+  final Color? tone;
   final DateTime? startedAt;
   final bool foreground;
   @override
@@ -287,8 +285,9 @@ class _ConnectionElapsedState extends State<ConnectionElapsed> {
           ? '—:—:—'
           : '${pad(seconds ~/ 3600)}:${pad(seconds ~/ 60 % 60)}:${pad(seconds % 60)}',
       style: TextStyle(
-        fontSize: 12,
-        color: appColors(context).accent,
+        fontSize: widget.tone == null ? 12 : 16,
+        fontWeight: widget.tone == null ? null : FontWeight.w700,
+        color: widget.tone ?? appColors(context).accent,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
@@ -365,4 +364,285 @@ class _ConnectionDialTrack extends CustomPainter {
       old.edge != edge ||
       old.progress != progress ||
       old.highlighted != highlighted;
+}
+
+class _ExpressivePower extends StatelessWidget {
+  const _ExpressivePower({
+    required this.dial,
+    required this.hovered,
+    required this.pressed,
+    required this.focused,
+    required this.onHover,
+    required this.onPress,
+    required this.onFocus,
+  });
+  final ConnectionDial dial;
+  final bool hovered, pressed, focused;
+  final ValueChanged<bool> onHover, onPress, onFocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final enabled = dial.onPressed != null;
+    final running = dial.running && !dial.busy;
+    final confirmed = running && dial.verified;
+    final disabled = !enabled && !dial.busy && !running;
+    final accent = disabled
+        ? p.muted
+        : confirmed
+        ? p.connectionTone
+        : p.accent;
+    final contentColor = disabled
+        ? p.muted
+        : running
+        ? accent
+        : p.onAccent;
+    final animate = dial.foreground && !MediaQuery.disableAnimationsOf(context);
+    final spatial = animate ? const Duration(milliseconds: 420) : Duration.zero;
+    final effects = animate ? const Duration(milliseconds: 210) : Duration.zero;
+    return SizedBox.square(
+      dimension: 188,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: TweenAnimationBuilder<double>(
+                duration: spatial,
+                curve: _spatialSpring,
+                tween: Tween(end: running ? 1.0 : 0.0),
+                builder: (context, shape, _) => TweenAnimationBuilder<Color?>(
+                  duration: effects,
+                  curve: Curves.easeOutCubic,
+                  tween: ColorTween(end: accent),
+                  builder: (context, color, _) => TweenAnimationBuilder<double>(
+                    duration: spatial,
+                    curve: _spatialSpring,
+                    tween: Tween(
+                      end: !enabled
+                          ? 0.0
+                          : pressed
+                          ? -1.0
+                          : hovered
+                          ? 1.0
+                          : 0.0,
+                    ),
+                    builder: (context, hover, _) => CustomPaint(
+                      painter: _PowerShape(
+                        progress: shape,
+                        hover: hover,
+                        tone: color!,
+                        background: p.canvas,
+                        disabled: disabled,
+                        focus: focused,
+                        busy: dial.busy,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (dial.busy && animate)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: CircularProgressIndicator(
+                    color: accent,
+                    strokeWidth: 3,
+                    strokeCap: StrokeCap.round,
+                  ),
+                ),
+              ),
+            ),
+          Tooltip(
+            message: dial.hint,
+            child: Listener(
+              onPointerDown: enabled ? (_) => onPress(true) : null,
+              onPointerUp: (_) => onPress(false),
+              onPointerCancel: (_) => onPress(false),
+              child: SizedBox.square(
+                dimension: 144,
+                child: TextButton(
+                  key: const ValueKey('connection-power'),
+                  onPressed: dial.onPressed,
+                  onHover: onHover,
+                  onFocusChange: onFocus,
+                  style: TextButton.styleFrom(
+                    shape: const CircleBorder(),
+                    padding: EdgeInsets.zero,
+                    backgroundColor: Colors.transparent,
+                    overlayColor: Colors.transparent,
+                  ),
+                  child: Semantics(
+                    label: dial.hint,
+                    toggled: dial.running,
+                    child: ExcludeSemantics(
+                      child: AnimatedScale(
+                        duration: spatial,
+                        curve: _spatialSpring,
+                        scale: enabled && pressed
+                            ? .91
+                            : enabled && hovered
+                            ? 1.06
+                            : 1,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 122),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AnimatedContainer(
+                                  duration: effects,
+                                  curve: Curves.easeOutCubic,
+                                  width: running ? 31 : 50,
+                                  height: running ? 31 : 50,
+                                  child: FittedBox(
+                                    child: SvoiIcon(
+                                      dial.busy
+                                          ? LucideIcons.ellipsis
+                                          : LucideIcons.power,
+                                      size: 46,
+                                      color: contentColor,
+                                    ),
+                                  ),
+                                ),
+                                if (running) ...[
+                                  const SizedBox(height: 7),
+                                  Text(
+                                    dial.activeLabel ??
+                                        (dial.verified
+                                            ? 'Подключён'
+                                            : 'VPN включён'),
+                                    textAlign: TextAlign.center,
+                                    maxLines: 2,
+                                    style: TextStyle(
+                                      color: p.ink,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                  if (dial.showElapsed) ...[
+                                    const SizedBox(height: 3),
+                                    ConnectionElapsed(
+                                      startedAt: dial.startedAt,
+                                      foreground: dial.foreground,
+                                      tone: accent,
+                                    ),
+                                  ],
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PowerShape extends CustomPainter {
+  const _PowerShape({
+    required this.tone,
+    required this.background,
+    required this.progress,
+    required this.hover,
+    required this.focus,
+    required this.disabled,
+    required this.busy,
+  });
+  final Color tone, background;
+  final double progress, hover;
+  final bool focus, disabled, busy;
+
+  Path contour(double radius, double depth, double phase) {
+    final path = Path();
+    const count = 10;
+    final step = math.pi * 2 / count;
+    Offset point(double angle, double r) =>
+        Offset(math.cos(angle) * r, math.sin(angle) * r);
+    for (int i = 0; i < count; i++) {
+      final a = phase + step * i;
+      final peak = point(a, radius);
+      if (i == 0) {
+        path.moveTo(peak.dx, peak.dy);
+      }
+      for (int half = 0; half < 2; half++) {
+        final f = a + step * half / 2;
+        final t = f + step / 2;
+        final r1 = half == 0 ? radius : radius - depth;
+        final r2 = half == 0 ? radius - depth : radius;
+        final bend = 4 / 3 * math.tan(step / 8);
+        final c1 =
+            point(f, r1) +
+            point(f + math.pi / 2, r1 * bend * (half == 0 ? 1.3 : .7));
+        final c2 =
+            point(t, r2) -
+            point(t + math.pi / 2, r2 * bend * (half == 0 ? .7 : 1.3));
+        final end = point(t, r2);
+        path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, end.dx, end.dy);
+      }
+    }
+    return path..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = progress.clamp(0.0, 1.0);
+    final r = 79 + hover * 3 + progress;
+    final d = (1 - progress) * (7 + hover * 2);
+    final a = -math.pi / 2 + progress * .5 + hover * .105;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    final fill = Color.lerp(
+      disabled
+          ? Color.alphaBlend(tone.withValues(alpha: .17), background)
+          : tone,
+      Color.alphaBlend(tone.withValues(alpha: .09), background),
+      t,
+    )!;
+    final inside = contour(r, d, a);
+    canvas.drawPath(inside, Paint()..color = fill);
+    if (!busy) {
+      canvas.drawPath(
+        contour(r + 9, d * 1.1, a),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = focus ? 2.5 : 1.5
+          ..color = tone.withValues(
+            alpha: focus ? 1 : .32 + .13 * hover + .1 * t,
+          ),
+      );
+    }
+    if (t > 0) {
+      canvas.drawPath(
+        inside,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.5 * t
+          ..color = tone.withValues(alpha: t),
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PowerShape old) =>
+      tone != old.tone ||
+      progress != old.progress ||
+      hover != old.hover ||
+      disabled != old.disabled ||
+      focus != old.focus ||
+      busy != old.busy ||
+      background != old.background;
 }

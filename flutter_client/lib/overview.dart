@@ -247,116 +247,184 @@ class _ImportWelcomeState extends State<ImportWelcome> {
   }
 
   @override
-  Widget build(BuildContext context) => Panel(
-    child: ValueListenableBuilder(
-      valueListenable: widget.c.busy,
-      builder: (context, busy, _) => Form(
-        key: form,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              widget.c.subscriptions.value.isEmpty
-                  ? 'Добавьте первое подключение'
-                  : 'В подписках пока нет серверов',
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'Вставьте HTTPS-ссылку от вашего провайдера. SVOI загрузит список серверов.',
-              style: TextStyle(
-                color: appColors(context).muted,
-                height: 1.5,
-                fontSize: 13,
-              ),
-            ),
-            const SizedBox(height: 24),
-            TextFormField(
-              key: const ValueKey('welcome-link'),
-              controller: link,
-              enabled: !busy,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.done,
-              autocorrect: false,
-              enableSuggestions: false,
-              decoration: InputDecoration(
-                labelText: 'Ссылка на подписку',
-                hintText: 'https://…',
-                errorMaxLines: 3,
-                prefixIcon: const SvoiIcon(LucideIcons.link, size: 17),
-                suffixIcon: IconButton(
-                  tooltip: 'Вставить из буфера',
-                  onPressed: busy
-                      ? null
-                      : () async {
-                          final data = await Clipboard.getData(
-                            Clipboard.kTextPlain,
-                          );
-                          if (!mounted) return;
-                          final value = data?.text?.trim() ?? '';
-                          if (value.isEmpty) {
-                            widget.c.notify(
-                              'В буфере обмена нет текста',
-                              warning: true,
-                            );
-                            return;
-                          }
-                          link.text = value;
-                          form.currentState?.validate();
-                        },
-                  icon: const SvoiIcon(LucideIcons.clipboardPaste, size: 18),
+  Widget build(BuildContext context) {
+    final expressive = isExpressive(context);
+    final p = appColors(context);
+    return Panel(
+      child: Padding(
+        padding: EdgeInsets.all(expressive ? 12 : 0),
+        child: ValueListenableBuilder(
+          valueListenable: widget.c.busy,
+          builder: (context, busy, _) => Form(
+            key: form,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (expressive) ...[
+                  Center(
+                    child: ExpressiveEmblem(
+                      size: 68,
+                      color: p.accent,
+                      child: SvoiIcon(
+                        LucideIcons.layers,
+                        size: 28,
+                        color: p.onAccent,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                Text(
+                  widget.c.subscriptions.value.isEmpty
+                      ? 'Добавьте первое подключение'
+                      : 'В подписках пока нет серверов',
+                  textAlign: expressive ? TextAlign.center : null,
+                  style: TextStyle(
+                    fontSize: expressive ? 30 : 26,
+                    fontWeight: expressive ? FontWeight.w700 : FontWeight.w600,
+                    letterSpacing: expressive ? -.6 : null,
+                  ),
                 ),
-              ),
-              validator: (value) {
-                final uri = Uri.tryParse(value?.trim() ?? '');
-                return uri?.scheme == 'https' && uri!.host.isNotEmpty
-                    ? null
-                    : 'Введите HTTPS-ссылку. Для кода или файла выберите импорт профиля.';
-              },
-              onFieldSubmitted: (_) => add(),
+                const SizedBox(height: 10),
+                Text(
+                  'Вставьте HTTPS-ссылку от вашего провайдера. SVOI загрузит список серверов.',
+                  textAlign: expressive ? TextAlign.center : null,
+                  style: TextStyle(
+                    color: appColors(context).muted,
+                    height: 1.5,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                TextFormField(
+                  key: const ValueKey('welcome-link'),
+                  controller: link,
+                  enabled: !busy,
+                  keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.done,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: InputDecoration(
+                    labelText: 'Ссылка на подписку',
+                    hintText: 'https://…',
+                    errorMaxLines: 3,
+                    prefixIcon: const SvoiIcon(LucideIcons.link, size: 17),
+                    suffixIcon: IconButton(
+                      tooltip: 'Вставить из буфера',
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              final data = await Clipboard.getData(
+                                Clipboard.kTextPlain,
+                              );
+                              if (!mounted) return;
+                              final value = data?.text?.trim() ?? '';
+                              if (value.isEmpty) {
+                                widget.c.notify(
+                                  'В буфере обмена нет текста',
+                                  warning: true,
+                                );
+                                return;
+                              }
+                              link.text = value;
+                              form.currentState?.validate();
+                            },
+                      icon: const SvoiIcon(
+                        LucideIcons.clipboardPaste,
+                        size: 18,
+                      ),
+                    ),
+                  ),
+                  validator: (value) {
+                    final uri = Uri.tryParse(value?.trim() ?? '');
+                    return uri?.scheme == 'https' && uri!.host.isNotEmpty
+                        ? null
+                        : 'Введите HTTPS-ссылку. Для кода или файла выберите импорт профиля.';
+                  },
+                  onFieldSubmitted: (_) => add(),
+                ),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  key: const ValueKey('welcome-add'),
+                  onPressed: busy ? null : add,
+                  icon: busy
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const SvoiIcon(LucideIcons.plus, size: 18),
+                  label: Text(busy ? 'Добавляем…' : 'Добавить подписку'),
+                ),
+                const SizedBox(height: 12),
+                if (expressive)
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final (source, title, icon) in const [
+                        (
+                          ImportSource.text,
+                          'Текст или JSON',
+                          LucideIcons.braces,
+                        ),
+                        (ImportSource.file, 'Файл', LucideIcons.fileInput),
+                        (ImportSource.code, 'Код SVOI', LucideIcons.users),
+                      ])
+                        FilledButton.tonalIcon(
+                          key: ValueKey(
+                            source == ImportSource.text
+                                ? 'welcome-import'
+                                : 'welcome-${source.name}',
+                          ),
+                          onPressed: busy
+                              ? null
+                              : () => importDialog(
+                                  context,
+                                  widget.c,
+                                  source: source,
+                                ),
+                          icon: SvoiIcon(icon, size: 17),
+                          label: Text(title),
+                        ),
+                    ],
+                  )
+                else
+                  OutlinedButton.icon(
+                    key: const ValueKey('welcome-import'),
+                    onPressed: busy
+                        ? null
+                        : () => importDialog(context, widget.c),
+                    icon: const SvoiIcon(LucideIcons.fileInput, size: 18),
+                    label: const Text('Импортировать профиль'),
+                  ),
+                if (widget.c.subscriptions.value.any(
+                  (s) => s['remote'] == true,
+                )) ...[
+                  const SizedBox(height: 12),
+                  TextButton.icon(
+                    onPressed: busy ? null : widget.c.refreshSubscriptions,
+                    icon: const SvoiIcon(LucideIcons.refreshCw, size: 16),
+                    label: const Text('Обновить существующие подписки'),
+                  ),
+                ],
+                if (!expressive) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    'Можно импортировать код SVOI1, файл .svoi или JSON, а также ссылку на отдельный сервер.',
+                    style: TextStyle(
+                      color: appColors(context).muted,
+                      fontSize: 11,
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ],
             ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              key: const ValueKey('welcome-add'),
-              onPressed: busy ? null : add,
-              icon: busy
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const SvoiIcon(LucideIcons.plus, size: 18),
-              label: Text(busy ? 'Добавляем…' : 'Добавить подписку'),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              key: const ValueKey('welcome-import'),
-              onPressed: busy ? null : () => importDialog(context, widget.c),
-              icon: const SvoiIcon(LucideIcons.fileInput, size: 18),
-              label: const Text('Импортировать профиль'),
-            ),
-            if (widget.c.subscriptions.value.any(
-              (s) => s['remote'] == true,
-            )) ...[
-              const SizedBox(height: 12),
-              TextButton.icon(
-                onPressed: busy ? null : widget.c.refreshSubscriptions,
-                icon: const SvoiIcon(LucideIcons.refreshCw, size: 16),
-                label: const Text('Обновить существующие подписки'),
-              ),
-            ],
-            const SizedBox(height: 16),
-            Text(
-              'Можно импортировать код SVOI1, файл .svoi или JSON, а также ссылку на отдельный сервер.',
-              style: TextStyle(
-                color: appColors(context).muted,
-                fontSize: 11,
-                height: 1.5,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

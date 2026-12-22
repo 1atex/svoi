@@ -213,13 +213,13 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
             Container(
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: colors.raised,
-                borderRadius: BorderRadius.circular(10),
+                color: expressive ? colors.secondaryContainer : colors.raised,
+                borderRadius: BorderRadius.circular(expressive ? 15 : 10),
               ),
               child: SvoiIcon(
                 dns ? LucideIcons.globe : LucideIcons.network,
                 size: 16,
-                color: colors.muted,
+                color: expressive ? colors.secondaryAccent : colors.muted,
               ),
             )
           else
@@ -269,6 +269,8 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                   ? 'n/a'
                   : '—',
               style: TextStyle(
+                fontFeatures: const [FontFeature.tabularFigures()],
+                fontWeight: expressive && ms != null ? FontWeight.w700 : null,
                 color: ms != null ? colors.success : colors.muted,
                 fontSize: 13,
               ),
@@ -345,9 +347,11 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                         Expanded(
                           child: Text(
                             summary,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                            style: TextStyle(
+                              fontSize: expressive ? 20 : 16,
+                              fontWeight: expressive
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
                             ),
                           ),
                         ),
@@ -355,13 +359,37 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                           Flexible(
                             child: Align(
                               alignment: Alignment.centerRight,
-                              child: Text(
-                                'Ответили $passed / ${results.length}',
-                                style: TextStyle(
-                                  color: passed > 0
-                                      ? colors.success
-                                      : colors.muted,
-                                  fontSize: 12,
+                              child: Container(
+                                decoration: expressive
+                                    ? BoxDecoration(
+                                        color: passed > 0
+                                            ? colors.secondaryContainer
+                                            : colors.raised,
+                                        borderRadius: BorderRadius.circular(18),
+                                      )
+                                    : null,
+                                padding: expressive
+                                    ? const EdgeInsets.symmetric(
+                                        vertical: 6,
+                                        horizontal: 10,
+                                      )
+                                    : EdgeInsets.zero,
+                                child: Text(
+                                  'Ответили $passed / ${results.length}',
+                                  style: TextStyle(
+                                    color: passed > 0
+                                        ? expressive
+                                              ? colors.secondaryAccent
+                                              : colors.success
+                                        : colors.muted,
+                                    fontSize: 12,
+                                    fontWeight: expressive
+                                        ? FontWeight.w600
+                                        : null,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -421,7 +449,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
           if (running || !expressive && results.isNotEmpty)
             LinearProgressIndicator(
               value: results.length / rows.length,
-              minHeight: 3,
+              minHeight: expressive ? 5 : 3,
               color: colors.accent,
               backgroundColor: colors.edge,
             ),
@@ -447,8 +475,10 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                   )
                 : ListView.separated(
                     itemCount: visible.length,
-                    itemBuilder: (_, i) =>
-                        _LibraryPanel(child: row(visible[i])),
+                    itemBuilder: (_, i) => _LibraryPanel(
+                      radius: _libraryRowShape(i, visible.length),
+                      child: row(visible[i]),
+                    ),
                     separatorBuilder: (_, _) => expressive
                         ? const SizedBox(height: 3)
                         : const Divider(height: 1),
@@ -471,6 +501,8 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                                 context,
                                 'Очистить историю IP?',
                                 'Удалить сохранённые адреса этой подписки с устройства?',
+                                action: 'Очистить',
+                                destructive: true,
                               ) &&
                               mounted) {
                             await load(method: 'DELETE');
@@ -505,19 +537,27 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
   }
 }
 
+BorderRadius _libraryRowShape(int i, int length) => BorderRadius.vertical(
+  top: Radius.circular(i == 0 ? 20 : 5),
+  bottom: Radius.circular(i + 1 == length ? 20 : 5),
+);
+
 class _LibraryPanel extends StatelessWidget {
-  const _LibraryPanel({required this.child, this.padding = EdgeInsets.zero});
+  const _LibraryPanel({
+    required this.child,
+    this.radius = const BorderRadius.all(Radius.circular(18)),
+  });
+  final BorderRadius radius;
   final Widget child;
-  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
     if (!isExpressive(context)) return child;
     return Material(
       color: appColors(context).canvas,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: radius,
       clipBehavior: Clip.antiAlias,
-      child: Padding(padding: padding, child: child),
+      child: child,
     );
   }
 }
@@ -621,6 +661,9 @@ class _LibraryToggle extends StatelessWidget {
   Widget build(BuildContext context) {
     final expressive = isExpressive(context);
     return SwitchListTile(
+      visualDensity: expressive ? const VisualDensity(vertical: -1) : null,
+      activeTrackColor: expressive ? appColors(context).secondaryAccent : null,
+      activeThumbColor: expressive ? appColors(context).canvas : null,
       contentPadding: expressive
           ? const EdgeInsets.symmetric(horizontal: 14)
           : EdgeInsets.zero,
@@ -642,6 +685,84 @@ class _LibraryToggle extends StatelessWidget {
           : subtitle,
       value: value,
       onChanged: onChanged,
+    );
+  }
+}
+
+class _LibraryChoices extends StatelessWidget {
+  const _LibraryChoices({
+    required this.items,
+    required this.selected,
+    required this.onChanged,
+  });
+  final List<(IconData, String)> items;
+  final int selected;
+  final ValueChanged<int>? onChanged;
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final compact =
+        MediaQuery.sizeOf(context).width < 580 ||
+        MediaQuery.textScalerOf(context).scale(14) > 17;
+    Widget choice(int index) {
+      final active = selected == index;
+      final (icon, label) = items[index];
+      final foreground = active ? p.secondaryAccent : p.ink;
+      return Semantics(
+        selected: active,
+        inMutuallyExclusiveGroup: true,
+        child: TextButton(
+          onPressed: onChanged == null ? null : () => onChanged!(index),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 40),
+            padding: EdgeInsets.symmetric(
+              horizontal: compact ? 12 : 6,
+              vertical: 8,
+            ),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            backgroundColor: active ? p.secondaryContainer : p.raised,
+            foregroundColor: foreground,
+            animationDuration: connectionMotion(context),
+            shape: compact
+                ? RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(active ? 20 : 12),
+                  )
+                : segmentShape(context, index, items.length, active),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SvoiIcon(icon, size: 17, color: active ? foreground : p.muted),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (compact) {
+      return Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: [for (var i = 0; i < items.length; i++) choice(i)],
+      );
+    }
+    return Row(
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 3),
+          Expanded(flex: items.length == 3 && i == 0 ? 4 : 3, child: choice(i)),
+        ],
+      ],
     );
   }
 }

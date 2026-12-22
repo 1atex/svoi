@@ -48,19 +48,52 @@ class TelegramProxyPanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (expressive)
-                _ToolHeading(
-                  'tg-ws-proxy · Flowseal',
-                  Icons.telegram,
-                  action: Text(
-                    running ? 'Работает' : 'Остановлен',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
+                Row(
+                  children: [
+                    ExpressiveEmblem(
+                      size: 54,
+                      active: running,
                       color: running
-                          ? appColors(context).success
-                          : appColors(context).muted,
+                          ? appColors(context).secondaryAccent
+                          : appColors(context).accent,
+                      child: SvoiIcon(
+                        Icons.telegram,
+                        size: 26,
+                        color: running
+                            ? appColors(context).secondaryContainer
+                            : appColors(context).onAccent,
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'tg-ws-proxy · Flowseal',
+                            style: TextStyle(
+                              color: appColors(context).muted,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            running
+                                ? 'Работает'
+                                : installed
+                                ? 'Остановлен'
+                                : 'Прокси не установлен',
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700,
+                              color: running
+                                  ? appColors(context).secondaryAccent
+                                  : appColors(context).ink,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 )
               else
                 Row(
@@ -92,7 +125,7 @@ class TelegramProxyPanel extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Wrap(
-                spacing: 10,
+                spacing: expressive ? 5 : 10,
                 runSpacing: 8,
                 children: [
                   FilledButton.icon(

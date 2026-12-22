@@ -180,34 +180,57 @@ class _SubscriptionInfraState extends State<SubscriptionInfra>
     final label = TextStyle(color: p.muted, fontSize: 12);
     final colors = [
       p.accent,
-      p.success,
+      expressive ? p.secondaryAccent : p.success,
       Color.lerp(p.ink, p.muted, .4)!,
       p.muted,
     ];
     final protocols = mix.keys.toList()
       ..sort((a, b) => mix[b]!.compareTo(mix[a]!));
-    Widget metric(String title, int number) => Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$number',
-            style: TextStyle(
-              fontSize: narrow ? 19 : 24,
-              fontWeight: FontWeight.w600,
-              fontFeatures: const [FontFeature.tabularFigures()],
+    Widget metric(
+      String title,
+      int number, {
+      bool main = false,
+      bool last = false,
+    }) => Expanded(
+      child: Container(
+        padding: expressive
+            ? EdgeInsets.symmetric(vertical: 6, horizontal: narrow ? 5 : 12)
+            : null,
+        decoration: !expressive
+            ? null
+            : BoxDecoration(
+                color: main ? p.secondaryContainer : p.canvas,
+                borderRadius: BorderRadius.horizontal(
+                  left: Radius.circular(main ? 18 : 5),
+                  right: Radius.circular(last ? 18 : 5),
+                ),
+              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$number',
+                style: TextStyle(
+                  color: expressive && main ? p.secondaryAccent : p.ink,
+                  fontSize: narrow ? 19 : 24,
+                  fontWeight: expressive ? FontWeight.w700 : FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ),
-          ),
-          Tooltip(
-            message: title,
-            child: Text(
-              title,
-              style: label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            Tooltip(
+              message: title,
+              child: Text(
+                title,
+                style: label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     Widget cell(String text, int flex, {Color? color}) => Expanded(
@@ -235,16 +258,22 @@ class _SubscriptionInfraState extends State<SubscriptionInfra>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _LibraryPanel(
-                    padding: EdgeInsets.fromLTRB(narrow ? 8 : 16, 8, 4, 8),
+                  Padding(
+                    padding: expressive
+                        ? EdgeInsets.zero
+                        : EdgeInsets.fromLTRB(narrow ? 8 : 16, 8, 4, 8),
                     child: Row(
                       children: [
-                        metric('Записей', total),
+                        metric('Записей', total, main: true),
+                        if (expressive) const SizedBox(width: 3),
                         metric('Хостов', counts.length),
+                        if (expressive) const SizedBox(width: 3),
                         metric('Портов', ports.length),
+                        if (expressive) const SizedBox(width: 3),
                         metric(
                           narrow ? 'Повторы' : 'Хостов с повторами',
                           counts.values.where((n) => n > 1).length,
+                          last: true,
                         ),
                         IconButton(
                           tooltip: 'Перечитать локальные данные',
@@ -263,9 +292,27 @@ class _SubscriptionInfraState extends State<SubscriptionInfra>
                           for (final (i, k) in protocols.indexed)
                             Expanded(
                               flex: mix[k]!,
-                              child: Container(
-                                height: 6,
-                                color: colors[i % colors.length],
+                              child: AnimatedContainer(
+                                duration: connectionMotion(context),
+                                height: expressive ? 8 : 6,
+                                margin: EdgeInsets.only(
+                                  right: expressive && i < protocols.length - 1
+                                      ? 2
+                                      : 0,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(
+                                    expressive ? 5 : 0,
+                                  ),
+                                  color:
+                                      expressive &&
+                                          protocol.isNotEmpty &&
+                                          protocol != k
+                                      ? colors[i % colors.length].withValues(
+                                          alpha: .30,
+                                        )
+                                      : colors[i % colors.length],
+                                ),
                               ),
                             ),
                         ],
@@ -324,12 +371,15 @@ class _SubscriptionInfraState extends State<SubscriptionInfra>
                                   core == k,
                                 ),
                           side: expressive ? BorderSide.none : null,
+                          selectedColor: expressive
+                              ? p.secondaryContainer
+                              : null,
                           backgroundColor: expressive ? p.raised : null,
                           labelStyle: expressive
                               ? TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: core == k ? p.accent : p.ink,
+                                  color: core == k ? p.secondaryAccent : p.ink,
                                 )
                               : null,
                           showCheckmark: false,
@@ -435,9 +485,9 @@ class _SubscriptionInfraState extends State<SubscriptionInfra>
                       ].join('   ');
                       return Material(
                         color: expressive ? p.canvas : Colors.transparent,
-                        borderRadius: BorderRadius.circular(
-                          expressive ? 12 : 0,
-                        ),
+                        borderRadius: expressive
+                            ? _libraryRowShape(i, visible.length)
+                            : BorderRadius.zero,
                         clipBehavior: Clip.antiAlias,
                         child: InkWell(
                           onTap: () => showDialog<void>(

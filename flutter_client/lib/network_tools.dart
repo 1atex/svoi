@@ -316,6 +316,7 @@ class _DnsToolsState extends State<DnsTools> {
           runSpacing: 8,
           children: [
             FilledButton.icon(
+              style: expressive ? _toolAction(context, active: testing) : null,
               onPressed: testing
                   ? cancel
                   : disabled || candidates.isEmpty
@@ -370,7 +371,9 @@ class _DnsToolsState extends State<DnsTools> {
                       const SizedBox(height: 3)
                     else
                       const Divider(height: 26),
-                  Container(
+                  AnimatedContainer(
+                    duration: connectionMotion(context),
+                    curve: Curves.easeOutCubic,
                     padding: expressive
                         ? const EdgeInsets.symmetric(
                             vertical: 12,
@@ -381,7 +384,7 @@ class _DnsToolsState extends State<DnsTools> {
                         ? null
                         : BoxDecoration(
                             color: winner == candidate.key
-                                ? p.success.withValues(alpha: .09)
+                                ? p.secondaryContainer
                                 : Color.lerp(p.canvas, p.surface, .35),
                             borderRadius: BorderRadius.vertical(
                               top: Radius.circular(
@@ -435,7 +438,7 @@ class _DnsToolsState extends State<DnsTools> {
                           else if (result['success'] == 0)
                             Text(
                               'Нет ответов · 0 из 6',
-                              style: TextStyle(color: appColors(context).error),
+                              style: TextStyle(color: p.muted),
                             )
                           else
                             Text(
@@ -448,7 +451,10 @@ class _DnsToolsState extends State<DnsTools> {
                               child: Text(
                                 'Лучший результат этого теста',
                                 style: TextStyle(
-                                  color: appColors(context).accent,
+                                  fontWeight: FontWeight.w600,
+                                  color: expressive
+                                      ? p.secondaryAccent
+                                      : p.accent,
                                 ),
                               ),
                             ),
