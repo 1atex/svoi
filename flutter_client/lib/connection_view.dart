@@ -186,7 +186,7 @@ Future<void> showDiagnostics(
   SvoiController c,
 ) => showDialog<void>(
   context: context,
-  builder: (dialog) => AlertDialog(
+  builder: (dialog) => _SvoiDialog(
     title: const SheetTitle('Диагностика соединения', LucideIcons.activity),
     content: SizedBox(
       width: 540,
@@ -205,6 +205,7 @@ Future<void> showDiagnostics(
         builder: (context, _) {
           final view = ConnectionView(c), state = c.connection.value;
           final colors = appColors(context);
+          final fill = PanelFill.of(context);
           final target = view.running ? state['serverId'] : c.selected.value;
           final server = c.servers.value
               .where((v) => v.id == target)
@@ -243,35 +244,55 @@ Future<void> showDiagnostics(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    SvoiIcon(
-                      view.verified
-                          ? LucideIcons.shieldCheck
-                          : LucideIcons.shield,
-                      size: 20,
-                      color: view.verified ? colors.success : colors.muted,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        view.title,
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w600,
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: isExpressive(context)
+                        ? fill.surface(colors, active: view.running)
+                        : colors.canvas,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SvoiIcon(
+                        view.verified
+                            ? LucideIcons.shieldCheck
+                            : LucideIcons.shield,
+                        size: 24,
+                        color: view.running ? fill.tone(colors) : colors.accent,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              view.title,
+                              style: TextStyle(
+                                color: colors.ink,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            if (view.needsStatus || view.running) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                view.detail,
+                                style: TextStyle(
+                                  color: colors.muted,
+                                  height: 1.45,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                if (view.needsStatus || view.running) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    view.detail,
-                    style: TextStyle(color: colors.muted, height: 1.45),
+                    ],
                   ),
-                ],
-                const SizedBox(height: 16),
+                ),
+                const SizedBox(height: 6),
+
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,

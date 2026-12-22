@@ -515,7 +515,8 @@ class ServerPingButton extends StatelessWidget {
                     }
                     showDialog<void>(
                       context: context,
-                      builder: (dialog) => AlertDialog(
+                      builder: (dialog) => _SvoiDialog(
+                        scrollable: true,
                         title: SheetTitle(
                           result.failureLabel,
                           LucideIcons.activity,

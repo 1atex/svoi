@@ -152,7 +152,8 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
 
     final hasInput = input.text.trim().isNotEmpty;
     final isCode = input.text.trim().startsWith('SVOI1.');
-    return AlertDialog(
+    return _SvoiDialog(
+      showClose: true,
       scrollable: true,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const SheetTitle('Добавить подписку', LucideIcons.plus),

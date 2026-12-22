@@ -47,49 +47,66 @@ class _ConfigPaneState extends State<ConfigPane> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Wrap(
-          spacing: 8,
-          children: [
-            TextButton.icon(
-              onPressed: copy,
-              icon: SvoiIcon(
-                feedback == 'Скопировано'
-                    ? LucideIcons.check
-                    : LucideIcons.copy,
-                size: 16,
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final style = isExpressive(context)
+        ? TextButton.styleFrom(
+            backgroundColor: p.raised,
+            foregroundColor: p.ink,
+            iconColor: p.accent,
+            minimumSize: const Size(0, 34),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+          )
+        : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              TextButton.icon(
+                style: style,
+                onPressed: copy,
+                icon: SvoiIcon(
+                  feedback == 'Скопировано'
+                      ? LucideIcons.check
+                      : LucideIcons.copy,
+                  size: 16,
+                ),
+                label: Text(feedback ?? 'Копировать'),
               ),
-              label: Text(feedback ?? 'Копировать'),
-            ),
-            TextButton.icon(
-              onPressed: () =>
-                  widget.c.action(() => saveText(widget.name, widget.text)),
-              icon: const SvoiIcon(LucideIcons.download, size: 16),
-              label: const Text('Сохранить файл'),
-            ),
-          ],
-        ),
-      ),
-      Expanded(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: appColors(context).canvas,
-            border: Border.all(color: appColors(context).edge),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: SingleChildScrollView(
-            primary: false,
-            padding: const EdgeInsets.all(16),
-            child: _ConfigText(widget.text),
+              TextButton.icon(
+                style: style,
+                onPressed: () =>
+                    widget.c.action(() => saveText(widget.name, widget.text)),
+                icon: const SvoiIcon(LucideIcons.download, size: 16),
+                label: const Text('Сохранить файл'),
+              ),
+            ],
           ),
         ),
-      ),
-    ],
-  );
+        Expanded(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: appColors(context).canvas,
+              border: isExpressive(context) ? null : Border.all(color: p.edge),
+              borderRadius: BorderRadius.circular(
+                isExpressive(context) ? 18 : 10,
+              ),
+            ),
+            child: SingleChildScrollView(
+              primary: false,
+              padding: const EdgeInsets.all(16),
+              child: _ConfigText(widget.text),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _ConfigText extends StatelessWidget {
@@ -129,9 +146,13 @@ Future<bool> confirmAction(
 }) async =>
     await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => _SvoiDialog(
         scrollable: true,
-        title: SheetTitle(title, LucideIcons.circleAlert),
+        title: SheetTitle(
+          title,
+          LucideIcons.circleAlert,
+          destructive: destructive,
+        ),
         content: SizedBox(width: 440, child: Text(text)),
         actions: [
           TextButton(
@@ -170,7 +191,8 @@ Future<Map<String, String>?> editFields(
 
   return showDialog<Map<String, String>>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => _SvoiDialog(
+      showClose: true,
       title: SheetTitle(title, LucideIcons.slidersHorizontal),
       content: SizedBox(
         width: 520,
@@ -183,11 +205,8 @@ Future<Map<String, String>?> editFields(
               children: [
                 if (hint != null)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 20),
-                    child: Text(
-                      hint,
-                      style: TextStyle(color: appColors(context).muted),
-                    ),
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: _WindowNote(hint),
                   ),
                 for (final entry in labels.entries)
                   Padding(
@@ -382,272 +401,255 @@ Future<void> editSource(
   final protocols = counts.entries.toList()
     ..sort((a, b) => b.value.compareTo(a.value));
   final name = subscriptionDisplayName(source);
+  final remote = source['remote'] == true;
+  final tabs = [
+    (LucideIcons.layers, 'Обзор'),
+    if (owner) (LucideIcons.activity, 'Xray Connect'),
+    if (owner) (LucideIcons.globe, 'История IP'),
+    if (dev) (LucideIcons.network, 'Инфраструктура'),
+  ];
+  final updated = subscriptionUpdated(source);
   await showDialog<void>(
     context: context,
-    builder: (dialog) => DefaultTabController(
-      length: dev
-          ? 4
-          : owner
-          ? 3
-          : 1,
-      initialIndex: inspect && dev ? 3 : 0,
-      child: Dialog(
-        clipBehavior: Clip.antiAlias,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: dev ? 850 : 680,
-            maxHeight: dev ? 710 : 610,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 10, 8),
-                child: Row(
-                  children: [
-                    SurfaceIcon(
-                      source['remote'] == true
-                          ? LucideIcons.layers
-                          : LucideIcons.fileCode,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Tooltip(
-                            message: name,
-                            excludeFromSemantics: true,
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 19,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            [
-                              if (source['remote'] == true)
-                                source['host'] ?? 'Подписка'
-                              else
-                                'Импорт из файла',
-                              serverCount(entries.length),
-                            ].join('   ·   '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: appColors(context).muted,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Закрыть',
-                      onPressed: () => Navigator.pop(dialog),
-                      icon: const SvoiIcon(LucideIcons.x, size: 18),
-                    ),
-                  ],
+    builder: (dialog) {
+      final p = appColors(dialog);
+      final small = MediaQuery.sizeOf(dialog).width < 580;
+      final inset = _windowInset(dialog);
+      final overview = _SubscriptionOverview(
+        source: source,
+        protocols: protocols,
+        inset: inset,
+        actions: !owner
+            ? const []
+            : [
+                TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: p.error),
+                  icon: const SvoiIcon(LucideIcons.trash2, size: 16),
+                  label: const Text('Удалить'),
+                  onPressed: () async {
+                    Navigator.pop(dialog);
+                    if (!await confirmAction(
+                      context,
+                      'Удалить подписку?',
+                      '«${source['name']}» и все её серверы будут удалены из списка. Активное соединение сохранится до отключения.',
+                      action: 'Удалить',
+                      destructive: true,
+                    )) {
+                      return;
+                    }
+                    await c.mutateGroup(
+                      'subscriptions/${Uri.encodeComponent(source['id'])}',
+                      method: 'DELETE',
+                    );
+                  },
                 ),
-              ),
-              if (owner)
+                if (remote)
+                  OutlinedButton.icon(
+                    icon: const SvoiIcon(LucideIcons.download, size: 16),
+                    label: const Text('Сохранить оригинал'),
+                    onPressed: () async {
+                      await c.action(() async {
+                        final exported = await c.api.request(
+                          'subscription/export?id=${Uri.encodeComponent(source['id'])}',
+                        );
+                        await saveText(
+                          'svoi-subscription.txt',
+                          exported['text'] ?? jsonEncode(exported),
+                        );
+                      });
+                    },
+                  ),
+                FilledButton.icon(
+                  icon: const SvoiIcon(Icons.edit_outlined, size: 16),
+                  label: const Text('Изменить'),
+                  onPressed: () async {
+                    Navigator.pop(dialog);
+                    final fields = await editFields(
+                      context,
+                      'Настройки подписки',
+                      {
+                        'name': 'Название',
+                        if (source['remote'] == true)
+                          'url': 'Новая HTTPS-ссылка (необязательно)',
+                      },
+                      {'name': source['name']},
+                      hint: source['remote'] == true
+                          ? 'Оставьте ссылку пустой, чтобы сохранить текущую.'
+                          : null,
+                    );
+                    if (fields == null) return;
+                    await c.mutateGroup(
+                      'subscriptions/${Uri.encodeComponent(source['id'])}',
+                      body: fields,
+                    );
+                    if (c.message.value.isEmpty &&
+                        (fields['url']?.isNotEmpty ?? false)) {
+                      await c.refreshSource(source['id']);
+                    }
+                  },
+                ),
+              ],
+      );
+      return DefaultTabController(
+        length: tabs.length,
+        initialIndex: inspect && dev ? tabs.length - 1 : 0,
+        child: Dialog(
+          clipBehavior: Clip.antiAlias,
+          insetPadding: EdgeInsets.all(small ? 10 : 20),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: dev ? 850 : 720,
+              maxHeight: owner ? 656 : 510,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: TabBar(
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    labelColor: appColors(context).accent,
-                    indicatorColor: appColors(context).accent,
-                    tabs: [
-                      const Tab(text: 'Обзор'),
-                      if (owner) const Tab(text: 'Xray Connect'),
-                      if (owner) const Tab(text: 'История IP'),
-                      if (dev) const Tab(text: 'Инфраструктура'),
-                    ],
+                  padding: EdgeInsets.fromLTRB(
+                    inset,
+                    18,
+                    inset,
+                    owner ? 14 : 0,
+                  ),
+                  child: _WindowHeader(
+                    SheetTitle(
+                      name,
+                      remote ? LucideIcons.layers : LucideIcons.fileCode,
+                      subtitle: [
+                        remote
+                            ? source['host'] ?? 'Подписка'
+                            : 'Импорт из файла',
+                        serverCount(entries.length),
+                        if (updated.isNotEmpty) updated,
+                      ].join('   ·   '),
+                    ),
                   ),
                 ),
-              Expanded(
-                child: TabBarView(
+                if (owner)
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: inset),
+                    child: _WindowTabs(tabs, scrollable: small),
+                  ),
+                Expanded(
+                  child: owner
+                      ? TabBarView(
+                          children: [
+                            overview,
+                            SubscriptionTools(
+                              c: c,
+                              source: source,
+                              history: false,
+                            ),
+                            SubscriptionTools(
+                              c: c,
+                              source: source,
+                              history: true,
+                            ),
+                            if (dev) SubscriptionInfra(c: c, source: source),
+                          ],
+                        )
+                      : overview,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+class _SubscriptionOverview extends StatelessWidget {
+  const _SubscriptionOverview({
+    required this.source,
+    required this.inset,
+    required this.protocols,
+    required this.actions,
+  });
+  final Map<String, dynamic> source;
+  final List<MapEntry<String, int>> protocols;
+  final List<Widget> actions;
+  final double inset;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final warnings = source['report']?['warnings'] as List? ?? const [];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(inset, 16, inset, 18),
+            children: [
+              SubscriptionDetails(source: source),
+              for (final warning in warnings)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _WindowNote(
+                    warning.toString(),
+                    icon: LucideIcons.circleAlert,
+                    warning: true,
+                  ),
+                ),
+              if (protocols.isEmpty)
+                const _WindowNote('Нет серверов для выбранного ядра')
+              else
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 6,
+                  runSpacing: 6,
                   children: [
-                    ListView(
-                      padding: const EdgeInsets.all(20),
-                      children: [
-                        if (protocols.isNotEmpty) ...[
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              for (final entry in protocols)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: appColors(context).canvas,
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: Text.rich(
-                                    TextSpan(
-                                      children: [
-                                        TextSpan(
-                                          text: entry.key,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                        TextSpan(
-                                          text: '  ${entry.value}',
-                                          style: TextStyle(
-                                            color: appColors(context).accent,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    style: const TextStyle(fontSize: 13),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ] else
-                          Text(
-                            'Нет серверов для выбранного ядра',
-                            style: TextStyle(color: appColors(context).muted),
-                          ),
-                        if (subscriptionUpdated(source).isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Text(
-                              subscriptionUpdated(source),
-                              style: TextStyle(
-                                color: appColors(context).muted,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        SubscriptionDetails(source: source),
-                        for (final warning
-                            in source['report']?['warnings'] ?? [])
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: Text(
-                              warning.toString(),
-                              style: TextStyle(
-                                color: appColors(context).accent,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 18),
-                        if (owner)
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: () async {
-                                  Navigator.pop(dialog);
-                                  final fields = await editFields(
-                                    context,
-                                    'Настройки подписки',
-                                    {
-                                      'name': 'Название',
-                                      if (source['remote'] == true) 'url': 'Новая HTTPS-ссылка (необязательно)',
-                                    },
-                                    {'name': source['name']},
-                                    hint: 'Пустая ссылка сохраняет текущую. Изменения URL применятся после обновления подписки.',
-                                  );
-                                  if (fields == null) return;
-                                  await c.mutateGroup(
-                                    'subscriptions/${Uri.encodeComponent(source['id'])}',
-                                    body: fields,
-                                  );
-                                  if (c.message.value.isEmpty &&
-                                      (fields['url']?.isNotEmpty ?? false)) {
-                                    await c.refreshSource(source['id']);
-                                  }
-                                },
-                                icon: const SvoiIcon(
-                                  Icons.edit_outlined,
-                                  size: 16,
-                                ),
-                                label: const Text('Изменить'),
-                              ),
-                              if (source['remote'] == true)
-                                OutlinedButton.icon(
-                                  onPressed: () async {
-                                    await c.action(() async {
-                                      final exported = await c.api.request(
-                                        'subscription/export?id=${Uri.encodeComponent(source['id'])}',
-                                      );
-                                      await saveText(
-                                        'svoi-subscription.txt',
-                                        exported['text'] ??
-                                            jsonEncode(exported),
-                                      );
-                                    });
-                                  },
-                                  icon: const SvoiIcon(
-                                    LucideIcons.download,
-                                    size: 16,
-                                  ),
-                                  label: const Text('Сохранить оригинал'),
-                                ),
-                              TextButton.icon(
-                                style: TextButton.styleFrom(
-                                  foregroundColor: appColors(context).error,
-                                ),
-                                icon: const SvoiIcon(
-                                  LucideIcons.trash2,
-                                  size: 16,
-                                ),
-                                onPressed: () async {
-                                  Navigator.pop(dialog);
-                                  if (!await confirmAction(
-                                    context,
-                                    'Удалить подписку?',
-                                    '«${source['name']}» и все её серверы будут удалены из списка. Активное соединение сохранится до отключения.',
-                                    action: 'Удалить',
-                                    destructive: true,
-                                  )) {
-                                    return;
-                                  }
-                                  await c.mutateGroup(
-                                    'subscriptions/${Uri.encodeComponent(source['id'])}',
-                                    method: 'DELETE',
-                                  );
-                                },
-                                label: Text(
-                                  'Удалить',
-                                  style: TextStyle(
-                                    color: appColors(context).error,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Text(
+                        'Протоколы',
+                        style: TextStyle(color: p.muted, fontSize: 13),
+                      ),
                     ),
-                    if (owner)
-                      SubscriptionTools(c: c, source: source, history: false),
-                    if (owner)
-                      SubscriptionTools(c: c, source: source, history: true),
-                    if (dev) SubscriptionInfra(c: c, source: source),
+                    for (final entry in protocols)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.raised,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text.rich(
+                          TextSpan(
+                            children: [
+                              TextSpan(text: entry.key),
+                              TextSpan(
+                                text: '  ${entry.value}',
+                                style: TextStyle(
+                                  color: p.accent,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                          style: TextStyle(
+                            color: p.ink,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
-              ),
             ],
           ),
         ),
-      ),
-    ),
-  );
+        if (actions.isNotEmpty)
+          _WindowActions(
+            leading: actions.first,
+            actions: actions.skip(1).toList(),
+          ),
+      ],
+    );
+  }
 }
 
 Future<void> receivePreview(
@@ -664,7 +666,7 @@ Future<void> receivePreview(
     if (!context.mounted) return;
     final choice = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => _SvoiDialog(
         title: SheetTitle('Получить «${data['name']}»', LucideIcons.fileInput),
         content: SizedBox(
           width: 520,
@@ -682,7 +684,7 @@ Future<void> receivePreview(
                     '• ${source['name']} · ${source['remote'] == true ? 'загрузится с ${source['host']}' : 'из файла'}',
                   ),
                 const SizedBox(height: 16),
-                const Text(
+                const _WindowNote(
                   'Будут перенесены параметры профиля и ссылки подписок. Подписки загрузятся на этом ПК. Текущее VPN-соединение будет остановлено.',
                 ),
               ],
@@ -820,7 +822,7 @@ class ProfilePage extends StatelessWidget {
                               if (!context.mounted) return;
                               await showDialog<void>(
                                 context: context,
-                                builder: (context) => AlertDialog(
+                                builder: (context) => _SvoiDialog(
                                   scrollable: true,
                                   title: const SheetTitle(
                                     'Поделиться профилем',

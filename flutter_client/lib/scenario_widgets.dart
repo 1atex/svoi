@@ -10,7 +10,8 @@ Future<void> saveScenarioDialog(BuildContext context, SvoiController c) async {
   await showDialog<void>(
     context: context,
     builder: (dialog) => StatefulBuilder(
-      builder: (context, setLocal) => AlertDialog(
+      builder: (context, setLocal) => _SvoiDialog(
+        showClose: true,
         title: const SheetTitle('Сохранить сценарий', LucideIcons.layers),
         content: SizedBox(
           width: 420,

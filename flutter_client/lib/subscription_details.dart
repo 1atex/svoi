@@ -20,13 +20,13 @@ String subscriptionBytes(num bytes) {
   return '${value.toStringAsFixed(unit == 0 ? 0 : 1)} ${units[unit]}';
 }
 
-String subscriptionTraffic(Map<String, dynamic> m) {
+String subscriptionTraffic(Map<String, dynamic> m, {bool compact = false}) {
   final up = m['upload'] as num?, down = m['download'] as num?;
   final total = m['total'] as num?;
   if (up == null && down == null && total == null) return '';
   final used = up == null && down == null
       ? 'Расход не указан'
-      : 'Использовано ${subscriptionBytes((up ?? 0) + (down ?? 0))}';
+      : '${compact ? '' : 'Использовано '}${subscriptionBytes((up ?? 0) + (down ?? 0))}';
   if (total != null && total > 0) {
     return up == null && down == null
         ? 'Лимит ${subscriptionBytes(total)}'
@@ -67,6 +67,16 @@ class SubscriptionLink extends StatelessWidget {
     return Tooltip(
       message: uri.toString(),
       child: TextButton.icon(
+        style: isExpressive(context)
+            ? TextButton.styleFrom(
+                visualDensity: VisualDensity.standard,
+                minimumSize: const Size(0, 34),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: appColors(context).ink,
+                backgroundColor: appColors(context).raised,
+                iconColor: appColors(context).accent,
+              )
+            : null,
         onPressed: () async {
           try {
             await windowChannel.invokeMethod<void>(
@@ -436,7 +446,8 @@ class SubscriptionHeader extends StatelessWidget {
                           tooltip: 'Что делать с обновлением подписки',
                           onPressed: () => showDialog<void>(
                             context: context,
-                            builder: (dialog) => AlertDialog(
+                            builder: (dialog) => _SvoiDialog(
+                              scrollable: true,
                               title: const SheetTitle(
                                 'Обновление подписки',
                                 LucideIcons.refreshCw,
@@ -725,228 +736,277 @@ class SubscriptionDetails extends StatelessWidget {
     final m = subscriptionMetadata(source);
     if (m.isEmpty) return const SizedBox.shrink();
     final p = appColors(context), expressive = isExpressive(context);
-    final traffic = subscriptionTraffic(m), expiry = subscriptionExpiry(m);
+    final traffic = subscriptionTraffic(m, compact: true),
+        expiry = subscriptionExpiry(m);
     final total = m['total'] as num?;
     final hasUsage = m['upload'] != null || m['download'] != null;
     final used = (m['upload'] as num? ?? 0) + (m['download'] as num? ?? 0);
     final hints = Map<String, dynamic>.from(m['hints'] as Map? ?? const {});
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 12),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: appColors(context).canvas,
-            borderRadius: BorderRadius.circular(expressive ? 20 : 12),
-            border: expressive ? null : Border.all(color: p.edge),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  if (expressive) ...[
-                    SvoiIcon(
-                      LucideIcons.gauge,
-                      size: 18,
-                      color: p.secondaryAccent,
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  const Expanded(
-                    child: Text(
-                      'Данные провайдера',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  if (expressive && total != null && total > 0 && hasUsage)
-                    Text(
-                      '${(100 * used / total).clamp(0, 100).toStringAsFixed(0)}%',
-                      style: TextStyle(
-                        color: used >= total
-                            ? p.error
-                            : used >= total * .9
-                            ? p.accent
-                            : p.secondaryAccent,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                ],
-              ),
-              if (m['title'] != null) Text(m['title'].toString()),
-              if (traffic.isNotEmpty) ...[
-                SizedBox(height: expressive ? 8 : 14),
-                Text(
-                  traffic,
-                  style: TextStyle(
-                    color: appColors(context).ink,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-              if (total != null && total > 0 && hasUsage) ...[
-                const SizedBox(height: 10),
-                _QuotaProgress(used: used, total: total),
-                const SizedBox(height: 8),
-                Text(
-                  used >= total
-                      ? 'Лимит трафика исчерпан'
-                      : 'Осталось ${subscriptionBytes(total - used)}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: used >= total
-                        ? appColors(context).error
-                        : appColors(context).muted,
-                  ),
-                ),
-              ],
-              if (expiry.isNotEmpty || m['updateHours'] != null) ...[
-                const Divider(height: 26),
-                Wrap(
-                  spacing: 18,
-                  runSpacing: 8,
+    final title = m['title']?.toString().trim() ?? '';
+    final hasTitle =
+        title.isNotEmpty && title != subscriptionDisplayName(source);
+    final hours = m['updateHours'];
+    final links = <Widget>[
+      for (final (label, key) in [
+        ('Поддержка', 'supportUrl'),
+        ('Личный кабинет', 'webUrl'),
+        (m['infoButtonText']?.toString() ?? 'Подробнее', 'infoUrl'),
+        ('Продлить', 'renewUrl'),
+      ])
+        if (m[key] is String && subscriptionLink(m[key]) != null)
+          SubscriptionLink(label: label, url: m[key]),
+    ];
+    final stats = <Widget>[
+      if (traffic.isNotEmpty)
+        _SubscriptionStat(
+          icon: LucideIcons.gauge,
+          label: 'Трафик',
+          primary: true,
+          value: traffic,
+          footer: total != null && total > 0 && hasUsage
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (expiry.isNotEmpty)
-                      Text(
-                        expiry,
-                        style: !expressive
-                            ? null
-                            : TextStyle(
-                                color: expiry.startsWith('Истекла')
-                                    ? p.error
-                                    : p.ink,
-                                fontWeight: FontWeight.w600,
+                    _QuotaProgress(used: used, total: total),
+                    const SizedBox(height: 6),
+                    Text(
+                      used >= total
+                          ? 'Лимит трафика исчерпан'
+                          : 'Осталось ${subscriptionBytes(total - used)}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: used >= total ? p.error : p.muted,
+                      ),
+                    ),
+                  ],
+                )
+              : null,
+        ),
+      if (expiry.isNotEmpty)
+        _SubscriptionStat(
+          icon: LucideIcons.calendarDays,
+          label: 'Срок действия',
+          value: expiry,
+          error: expiry.startsWith('Истекла'),
+        ),
+      if (hours != null)
+        _SubscriptionStat(
+          icon: LucideIcons.refreshCw,
+          label: 'Обновление',
+          value: hours == 1 ? 'Каждый час' : 'Раз в $hours ч',
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (stats.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final stack =
+                    box.maxWidth <
+                    stats.length *
+                        205 *
+                        MediaQuery.textScalerOf(context).scale(14) /
+                        14;
+                if (stack) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 4,
+                    children: stats,
+                  );
+                }
+                return IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 6,
+                    children: [for (final stat in stats) Expanded(child: stat)],
+                  ),
+                );
+              },
+            ),
+          ),
+        if (hasTitle ||
+            m['announcement'] != null ||
+            m['infoText'] != null ||
+            links.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _LibraryPanel(
+              child: Padding(
+                padding: EdgeInsets.all(expressive ? 16 : 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 10,
+                  children: [
+                    if (hasTitle ||
+                        m['announcement'] != null ||
+                        m['infoText'] != null)
+                      Row(
+                        children: [
+                          SvoiIcon(
+                            LucideIcons.messageSquare,
+                            size: 16,
+                            color: p.accent,
+                          ),
+                          const SizedBox(width: 9),
+                          Expanded(
+                            child: Text(
+                              hasTitle ? title : 'Сообщение провайдера',
+                              style: TextStyle(
+                                color: p.muted,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
                               ),
+                            ),
+                          ),
+                        ],
                       ),
-                    if (m['updateHours'] != null)
-                      Text(
-                        'Интервал обновления · ${m['updateHours']} ч',
-                        style: TextStyle(color: appColors(context).muted),
-                      ),
+                    for (final key in ['announcement', 'infoText'])
+                      if (m[key] != null)
+                        SelectableText(
+                          m[key].toString(),
+                          style: TextStyle(
+                            color: p.ink,
+                            fontSize: 14,
+                            height: 1.45,
+                          ),
+                        ),
+                    if (links.isNotEmpty)
+                      Wrap(spacing: 8, runSpacing: 6, children: links),
                   ],
                 ),
-              ],
-            ],
-          ),
-        ),
-        if (m['announcement'] != null) ...[
-          const SizedBox(height: 12),
-          if (expressive)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: SvoiIcon(
-                    LucideIcons.messageSquare,
-                    size: 16,
-                    color: p.secondaryAccent,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Сообщение провайдера',
-                        style: TextStyle(fontSize: 12, color: p.muted),
-                      ),
-                      const SizedBox(height: 3),
-                      SelectableText(m['announcement'].toString()),
-                    ],
-                  ),
-                ),
-              ],
-            )
-          else ...[
-            Text(
-              'Сообщение провайдера',
-              style: TextStyle(fontSize: 12, color: appColors(context).muted),
-            ),
-            SelectableText(m['announcement'].toString()),
-          ],
-        ],
-        if (m['infoText'] != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(m['infoText'].toString()),
-          ),
-        Wrap(
-          spacing: 8,
-          children: [
-            if (m['supportUrl'] != null)
-              SubscriptionLink(label: 'Поддержка', url: m['supportUrl']),
-            if (m['webUrl'] != null)
-              SubscriptionLink(label: 'Личный кабинет', url: m['webUrl']),
-            if (m['infoUrl'] != null)
-              SubscriptionLink(
-                label: m['infoButtonText'] ?? 'Подробнее',
-                url: m['infoUrl'],
               ),
-            if (m['renewUrl'] != null)
-              SubscriptionLink(label: 'Продлить', url: m['renewUrl']),
-          ],
-        ),
-        if (m['routingStatus'] != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Маршрутизация Happ не применена',
-            style: TextStyle(
-              color: appColors(context).accent,
-              fontWeight: FontWeight.w600,
             ),
           ),
+        if (m['routingStatus'] != null) ...[
+          const Text(
+            'Маршрутизация Happ не применена',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
           Text(
             'Этот заголовок — отдельный профиль Happ. Правила внутри полных конфигураций Xray сохраняются. Конвертация профиля Happ пока не поддерживается.',
-            style: TextStyle(fontSize: 12, color: appColors(context).muted),
+            style: TextStyle(fontSize: 12, color: p.muted),
           ),
           if (m['routing'] != null)
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
               title: const Text(
                 'Посмотреть профиль Happ',
-                style: TextStyle(fontSize: 12),
+                style: TextStyle(fontSize: 13),
               ),
               children: [
                 SelectableText(
                   const JsonEncoder.withIndent('  ').convert(m['routing']),
-                  style: const TextStyle(fontSize: 11),
+                  style: const TextStyle(fontSize: 12, fontFamily: 'Consolas'),
                 ),
               ],
             ),
+          const SizedBox(height: 12),
         ],
         if (hints.isNotEmpty)
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text(
-              'Параметры провайдера',
-              style: TextStyle(fontSize: 12),
-            ),
-            children: [
-              Text(
-                'Адрес проверки используется, если это включено в настройках задержки. Остальные подсказки не меняют настройки HWID или интерфейса.',
-                style: TextStyle(fontSize: 12, color: appColors(context).muted),
-              ),
-              const SizedBox(height: 8),
-              for (final entry in hints.entries)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: SelectableText(
-                    '${entry.key}: ${entry.value}',
-                    style: const TextStyle(fontSize: 11),
-                  ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _LibraryPanel(
+              child: ExpansionTile(
+                dense: true,
+                tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                shape: const Border(),
+                collapsedShape: const Border(),
+                leading: SvoiIcon(
+                  LucideIcons.slidersHorizontal,
+                  size: 16,
+                  color: p.muted,
                 ),
-            ],
+                title: const Text(
+                  'Параметры провайдера',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+                ),
+                expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Адрес проверки используется, если это включено в настройках задержки. Остальные подсказки не меняют настройки HWID или интерфейса.',
+                    style: TextStyle(fontSize: 12, color: p.muted),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final entry in hints.entries)
+                    SelectableText(
+                      '${entry.key}: ${entry.value}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.6,
+                        fontFamily: 'Consolas',
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
       ],
+    );
+  }
+}
+
+class _SubscriptionStat extends StatelessWidget {
+  const _SubscriptionStat({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.primary = false,
+    this.error = false,
+    this.footer,
+  });
+  final IconData icon;
+  final String label, value;
+  final bool primary, error;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final accent = primary && isExpressive(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: accent ? p.tonalSurface : p.canvas,
+        borderRadius: BorderRadius.circular(isExpressive(context) ? 18 : 12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            Row(
+              children: [
+                SvoiIcon(icon, size: 16, color: accent ? p.accent : p.muted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(fontSize: 13, color: p.muted),
+                  ),
+                ),
+              ],
+            ),
+            Text(
+              value,
+              style: TextStyle(
+                color: error ? p.error : p.ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                height: 1.25,
+                letterSpacing: -.2,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            ?footer,
+          ],
+        ),
+      ),
     );
   }
 }

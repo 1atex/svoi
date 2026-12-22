@@ -226,7 +226,7 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
           ? SvoiColors.light
           : SvoiColors.forAppearance(choice);
       return Theme(
-        data: svoiTheme(palette: p),
+        data: svoiTheme(palette: p, expressive: widget.appearance.expressive),
         child: Builder(
           builder: (context) => PopScope(
             canPop: false,
@@ -260,17 +260,17 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                         padding: const EdgeInsets.fromLTRB(24, 14, 12, 0),
                         child: Row(
                           children: [
-                            SvoiIcon(
-                              Icons.tune_rounded,
-                              color: p.accent,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 10),
+                            if (MediaQuery.sizeOf(context).width >= 460) ...[
+                              const SurfaceIcon(Icons.tune_rounded, size: 20),
+                              const SizedBox(width: 10),
+                            ],
                             Expanded(
                               child: Text(
                                 widget.firstInstall
                                     ? 'Добро пожаловать в SVOI'
                                     : 'SVOI обновлён · ${widget.version}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(fontSize: 12, color: p.muted),
                               ),
                             ),
@@ -278,10 +278,10 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                               '${_step + 1} / 2',
                               style: TextStyle(fontSize: 12, color: p.muted),
                             ),
-                            IconButton(
+                            const SizedBox(width: 12),
+                            _WindowClose(
                               tooltip: 'Пропустить знакомство',
                               onPressed: () => _close(false),
-                              icon: const SvoiIcon(Icons.close, size: 19),
                             ),
                           ],
                         ),

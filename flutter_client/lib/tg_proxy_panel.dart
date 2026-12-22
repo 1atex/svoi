@@ -1,7 +1,12 @@
 part of 'main.dart';
 
 class TelegramProxyPanel extends StatelessWidget {
-  const TelegramProxyPanel({super.key, required this.c});
+  const TelegramProxyPanel({
+    super.key,
+    required this.c,
+    this.showHeading = true,
+  });
+  final bool showHeading;
   final SvoiController c;
 
   Future<void> openTelegram(BuildContext context, String link) async {
@@ -11,7 +16,8 @@ class TelegramProxyPanel extends StatelessWidget {
       if (!context.mounted) return;
       await showDialog<void>(
         context: context,
-        builder: (dialog) => AlertDialog(
+        builder: (dialog) => _SvoiDialog(
+          scrollable: true,
           title: const SheetTitle('Откройте Telegram Desktop', Icons.telegram),
           content: const Text(
             'Установите Telegram Desktop или скопируйте ссылку и откройте её в Telegram. Подтвердите подключение к прокси в появившемся окне.',
@@ -34,6 +40,7 @@ class TelegramProxyPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Section(
     'Telegram',
+    showHeading: showHeading,
     children: [
       RemotePanel(
         c: c,
@@ -224,7 +231,7 @@ class TelegramProxyPanel extends StatelessWidget {
                                   }
                                 }
 
-                                return AlertDialog(
+                                return _SvoiDialog(
                                   scrollable: true,
                                   title: const SheetTitle(
                                     'Порт Telegram-прокси',
@@ -282,24 +289,17 @@ class TelegramProxyPanel extends StatelessWidget {
                   TextButton(
                     onPressed: () => showDialog<void>(
                       context: context,
-                      builder: (dialog) => AlertDialog(
+                      builder: (dialog) => _SvoiDialog(
                         title: const SheetTitle(
                           'Журнал Telegram-прокси',
                           LucideIcons.scrollText,
                         ),
                         content: SizedBox(
                           width: 650,
-                          child: SingleChildScrollView(
-                            child: SelectableText(
-                              (data['logs'] as List? ?? []).isEmpty
-                                  ? 'Журнал пока пуст.'
-                                  : (data['logs'] as List).join('\n'),
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontFamily: 'Consolas',
-                                height: 1.55,
-                              ),
-                            ),
+                          child: _WindowTextPanel(
+                            (data['logs'] as List? ?? []).isEmpty
+                                ? 'Журнал пока пуст.'
+                                : (data['logs'] as List).join('\n'),
                           ),
                         ),
                         actions: [

@@ -1,73 +1,5 @@
 part of 'main.dart';
 
-class SheetTitle extends StatelessWidget {
-  const SheetTitle(this.title, this.icon, {super.key});
-  final String title;
-  final IconData icon;
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      SurfaceIcon(icon, size: 21),
-      const SizedBox(width: 12),
-      Flexible(
-        child: Text(title, style: Theme.of(context).dialogTheme.titleTextStyle),
-      ),
-    ],
-  );
-}
-
-Future<void> showDesktopSheet(
-  BuildContext context,
-  String title,
-  Widget child, {
-  double width = 780,
-  IconData? icon,
-}) => showDialog<void>(
-  context: context,
-  builder: (dialog) => Dialog(
-    clipBehavior: Clip.antiAlias,
-    backgroundColor: appColors(dialog).canvas,
-    child: SizedBox(
-      width: width,
-      height: MediaQuery.sizeOf(dialog).height * .87,
-      child: Column(
-        children: [
-          ColoredBox(
-            color: appColors(dialog).surface,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 10, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: SheetTitle(
-                      title,
-                      icon ??
-                          switch (child) {
-                            ProfilePage _ => LucideIcons.users,
-                            ScenarioManager _ => LucideIcons.layers,
-                            RoutingPage _ => LucideIcons.network,
-                            DnsTools _ => Icons.dns_outlined,
-                            _ => LucideIcons.slidersHorizontal,
-                          },
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Закрыть',
-                    onPressed: () => Navigator.pop(dialog),
-                    icon: const SvoiIcon(LucideIcons.x, size: 18),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const Divider(),
-          Expanded(child: child),
-        ],
-      ),
-    ),
-  ),
-);
-
 class DesktopWorkspace extends StatelessWidget {
   const DesktopWorkspace({super.key, required this.c, this.searchFocus});
   final FocusNode? searchFocus;
@@ -1483,13 +1415,19 @@ class _ImportSplitButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = appColors(context);
     final enabled = !c.busy.value;
+    const height = 46.0;
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         FilledButton.icon(
+          key: const ValueKey('import-main'),
           style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 46),
+            minimumSize: const Size(0, height),
+            visualDensity: VisualDensity.standard,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            disabledBackgroundColor: p.surface,
+            disabledForegroundColor: p.muted,
             padding: EdgeInsets.only(left: largeText ? 12 : 18, right: 16),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.horizontal(
@@ -1514,6 +1452,10 @@ class _ImportSplitButton extends StatelessWidget {
             key: const ValueKey('import-shortcuts'),
             tooltip: 'Другие способы добавления',
             enabled: enabled,
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(5),
+              right: Radius.circular(25),
+            ),
             position: PopupMenuPosition.under,
             offset: const Offset(0, 5),
             onSelected: (source) => importDialog(context, c, source: source),
@@ -1536,7 +1478,7 @@ class _ImportSplitButton extends StatelessWidget {
             ],
             child: Ink(
               width: 44,
-              height: 46,
+              height: height,
               decoration: BoxDecoration(
                 color: enabled ? p.raised : p.surface,
                 borderRadius: const BorderRadius.horizontal(

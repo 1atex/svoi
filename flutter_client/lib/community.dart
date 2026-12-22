@@ -28,7 +28,8 @@ class _CommunityButtonState extends State<CommunityButton> {
 
   Future<void> _showFailure(bool missing) => showDialog<void>(
     context: context,
-    builder: (dialog) => AlertDialog(
+    builder: (dialog) => _SvoiDialog(
+      scrollable: true,
       title: const SheetTitle('Не удалось открыть Telegram', Icons.telegram),
       content: Column(
         mainAxisSize: MainAxisSize.min,

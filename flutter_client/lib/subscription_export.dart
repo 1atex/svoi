@@ -44,7 +44,8 @@ class _SubscriptionExportState extends State<SubscriptionExport> {
     ];
     final skipped = candidates.length - compatible.length;
     final selected = compatible.where((id) => !excluded.contains(id)).toList();
-    return AlertDialog(
+    return _SvoiDialog(
+      showClose: true,
       scrollable: true,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const SheetTitle('Экспорт узлов', LucideIcons.download),

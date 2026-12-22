@@ -185,7 +185,7 @@ class WarpPage extends StatelessWidget {
                       : () async {
                           final accepted = await showDialog<bool>(
                             context: context,
-                            builder: (dialog) => AlertDialog(
+                            builder: (dialog) => _SvoiDialog(
                               scrollable: true,
                               title: const SheetTitle(
                                 'Первый запуск WARP',

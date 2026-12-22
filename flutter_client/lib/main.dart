@@ -28,6 +28,7 @@ part 'night_island.dart';
 part 'core_picker.dart';
 part 'update_banner.dart';
 part 'design.dart';
+part 'dialogs.dart';
 part 'expressive.dart';
 part 'overview.dart';
 part 'desktop_workspace.dart';
@@ -382,7 +383,8 @@ class _SvoiShellState extends State<SvoiShell> {
       if (!mounted) return 'cancel';
       return await showDialog<String>(
             context: context,
-            builder: (context) => AlertDialog(
+            builder: (context) => _SvoiDialog(
+              scrollable: true,
               title: const SheetTitle(
                 'Приостановить zapret?',
                 LucideIcons.shield,
@@ -614,7 +616,7 @@ Future<void> showConfig(
   if (!context.mounted) return;
   await showDialog(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => _SvoiDialog(
       title: Row(
         children: [
           CountryMark(country: server.country),
@@ -681,12 +683,10 @@ Future<void> showConfig(
                       ],
                     ),
                   ),
-                  const TabBar(
-                    tabs: [
-                      Tab(text: 'Для подключения'),
-                      Tab(text: 'Исходная'),
-                    ],
-                  ),
+                  const _WindowTabs([
+                    (LucideIcons.fileCode, 'Для подключения'),
+                    (LucideIcons.layers, 'Исходная'),
+                  ]),
                   Expanded(
                     child: TabBarView(
                       children: [
@@ -732,7 +732,8 @@ Future<void> showProfileNodes(
 ) async {
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (dialog) => AlertDialog(
+    builder: (dialog) => _SvoiDialog(
+      scrollable: true,
       title: const SheetTitle('Отдельные узлы из профиля', LucideIcons.layers),
       content: const SizedBox(
         width: 460,
@@ -761,7 +762,7 @@ Future<void> showLogs(BuildContext context, SvoiController c) async {
   if (!context.mounted) return;
   await showDialog(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => _SvoiDialog(
       title: const SheetTitle('Журнал ядра', LucideIcons.scrollText),
       content: SizedBox(
         width: 760,
@@ -789,24 +790,7 @@ Future<void> showLogs(BuildContext context, SvoiController c) async {
                     ],
                   ),
                 )
-              : Container(
-                  alignment: Alignment.topLeft,
-                  decoration: BoxDecoration(
-                    color: appColors(context).canvas,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: SelectableText(
-                      (snapshot.data!['logs'] as List).join('\n'),
-                      style: const TextStyle(
-                        fontFamily: 'Consolas',
-                        fontSize: 13,
-                        height: 1.55,
-                      ),
-                    ),
-                  ),
-                ),
+              : _WindowTextPanel((snapshot.data!['logs'] as List).join('\n')),
         ),
       ),
       actions: [

@@ -120,18 +120,18 @@ class _ZapretPageState extends State<ZapretPage> {
                   OutlinedButton.icon(
                     onPressed: () => showDialog<void>(
                       context: context,
-                      builder: (dialog) => AlertDialog(
-                        backgroundColor: appColors(dialog).canvas,
-                        contentPadding: const EdgeInsets.fromLTRB(
-                          20,
-                          20,
-                          20,
-                          0,
+                      builder: (dialog) => _SvoiDialog(
+                        title: const SheetTitle(
+                          'Telegram-прокси',
+                          Icons.telegram,
                         ),
                         content: SizedBox(
                           width: 680,
                           child: SingleChildScrollView(
-                            child: TelegramProxyPanel(c: widget.c),
+                            child: TelegramProxyPanel(
+                              c: widget.c,
+                              showHeading: false,
+                            ),
                           ),
                         ),
                         actions: [
@@ -1198,12 +1198,21 @@ class _ZapretPageState extends State<ZapretPage> {
                       ),
                       onTap: () => showDialog<void>(
                         context: context,
-                        builder: (dialog) => AlertDialog(
+                        builder: (dialog) => _SvoiDialog(
                           title: SheetTitle(title, LucideIcons.activity),
-                          content: SingleChildScrollView(
-                            child: SelectableText(
-                              '${r['strategy'] ?? ''}\n${r['check'] ?? ''}\n${r['state'] ?? ''}\n\n${r['detail'] ?? ''}',
-                              style: const TextStyle(fontSize: 13, height: 1.6),
+                          content: SizedBox(
+                            width: 480,
+                            child: _WindowTextPanel(
+                              [
+                                for (final key in [
+                                  'strategy',
+                                  'check',
+                                  'state',
+                                ])
+                                  if (r[key] != null) r[key],
+                                if (r['detail'] != null) '\n${r['detail']}',
+                              ].join('\n'),
+                              monospace: false,
                             ),
                           ),
                           actions: [

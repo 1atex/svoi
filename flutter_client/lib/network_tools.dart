@@ -13,7 +13,8 @@ Future<void> showTCPCheck(
   );
   await showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => _SvoiDialog(
+      scrollable: true,
       title: SheetTitle(
         'Доступность · ${server.country.title}',
         LucideIcons.activity,

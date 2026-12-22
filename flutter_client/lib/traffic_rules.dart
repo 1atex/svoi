@@ -14,11 +14,12 @@ Future<void> showTrafficRules(
           initialIndex: tab,
           child: Column(
             children: [
-              const TabBar(
-                tabs: [
-                  Tab(text: 'Приложения'),
-                  Tab(text: 'Сайты напрямую'),
-                ],
+              const Padding(
+                padding: EdgeInsets.fromLTRB(18, 12, 18, 0),
+                child: _WindowTabs([
+                  (LucideIcons.appWindow, 'Приложения'),
+                  (LucideIcons.globe, 'Сайты напрямую'),
+                ]),
               ),
               Expanded(
                 child: TabBarView(

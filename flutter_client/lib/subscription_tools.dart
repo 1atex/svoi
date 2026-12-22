@@ -327,212 +327,231 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
             if ((data['duplicates'] ?? 0) > 0)
               'Повторов · ${data['duplicates']}.',
           ].join(' ');
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Flexible(
-            flex: 0,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * .29,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            summary,
-                            style: TextStyle(
-                              fontSize: expressive ? 20 : 16,
-                              fontWeight: expressive
-                                  ? FontWeight.w700
-                                  : FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        if (results.isNotEmpty)
-                          Flexible(
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: Container(
-                                decoration: expressive
-                                    ? BoxDecoration(
-                                        color: passed > 0
-                                            ? colors.secondaryContainer
-                                            : colors.raised,
-                                        borderRadius: BorderRadius.circular(18),
-                                      )
-                                    : null,
-                                padding: expressive
-                                    ? const EdgeInsets.symmetric(
-                                        vertical: 6,
-                                        horizontal: 10,
-                                      )
-                                    : EdgeInsets.zero,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: _windowInset(context),
+              vertical: 12,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  flex: 0,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height * .29,
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
                                 child: Text(
-                                  'Ответили $passed / ${results.length}',
+                                  summary,
                                   style: TextStyle(
-                                    color: passed > 0
-                                        ? expressive
-                                              ? colors.secondaryAccent
-                                              : colors.success
-                                        : colors.muted,
-                                    fontSize: 12,
+                                    fontSize: expressive ? 20 : 16,
                                     fontWeight: expressive
-                                        ? FontWeight.w600
-                                        : null,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
                                   ),
                                 ),
                               ),
+                              if (results.isNotEmpty)
+                                Flexible(
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Container(
+                                      decoration: expressive
+                                          ? BoxDecoration(
+                                              color: passed > 0
+                                                  ? colors.secondaryContainer
+                                                  : colors.raised,
+                                              borderRadius:
+                                                  BorderRadius.circular(18),
+                                            )
+                                          : null,
+                                      padding: expressive
+                                          ? const EdgeInsets.symmetric(
+                                              vertical: 6,
+                                              horizontal: 10,
+                                            )
+                                          : EdgeInsets.zero,
+                                      child: Text(
+                                        'Ответили $passed / ${results.length}',
+                                        style: TextStyle(
+                                          color: passed > 0
+                                              ? expressive
+                                                    ? colors.secondaryAccent
+                                                    : colors.success
+                                              : colors.muted,
+                                          fontSize: 12,
+                                          fontWeight: expressive
+                                              ? FontWeight.w600
+                                              : null,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              IconButton(
+                                tooltip: 'Обновить список',
+                                onPressed: running || saving
+                                    ? null
+                                    : () => load(),
+                                icon: const SvoiIcon(
+                                  LucideIcons.refreshCw,
+                                  size: 16,
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            detail,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.4,
+                              color: colors.muted,
                             ),
                           ),
-                        IconButton(
-                          tooltip: 'Обновить список',
-                          onPressed: running || saving ? null : () => load(),
-                          icon: const SvoiIcon(LucideIcons.refreshCw, size: 16),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      detail,
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: colors.muted,
+                          if (expressive &&
+                              history &&
+                              widget.source['remote'] == true)
+                            const SizedBox(height: 10),
+                          if (history && widget.source['remote'] == true)
+                            _LibraryPanel(
+                              child: _LibraryToggle(
+                                title: const Text('Сохранять IP доменных имён'),
+                                subtitle: const Text(
+                                  'Запрашивать адреса через системный DNS при обновлении',
+                                ),
+                                value: data['resolve'] == true,
+                                onChanged: saving
+                                    ? null
+                                    : (v) => load(method: 'PUT', resolve: v),
+                              ),
+                            ),
+                          if (error.isNotEmpty && rows.isNotEmpty)
+                            Text(
+                              error,
+                              style: TextStyle(
+                                color: colors.accent,
+                                fontSize: 12,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    if (expressive &&
-                        history &&
-                        widget.source['remote'] == true)
-                      const SizedBox(height: 10),
-                    if (history && widget.source['remote'] == true)
-                      _LibraryPanel(
-                        child: _LibraryToggle(
-                          title: const Text('Сохранять IP доменных имён'),
-                          subtitle: const Text(
-                            'Запрашивать адреса через системный DNS при обновлении',
-                          ),
-                          value: data['resolve'] == true,
-                          onChanged: saving
-                              ? null
-                              : (v) => load(method: 'PUT', resolve: v),
-                        ),
-                      ),
-                    if (error.isNotEmpty && rows.isNotEmpty)
-                      Text(
-                        error,
-                        style: TextStyle(color: colors.accent, fontSize: 12),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (rows.isNotEmpty)
-            _LibrarySearch(
-              controller: search,
-              hint: history
-                  ? 'Найти хост или IP'
-                  : 'Найти узел, протокол или IP',
-              onChanged: (v) => setState(() => query = v.trim().toLowerCase()),
-            ),
-          const SizedBox(height: 6),
-          if (running || !expressive && results.isNotEmpty)
-            LinearProgressIndicator(
-              value: results.length / rows.length,
-              minHeight: expressive ? 5 : 3,
-              color: colors.accent,
-              backgroundColor: colors.edge,
-            ),
-          Expanded(
-            child: visible.isEmpty
-                ? _LibraryEmpty(
-                    query.isNotEmpty
-                        ? 'Совпадений нет'
-                        : history
-                        ? 'Адресов пока нет'
-                        : 'В подписке нет отдельных узлов Xray',
-                    query.isNotEmpty
-                        ? LucideIcons.search
-                        : history
-                        ? LucideIcons.globe
-                        : LucideIcons.layers,
-                    reset: query.isEmpty
-                        ? null
-                        : () {
-                            search.clear();
-                            setState(() => query = '');
-                          },
-                  )
-                : ListView.separated(
-                    itemCount: visible.length,
-                    itemBuilder: (_, i) => _LibraryPanel(
-                      radius: _libraryRowShape(i, visible.length),
-                      child: row(visible[i]),
-                    ),
-                    separatorBuilder: (_, _) => expressive
-                        ? const SizedBox(height: 3)
-                        : const Divider(height: 1),
                   ),
+                ),
+                const SizedBox(height: 10),
+                if (rows.isNotEmpty)
+                  _LibrarySearch(
+                    controller: search,
+                    hint: history
+                        ? 'Найти хост или IP'
+                        : 'Найти узел, протокол или IP',
+                    onChanged: (v) =>
+                        setState(() => query = v.trim().toLowerCase()),
+                  ),
+                const SizedBox(height: 6),
+                if (running || !expressive && results.isNotEmpty)
+                  LinearProgressIndicator(
+                    value: results.length / rows.length,
+                    minHeight: expressive ? 5 : 3,
+                    color: colors.accent,
+                    backgroundColor: colors.edge,
+                  ),
+                Expanded(
+                  child: visible.isEmpty
+                      ? _LibraryEmpty(
+                          query.isNotEmpty
+                              ? 'Совпадений нет'
+                              : history
+                              ? 'Адресов пока нет'
+                              : 'В подписке нет отдельных узлов Xray',
+                          query.isNotEmpty
+                              ? LucideIcons.search
+                              : history
+                              ? LucideIcons.globe
+                              : LucideIcons.layers,
+                          reset: query.isEmpty
+                              ? null
+                              : () {
+                                  search.clear();
+                                  setState(() => query = '');
+                                },
+                        )
+                      : ListView.separated(
+                          itemCount: visible.length,
+                          itemBuilder: (_, i) => _LibraryPanel(
+                            radius: _libraryRowShape(i, visible.length),
+                            child: row(visible[i]),
+                          ),
+                          separatorBuilder: (_, _) => expressive
+                              ? const SizedBox(height: 3)
+                              : const Divider(height: 1),
+                        ),
+                ),
+              ],
+            ),
           ),
-          const Divider(height: 1),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            alignment: WrapAlignment.end,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (history)
-                TextButton(
-                  onPressed: rows.isEmpty || saving
-                      ? null
-                      : () async {
-                          if (await confirmAction(
-                                context,
-                                'Очистить историю IP?',
-                                'Удалить сохранённые адреса этой подписки с устройства?',
-                                action: 'Очистить',
-                                destructive: true,
-                              ) &&
-                              mounted) {
-                            await load(method: 'DELETE');
-                          }
-                        },
-                  child: const Text('Очистить'),
-                )
-              else
-                ValueListenableBuilder(
-                  valueListenable: widget.c.probing,
-                  builder: (context, probing, _) => AppButton(
-                    label: running
+        ),
+        _WindowActions(
+          actions: [
+            if (history)
+              TextButton(
+                style: TextButton.styleFrom(foregroundColor: colors.error),
+                onPressed: rows.isEmpty || saving
+                    ? null
+                    : () async {
+                        if (await confirmAction(
+                              context,
+                              'Очистить историю IP?',
+                              'Удалить сохранённые адреса этой подписки с устройства?',
+                              action: 'Очистить',
+                              destructive: true,
+                            ) &&
+                            mounted) {
+                          await load(method: 'DELETE');
+                        }
+                      },
+                child: const Text('Очистить'),
+              )
+            else
+              ValueListenableBuilder(
+                valueListenable: widget.c.probing,
+                builder: (context, probing, _) => OutlinedButton.icon(
+                  label: Text(
+                    running
                         ? 'Стоп · ${results.length}/${rows.length}'
                         : 'Проверить все',
-                    icon: running ? LucideIcons.square : LucideIcons.activity,
-                    onPressed: rows.isEmpty || saving || (!running && probing)
-                        ? null
-                        : check,
                   ),
+                  icon: SvoiIcon(
+                    running ? LucideIcons.square : LucideIcons.activity,
+                    size: 16,
+                  ),
+                  onPressed: rows.isEmpty || saving || (!running && probing)
+                      ? null
+                      : check,
                 ),
-              AppButton(
-                primary: true,
-                label: history ? 'Сохранить JSON' : 'Экспорт',
-                icon: LucideIcons.download,
-                onPressed: rows.isEmpty || saving || running ? null : save,
               ),
-            ],
-          ),
-        ],
-      ),
+            FilledButton.icon(
+              label: Text(history ? 'Сохранить JSON' : 'Экспорт'),
+              icon: const SvoiIcon(LucideIcons.download, size: 16),
+              onPressed: rows.isEmpty || saving || running ? null : save,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -714,6 +733,7 @@ class _LibraryChoices extends StatelessWidget {
         child: TextButton(
           onPressed: onChanged == null ? null : () => onChanged!(index),
           style: TextButton.styleFrom(
+            visualDensity: VisualDensity.standard,
             minimumSize: const Size(0, 40),
             padding: EdgeInsets.symmetric(
               horizontal: compact ? 12 : 6,

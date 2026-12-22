@@ -610,7 +610,7 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark, bool? expressive}) {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(expressiveStyle ? 28 : 18),
-        side: expressiveStyle ? BorderSide.none : BorderSide(color: p.edge),
+        side: BorderSide(color: p.edge),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
