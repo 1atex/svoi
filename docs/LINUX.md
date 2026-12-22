@@ -1,13 +1,13 @@
 # SVOI для Linux
 
-Первая экспериментальная сборка x86_64 для Ubuntu 22.04+ / совместимых Debian-систем. GUI работает через GTK 3 (X11/Wayland). Фактическая проверка сборки выполняется на Ubuntu под Xvfb и в изолированном сетевом пространстве; это не проверка всех дистрибутивов и рабочих столов.
+SVOI 0.7.1 RC5 · x86_64 для Ubuntu 22.04+ / совместимых Debian-систем. GUI работает через GTK 3 (X11/Wayland). Фактическая проверка сборки выполняется на Ubuntu под Xvfb и в изолированном сетевом пространстве; это не проверка всех дистрибутивов и рабочих столов.
 
 ## Установка
 
-Скачайте `.deb` из Linux-релиза и установите локальный файл:
+Скачайте [пакет DEB](https://github.com/1atex/svoi/releases/download/linux-v0.7.1-rc.5/SVOI-0.7.1-rc.5-linux-amd64.deb) и выполните команды в папке загрузки.
 
 ```sh
-sudo apt install ./SVOI-0.6.0-preview.1-linux-amd64.deb
+sudo apt install ./SVOI-0.7.1-rc.5-linux-amd64.deb
 svoi
 ```
 
@@ -15,7 +15,7 @@ svoi
 
 ## Переносимый архив
 
-Распакуйте весь архив, сохраняя `backend`, `data` и `lib` рядом с `svoi`. Нужны GTK 3, libayatana-appindicator3 и обычные зависимости Flutter Linux. Ручной HTTP/SOCKS-прокси работает без дополнительных прав. Для TUN администратор один раз выдаёт права ядру (повторить после замены ядра/распаковки новой версии):
+Распакуйте [переносимый архив](https://github.com/1atex/svoi/releases/download/linux-v0.7.1-rc.5/SVOI-0.7.1-rc.5-linux-x64.tar.gz) целиком, сохраняя `backend`, `data` и `lib` рядом с `svoi`. Нужны GTK 3, libayatana-appindicator3 и обычные зависимости Flutter Linux. Ручной HTTP/SOCKS-прокси работает без дополнительных прав. Для TUN администратор один раз выдаёт права ядру (повторить после замены ядра/распаковки новой версии):
 
 ```sh
 sudo setcap cap_net_admin,cap_net_raw+ep /полный/путь/svoi/backend/core/xray
@@ -26,14 +26,16 @@ sudo setcap cap_net_admin,cap_net_raw+ep /полный/путь/svoi/backend/cor
 
 ## Возможности и ограничения
 
-- Подписки, JSON/URI, перенос профилей, пинг через конфигурацию, внешний IP, темы и Telegram.
+- Material 3 Expressive и темы оформления. В Dev Mode доступны проверка серверов через Xray, история IP и экспорт в JSON или ссылки.
+- Подписки, JSON/URI, перенос профилей, проверка задержки через конфигурацию и внешний IP.
+- Встроенные ядра Xray, sing-box и Mihomo. Для WARP доступна отдельная установка официального компонента Cloudflare.
 - TUN со штатной маршрутизацией Xray, ручные локальные HTTP/SOCKS-прокси, исключения сайтов.
-- Системный DNS остаётся под управлением Linux. В первой версии SVOI не меняет `resolv.conf` и настройки systemd-resolved. DNS локальной сети может идти напрямую; не рассматривайте эту сборку как защиту от утечек DNS.
-- Выбор отдельных приложений, изменение системного DNS, автоматическая установка обновлений, автозапуск и Windows zapret в Linux Preview отсутствуют.
+- Системный DNS остаётся под управлением Linux. SVOI не меняет `resolv.conf` и настройки systemd-resolved. DNS локальной сети может идти напрямую; не рассматривайте эту сборку как защиту от утечек DNS.
+- Выбор отдельных приложений, изменение системного DNS, автоматическая установка обновлений, автозапуск и Windows zapret в Linux RC5 отсутствуют.
 - Меню трея работает при поддержке AppIndicator рабочим столом. Кнопка сворачивания минимизирует окно, чтобы его можно было вернуть и без расширения трея. Закрытие окна останавливает VPN и сервис.
 - Данные: `$XDG_DATA_HOME/svoi` или `~/.local/share/svoi`. Можно переопределить через `SVOI_DATA`.
-- Linux-сборки публикуются отдельно от Windows и Android. Обновление пока устанавливается вручную.
+- Linux-сборки публикуются отдельно от Windows и Android. Проверить версию можно в настройках через svoi.space. Скачайте новый пакет и установите его вручную.
 
 ## Сборка из исходников
 
-Нужны Go 1.26+, Flutter 3.47.7, Python 3, curl, unzip, clang, cmake, ninja-build, pkg-config, libgtk-3-dev, libayatana-appindicator3-dev и libstdc++-12-dev. Выполните `bash scripts/build-linux.sh` на Linux x86_64. Скрипт проверяет SHA-256 закреплённого Xray и собирает `.deb` и `.tar.gz` в `releases/linux-v0.6.0-preview.1/`.
+Окружение сборки включает Go 1.27.3, Flutter 3.47.7, Python 3, curl, unzip, clang, cmake, ninja-build, pkg-config, libgtk-3-dev, libayatana-appindicator3-dev и libstdc++-12-dev. Выполните `bash scripts/build-linux.sh` на Linux x86_64. Скрипт проверяет SHA-256 закреплённого Xray и собирает `.deb` и `.tar.gz` в `releases/linux-v0.7.1-rc.5/`.
