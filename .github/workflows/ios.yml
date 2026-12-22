@@ -62,11 +62,8 @@ jobs:
             .tools/ios-ui/*.log
   interface:
     if: inputs.package_only != true
-    runs-on: macos-15-intel
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
-      SVOI_TEST_RUNTIME: iOS 18.5
-    timeout-minutes: 45
+    runs-on: macos-26
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

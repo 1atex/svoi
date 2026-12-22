@@ -69,7 +69,9 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
                     test_arguments,
                     cwd=root, stdout=log, stderr=subprocess.STDOUT, timeout=1200)
         except subprocess.TimeoutExpired:
-            print((output / f'{name}.log').read_text()[-12000:], flush=True)
+            transcript = (output / f'{name}.log').read_text()
+            print('\n'.join(line for line in transcript.splitlines() if 'Test Case' in line or 'error:' in line or 'Executed ' in line), flush=True)
+            print(transcript[-3000:], flush=True)
             raise
         if result.exists():
             subprocess.run(['xcrun', 'xcresulttool', 'export', 'attachments', '--path', str(result), '--output-path', str(output / name)], check=True)

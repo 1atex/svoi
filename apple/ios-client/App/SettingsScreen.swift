@@ -6,6 +6,81 @@ struct SettingsScreen: View {
   @ObservedObject var model: SvoiModel
   @ObservedObject var vpn: VPNController
   let onImport: () -> Void
+  @Environment(\.svoiAccent) private var accent
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        SvoiCard {
+          VStack(spacing: 8) {
+            NavigationLink {
+              ProfileScreen(model: model, vpn: vpn, onImport: onImport).navigationTitle("Общий профиль")
+            } label: {
+              destination("Общий профиль", icon: "person.2")
+            }.accessibilityIdentifier("settings-profile")
+            Divider().overlay(colors.line)
+            NavigationLink {
+              AppearanceSettings()
+            } label: {
+              destination("Оформление", icon: "paintpalette")
+            }.accessibilityIdentifier("settings-appearance")
+          }
+        }
+        SvoiSectionTitle(title: "Подписки")
+        SvoiCard {
+          VStack(alignment: .leading, spacing: 12) {
+            Toggle(isOn: Binding(get: { model.autoRefresh }, set: { enabled in Task { await model.setAutoRefresh(enabled) } })) {
+              SvoiLabel("Обновлять при запуске", systemImage: "arrow.triangle.2.circlepath")
+            }.disabled(model.working)
+            Divider().overlay(colors.line)
+            Button { Task { await model.refreshSubscriptions() } } label: {
+              HStack {
+                SvoiLabel("Обновить подписки", systemImage: "arrow.clockwise")
+                Spacer()
+                if model.working { ProgressView() }
+              }.frame(minHeight: 44).contentShape(Rectangle())
+            }.disabled(model.working)
+            Text("При запуске обновляются только подписки. VPN включается вручную.")
+              .font(.footnote).foregroundStyle(SvoiPalette.muted)
+          }
+        }
+        if !model.error.isEmpty { SvoiNotice(text: model.error) }
+        SvoiSectionTitle(title: "О приложении")
+        SvoiCard {
+          VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+              SvoiBrandMark(size: 48)
+              VStack(alignment: .leading, spacing: 5) {
+                Text("SVOI для iPhone").font(.headline)
+                Text("Версия \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0") · сборка \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—")")
+                  .font(.caption).foregroundStyle(SvoiPalette.muted)
+              }
+            }
+            IOSUpdateCheck()
+            Text("Удерживайте значок SVOI для управления VPN. Чтобы добавить виджет, выберите «Команды» и назначьте действие SVOI. При запуске откроется приложение.")
+              .font(.footnote).foregroundStyle(SvoiPalette.muted)
+            Divider().overlay(colors.line)
+            Button { openTelegram(model) } label: { SvoiLabel("Новости и обсуждения", systemImage: "paperplane") }.frame(minHeight: 44)
+            Link(destination: URL(string: "https://svoi.space/")!) { SvoiLabel("Сайт SVOI", systemImage: "globe") }.frame(minHeight: 44)
+            Link(destination: URL(string: "https://github.com/1atex/svoi")!) { SvoiLabel("Исходный код", systemImage: "chevron.left.forwardslash.chevron.right") }.frame(minHeight: 44)
+          }
+        }
+      }.padding(20).frame(maxWidth: 560).frame(maxWidth: .infinity)
+    }.background(colors.canvas)
+  }
+
+  private func destination(_ title: String, icon: String) -> some View {
+    HStack(spacing: 14) {
+      SvoiGlyph(icon, size: 22).foregroundStyle(accent)
+      Text(title).multilineTextAlignment(.leading).foregroundStyle(SvoiPalette.text)
+      Spacer(minLength: 0)
+      SvoiGlyph("chevron.right", size: 12).foregroundStyle(SvoiPalette.muted)
+    }.frame(minHeight: 48).contentShape(Rectangle())
+  }
+}
+
+private struct AppearanceSettings: View {
+  @Environment(\.svoiColors) private var colors
   @AppStorage("uiIconStyle") private var iconStyle = "outline"
   @AppStorage("appearance") private var appearance = "amber"
   @AppStorage("colorScheme") private var colorScheme = "dark"
@@ -16,102 +91,51 @@ struct SettingsScreen: View {
   var body: some View {
     Form {
       Section {
-        NavigationLink {
-          ProfileScreen(model: model, vpn: vpn, onImport: onImport).navigationTitle("Общий профиль")
-        } label: {
-          SvoiLabel("Общий профиль", systemImage: "person.2").frame(minHeight: 36)
-        }.accessibilityIdentifier("settings-profile")
-      } footer: { Text("Сохранённые профили, перенос подписок и параметры устройства.") }
-        .listRowBackground(colors.surface)
-      Section("Приложение") {
-        NavigationLink {
-          Form {
-            Section {
-              Picker("Тема приложения", selection: $colorScheme) {
-                Text("Графит").tag("dark")
-                Text("AMOLED").tag("amoled")
-              }.pickerStyle(.segmented).accessibilityIdentifier("theme-mode")
-              Text(colorScheme == "amoled" ? "Чистый чёрный фон, тёмные карточки и мягкий контраст текста." : "Тёмный графитовый фон SVOI.")
-                .font(.footnote).foregroundStyle(SvoiPalette.muted)
-            } header: { Text("Тема") }.listRowBackground(colors.surface)
-            Section {
-              Picker("Иконки интерфейса", selection: $iconStyle) {
-                Text("Контурные").tag("outline")
-                Text("Двухцветные").tag("duotone")
-              }.pickerStyle(.segmented).accessibilityIdentifier("icon-style")
-              HStack(spacing: 24) {
-                ForEach(["shield.lefthalf.filled", "point.3.connected.trianglepath.dotted", "speedometer", "slider.horizontal.3"], id: \.self) { symbol in
-                  SvoiGlyph(symbol, size: 26).foregroundStyle(accent)
-                }
-              }.padding(.vertical, 8).frame(maxWidth: .infinity).accessibilityHidden(true)
-              Text("Стиль меняется на всех экранах. Цвет берётся из выбранной темы.")
-                .font(.footnote).foregroundStyle(SvoiPalette.muted)
-            } header: { Text("Иконки") }.listRowBackground(colors.surface)
-            Section {
-              VStack(alignment: .leading, spacing: 16) {
-                Text("Ваш SVOI").font(.title3.bold())
-                Text("Выберите акцент, который нравится вам.").font(.footnote).foregroundStyle(SvoiPalette.muted)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 180 : 85))], spacing: 12) {
-                  ForEach(themes, id: \.0) { key, title in
-                    Button { appearance = key } label: {
-                      VStack(spacing: 12) {
-                        RoundedRectangle(cornerRadius: 12).fill(SvoiPalette.accent(key)).frame(height: 40)
-                          .overlay(SvoiGlyph( "power").foregroundStyle(colors.canvas))
-                        HStack(spacing: 4) {
-                          Text(title).font(.footnote.weight(.medium))
-                          if appearance == key { SvoiGlyph("checkmark.circle.fill", size: 12) }
-                        }.foregroundStyle(appearance == key ? accent : SvoiPalette.muted)
-                      }.padding(10).background(colors.inset, in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(appearance == key ? accent : .clear))
-                    }.buttonStyle(SvoiPressStyle()).accessibilityLabel("Тема \(title)")
-                      .accessibilityAddTraits(appearance == key ? .isSelected : [])
-                  }
-                }
-              }.padding(.vertical, 6)
-            } header: { Text("Оформление") }
-            .listRowBackground(colors.surface)
-
-          }.scrollContentBackground(.hidden).background(colors.canvas).navigationTitle("Оформление")
-        } label: { SvoiLabel("Оформление", systemImage: "paintpalette").frame(minHeight: 36) }
-          .accessibilityIdentifier("settings-appearance")
-      }.listRowBackground(colors.surface)
-
+        Picker("Тема приложения", selection: $colorScheme) {
+          Text("Графит").tag("dark")
+          Text("AMOLED").tag("amoled")
+        }.pickerStyle(.segmented).accessibilityIdentifier("theme-mode")
+        Text(colorScheme == "amoled" ? "Чистый чёрный фон, тёмные карточки и мягкий контраст текста." : "Тёмный графитовый фон SVOI.")
+          .font(.footnote).foregroundStyle(SvoiPalette.muted)
+      } header: { Text("Тема") }.listRowBackground(colors.surface)
       Section {
-        Toggle(isOn: Binding(get: { model.autoRefresh }, set: { enabled in Task { await model.setAutoRefresh(enabled) } })) {
-          SvoiLabel("Обновлять при запуске", systemImage: "arrow.triangle.2.circlepath")
-        }.disabled(model.working)
-        Button { Task { await model.refreshSubscriptions() } } label: {
-          HStack {
-            SvoiLabel("Обновить подписки", systemImage: "arrow.clockwise")
-            Spacer()
-            if model.working { ProgressView() }
-          }.frame(minHeight: 36)
-        }.disabled(model.working)
-      } header: { Text("Подписки") } footer: { Text("При запуске SVOI подписки обновляются без блокировки интерфейса. VPN включается вручную.") }
-        .listRowBackground(colors.surface)
-
-      if !model.error.isEmpty { Section { SvoiNotice(text: model.error) }.listRowBackground(colors.surface) }
-
+        Picker("Иконки интерфейса", selection: $iconStyle) {
+          Text("Контурные").tag("outline")
+          Text("Двухцветные").tag("duotone")
+        }.pickerStyle(.segmented).accessibilityIdentifier("icon-style")
+        HStack(spacing: 24) {
+          ForEach(["shield.lefthalf.filled", "point.3.connected.trianglepath.dotted", "speedometer", "slider.horizontal.3"], id: \.self) { symbol in
+            SvoiGlyph(symbol, size: 26).foregroundStyle(accent)
+          }
+        }.padding(.vertical, 8).frame(maxWidth: .infinity).accessibilityHidden(true)
+        Text("Стиль меняется на всех экранах. Цвет берётся из выбранной темы.")
+          .font(.footnote).foregroundStyle(SvoiPalette.muted)
+      } header: { Text("Иконки") }.listRowBackground(colors.surface)
       Section {
-        Button { openTelegram(model) } label: { SvoiLabel("Новости и обсуждения", systemImage: "paperplane") }.frame(minHeight: 36)
-        Link(destination: URL(string: "https://svoi.space/")!) { SvoiLabel("Сайт SVOI", systemImage: "globe") }.frame(minHeight: 36)
-        Link(destination: URL(string: "https://github.com/1atex/svoi")!) { SvoiLabel("Исходный код", systemImage: "chevron.left.forwardslash.chevron.right") }.frame(minHeight: 36)
-      } header: { Text("На связи со своими") }.listRowBackground(colors.surface)
-
-      Section {
-        HStack(spacing: 14) {
-          SvoiBrandMark(size: 48)
-          VStack(alignment: .leading, spacing: 5) {
-            Text("SVOI для iPhone").font(.headline)
-            Text("Версия \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0") · сборка \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2")")
-              .font(.caption).foregroundStyle(SvoiPalette.muted)
+        VStack(alignment: .leading, spacing: 16) {
+          Text("Ваш SVOI").font(.title3.bold())
+          Text("Выберите акцент, который нравится вам.").font(.footnote).foregroundStyle(SvoiPalette.muted)
+          LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeCategory.isAccessibilityCategory ? 180 : 85))], spacing: 12) {
+            ForEach(themes, id: \.0) { key, title in
+              Button { appearance = key } label: {
+                VStack(spacing: 12) {
+                  RoundedRectangle(cornerRadius: 12).fill(SvoiPalette.accent(key)).frame(height: 40)
+                    .overlay(SvoiGlyph( "power").foregroundStyle(colors.canvas))
+                  HStack(spacing: 4) {
+                    Text(title).font(.footnote.weight(.medium))
+                    if appearance == key { SvoiGlyph("checkmark.circle.fill", size: 12) }
+                  }.foregroundStyle(appearance == key ? accent : SvoiPalette.muted)
+                }.padding(10).background(colors.inset, in: RoundedRectangle(cornerRadius: 16))
+                  .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(appearance == key ? accent : .clear))
+              }.buttonStyle(SvoiPressStyle()).accessibilityLabel("Тема \(title)")
+                .accessibilityAddTraits(appearance == key ? .isSelected : [])
+            }
           }
         }.padding(.vertical, 6)
-        IOSUpdateCheck()
-        Text("Удерживайте значок SVOI для управления VPN. Чтобы добавить виджет, выберите «Команды» и назначьте действие SVOI. При запуске откроется приложение.")
-          .font(.footnote).foregroundStyle(SvoiPalette.muted)
-      }.listRowBackground(colors.surface)
-    }.scrollContentBackground(.hidden).background(colors.canvas)
+      } header: { Text("Оформление") }
+      .listRowBackground(colors.surface)
+
+    }.scrollContentBackground(.hidden).background(colors.canvas).navigationTitle("Оформление")
   }
 }
 
