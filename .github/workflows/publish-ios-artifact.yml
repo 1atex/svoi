@@ -18,6 +18,8 @@ jobs:
       SVOI_IOS_RUN_ID: ${{ inputs.run_id }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Validate source and completed checks
         run: python3 scripts/publish-ios-artifact.py --validate-only
       - uses: actions/download-artifact@v4

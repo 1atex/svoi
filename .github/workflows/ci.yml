@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  metadata:
+    name: Release tooling
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -B -m unittest discover -s scripts/tests
+      - run: python -m compileall -q scripts
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9 -shellcheck= -pyflakes=
+  go:
+    name: Go Windows
+    runs-on: windows-2022
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare pinned cores
+        run: |
+          ./scripts/prepare-core.ps1
+          python scripts/prepare-optional-cores.py --target windows-x64 --output core
+          if ($LASTEXITCODE) { throw 'Core preparation failed' }
+      - name: Verify modules
+        run: go mod verify
+      - name: Test Go
+        run: go test -count=1 -timeout=5m ./...
+      - name: Test native backend
+        run: go test -tags native_core -count=1 -timeout=5m ./...
+      - name: Vet Go
+        run: go vet ./...
+      - name: Vet native backend
+        run: go vet -tags native_core ./...
+
+  flutter:
+    name: Flutter Linux
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: flutter_client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+      - name: Install Linux test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libayatana-appindicator3-dev
+      - name: Resolve dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze Flutter
+        run: flutter analyze
+      - name: Test portable and Linux interface
+        run: >-
+          flutter test
+          test/linux_platform_test.dart
+          test/controller_test.dart
+          test/data_directory_test.dart
+          test/appearance_test.dart
+          test/community_test.dart
+          test/onboarding_test.dart
+          test/release_notice_test.dart
+          test/portable_tools_test.dart
+          test/ui_icons_test.dart
+          test/warp_page_test.dart

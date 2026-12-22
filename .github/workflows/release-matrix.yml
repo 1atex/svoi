@@ -1,0 +1,29 @@
+name: Release download matrix
+on:
+  release:
+    types: [published, edited, deleted]
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  matrix:
+    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -B -m unittest discover -s scripts/tests -p test_release_matrix.py
+      - run: python -B scripts/release_matrix.py --output "$RUNNER_TEMP/release-matrix"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-download-matrix
+          path: ${{ runner.temp }}/release-matrix/
+          if-no-files-found: error

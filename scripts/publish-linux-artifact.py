@@ -34,6 +34,9 @@ tag = run['head_branch']
 assert re.fullmatch(r'linux-v\d+\.\d+\.\d+(?:-[a-z]+\.\d+)?', tag)
 ref = api('GET', '/git/ref/tags/' + tag)
 assert ref['object']['sha'] == run['head_sha']
+assert run['event'] == 'push'
+comparison = api('GET', '/compare/' + run['head_sha'] + '...main')
+assert comparison['merge_base_commit']['sha'] == run['head_sha']
 jobs = api('GET', f'/actions/runs/{run_id}/jobs?per_page=100')['jobs']
 job = next(j for j in jobs if j['name'] == 'linux')
 required = ('Verify tag and build packages', 'Check backend and interface',

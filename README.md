@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <b>Ваши подписки. Ваши маршруты. Одно приложение.</b><br>
-  Открытый клиент для Windows, Android, Linux, macOS и iOS. Для подключения понадобится ваша подписка.
+  <b>SVOI · VPN-клиент с открытым исходным кодом</b><br>
+  Windows, Android, Linux, macOS и iOS. Для подключения нужна своя подписка.
 </p>
 
 <p align="center">
@@ -125,6 +125,8 @@ Hysteria2: ссылки `hy2://` и `hysteria2://`, TLS, Salamander и пере�
 
 ## Разработка
 
+[Архитектура и выпуск](docs/ARCHITECTURE.md) · [Как предложить изменение](CONTRIBUTING.md) · [Сообщить об уязвимости](SECURITY.md)
+
 - [Flutter: сборка, тесты и архитектура](flutter_client/README.md)
 - [Примечания к релизу](flutter_client/RELEASE-NOTES.md)
 - [Структура исходников](docs/DEVELOPMENT.md)
@@ -145,7 +147,7 @@ Hysteria2: ссылки `hy2://` и `hysteria2://`, TLS, Salamander и пере�
 2. Выполните проверки и соберите пакет локально.
 3. Отправьте коммит и тег `v<версия>` в GitHub.
 
-Workflow `.github/workflows/release.yml` проверит версии, скачает закреплённые SDK и Xray с проверкой SHA-256, выполнит тесты и опубликует установщик, ZIP и контрольные суммы. Beta и стабильные версии публикуются обычным Release с отметкой Latest; prebeta и rc — как prerelease. Дождитесь успешного workflow перед объявлением релиза. Исходники Windows в `main` и Android в `android-preview` используют метаданные svoi.space с резервной проверкой в GitHub. Файлы остаются в GitHub Releases. Обновление метаданных сайта выполняется раз в 15 минут.
+Workflow `.github/workflows/release.yml` проверит версии, скачает закреплённые SDK и Xray с проверкой SHA-256, выполнит тесты и опубликует установщик, ZIP и контрольные суммы. Версии с суффиксом, включая beta и rc, публикуются как предварительные. Только стабильная версия Windows получает отметку Latest. Дождитесь успешного workflow перед объявлением релиза. Исходники Windows в `main` и Android в `android-preview` используют метаданные svoi.space с резервной проверкой в GitHub. Файлы остаются в GitHub Releases. Обновление метаданных сайта выполняется раз в 15 минут.
 
 Иконки экспортируются из исходной аватарки: `python assets/brand/export-icons.py` (Pillow).
 
