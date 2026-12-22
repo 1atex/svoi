@@ -102,6 +102,19 @@ func TestFamilyAddressAndHistory(t *testing.T) {
 		t.Fatal("cleared history restored")
 	}
 }
+func TestDistinctRefreshesWithSameClockTick(t *testing.T) {
+	now := time.Unix(100, 0).UTC()
+	a := addressRecord{Host: "example.invalid", IP: "192.0.2.1"}
+	b := addressRecord{Host: a.Host, IP: "192.0.2.2"}
+	sub := Subscription{}
+	sub.mergeHistory([]addressRecord{a, a}, now)
+	sub.mergeHistory([]addressRecord{a, a}, now)
+	sub.mergeHistory([]addressRecord{b}, now)
+	if len(sub.History) != 2 || sub.History[0].IP != b.IP || sub.History[0].Seen != 1 || sub.History[1].Seen != 2 {
+		t.Fatal(sub.History)
+	}
+}
+
 func TestHostDNSHistory(t *testing.T) {
 	results := map[string]subscriptionVariantResult{}
 	for _, core := range subscriptionVariantCores {

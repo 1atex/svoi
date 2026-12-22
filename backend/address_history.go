@@ -140,6 +140,9 @@ func (s *Subscription) mergeHistory(records []addressRecord, now time.Time) {
 	for _, row := range s.History {
 		byKey[key{row.Host, row.IP}] = row
 	}
+	if len(s.History) > 0 && !now.After(s.History[0].Last) {
+		now = s.History[0].Last.Add(time.Nanosecond)
+	}
 	for _, row := range records {
 		k := key{row.Host, row.IP}
 		existing := byKey[k]
