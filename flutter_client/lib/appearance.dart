@@ -303,9 +303,40 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
         surface: p.surface,
         onSurface: p.ink,
         surfaceContainerHighest: p.raised,
+        surfaceContainerHigh: p.raised,
+        surfaceContainer: p.surface,
+        surfaceContainerLow: p.surface,
+        surfaceContainerLowest: p.canvas,
+        onSurfaceVariant: p.muted,
+        outlineVariant: p.edge,
+        primaryContainer: p.selected,
+        onPrimaryContainer: p.ink,
+        secondaryContainer: p.selected,
+        onSecondaryContainer: p.ink,
+        secondary: p.accent,
+        onSecondary: p.onAccent,
+        surfaceTint: Colors.transparent,
         outline: p.edge,
         error: p.error,
       );
+  final control = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(9),
+  );
+  final menu = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(12),
+    side: BorderSide(color: p.edge),
+  );
+  const label = TextStyle(
+    fontFamily: 'Segoe UI',
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+  );
+  final title = TextStyle(
+    fontFamily: 'Segoe UI',
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    color: p.ink,
+  );
   return ThemeData(
     useMaterial3: true,
     brightness: p.brightness,
@@ -315,7 +346,56 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
     scaffoldBackgroundColor: p.canvas,
     splashFactory: NoSplash.splashFactory,
     hoverColor: p.ink.withValues(alpha: .04),
+    appBarTheme: AppBarTheme(
+      backgroundColor: p.canvas,
+      scrolledUnderElevation: 0,
+      titleTextStyle: title,
+      iconTheme: IconThemeData(color: p.muted, size: 20),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: p.accent,
+      unselectedLabelColor: p.muted,
+      labelStyle: label,
+      unselectedLabelStyle: label,
+      dividerColor: p.edge,
+      indicatorSize: TabBarIndicatorSize.label,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+      dragHandleColor: p.edge,
+    ),
+    switchTheme: SwitchThemeData(
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.disabled)
+            ? p.edge.withValues(alpha: .5)
+            : states.contains(WidgetState.selected)
+            ? p.accent
+            : p.edge,
+      ),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? p.onAccent : p.muted,
+      ),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      side: BorderSide(color: p.muted, width: 1.4),
+    ),
     listTileTheme: ListTileThemeData(
+      subtitleTextStyle: TextStyle(
+        fontFamily: 'Segoe UI',
+        fontSize: 12.5,
+        height: 1.45,
+        color: p.muted,
+      ),
+      titleTextStyle: TextStyle(
+        fontFamily: 'Segoe UI',
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: p.ink,
+      ),
       iconColor: p.muted,
       textColor: p.ink,
       selectedColor: p.accent,
@@ -334,6 +414,16 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
       ),
     ),
     dialogTheme: DialogThemeData(
+      elevation: 12,
+      shadowColor: Colors.black54,
+      barrierColor: Colors.black54,
+      titleTextStyle: title,
+      contentTextStyle: TextStyle(
+        fontFamily: 'Segoe UI',
+        fontSize: 14,
+        height: 1.45,
+        color: p.ink,
+      ),
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -342,12 +432,16 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
+      elevation: 8,
+      shadowColor: Colors.black45,
+      shape: menu,
+      textStyle: label.copyWith(color: p.ink, fontWeight: FontWeight.w400),
       color: p.surface,
       surfaceTintColor: Colors.transparent,
     ),
     dividerColor: p.edge,
     dividerTheme: DividerThemeData(color: p.edge, thickness: 1, space: 1),
-    cardTheme: const CardThemeData(elevation: 0),
+    cardTheme: CardThemeData(elevation: 0, color: p.surface, shape: menu),
     chipTheme: ChipThemeData(
       backgroundColor: p.surface,
       selectedColor: p.selected,
@@ -360,19 +454,35 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(100, 44),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        minimumSize: const Size(96, 42),
+        textStyle: label,
+        shape: control,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(100, 44),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        foregroundColor: p.ink,
+        side: BorderSide(color: p.edge),
+        minimumSize: const Size(96, 42),
+        textStyle: label,
+        shape: control,
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: p.canvas,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      hintStyle: TextStyle(
+        fontFamily: 'Segoe UI',
+        color: p.muted,
+        fontSize: 14,
+      ),
+      prefixIconColor: p.muted,
+      suffixIconColor: p.muted,
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: p.accent, width: 1.4),
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: BorderSide(color: p.edge),
@@ -387,7 +497,14 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark}) {
       thickness: const WidgetStatePropertyAll(6),
       radius: const Radius.circular(6),
     ),
-    tooltipTheme: const TooltipThemeData(
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: p.raised,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: p.edge),
+      ),
+      textStyle: TextStyle(fontFamily: 'Segoe UI', color: p.ink, fontSize: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       waitDuration: Duration(milliseconds: 500),
     ),
   );
@@ -413,10 +530,12 @@ class AppearancePanel extends StatelessWidget {
     };
     return Section(
       'Оформление',
-      subtitle: 'Тема меняется сразу и сохраняется на этом устройстве.',
+
       children: [
         IconStylePicker(store: store),
-        const SizedBox(height: 20),
+        const Divider(height: 32),
+        const Text('Тема', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, bounds) => Wrap(
             spacing: 12,
@@ -424,7 +543,7 @@ class AppearancePanel extends StatelessWidget {
             children: [
               for (final choice in labels.keys)
                 SizedBox(
-                  width: bounds.maxWidth >= 720
+                  width: bounds.maxWidth >= 640
                       ? (bounds.maxWidth - 36) / 4
                       : (bounds.maxWidth - 12) / 2,
                   child: _AppearanceCard(
@@ -469,11 +588,6 @@ class IconStylePicker extends StatelessWidget {
         const Text(
           'Иконки интерфейса',
           style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Стиль применяется ко всем экранам и не меняет тему.',
-          style: TextStyle(color: appColors(context).muted),
         ),
         const SizedBox(height: 12),
         LayoutBuilder(

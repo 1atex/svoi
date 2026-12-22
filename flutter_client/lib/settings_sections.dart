@@ -12,6 +12,8 @@ class SettingsBody extends StatelessWidget {
   String title(Widget child) => switch (child) {
     Section s => s.title,
     AppearancePanel _ => 'Оформление',
+    ScenarioManager _ => 'Сценарии',
+    DnsTools _ => 'Сетевые инструменты',
     ProbeSettingsPanel _ => 'Проверка задержки',
     _ => 'Настройки',
   };
@@ -19,6 +21,7 @@ class SettingsBody extends StatelessWidget {
   IconData icon(String name) => switch (name) {
     'Оформление' => Icons.palette_outlined,
     'Dev Mode' => Icons.code,
+    'Интеграции' => LucideIcons.network,
     'Проверка задержки' => Icons.network_check,
     'Автоматизация' => Icons.schedule,
     'Подписки' => Icons.link,
@@ -30,31 +33,141 @@ class SettingsBody extends StatelessWidget {
     _ => Icons.info_outline,
   };
 
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(16),
-    children: [
-      for (final child in children)
-        Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            key: ValueKey('settings-section-${title(child)}'),
-            minVerticalPadding: 10,
-            leading: SvoiIcon(icon(title(child)), size: 22),
-            title: Text(title(child)),
-            trailing: const SvoiIcon(Icons.chevron_right, size: 20),
-            onTap:
-                actions[title(child)] ??
-                () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        SettingsDetailPage(title: title(child), child: child),
-                  ),
-                ),
+  static const _groups = {
+    'Приложение': {
+      'Оформление': 'Темы и стиль иконок',
+      'Автоматизация': 'Запуск и обновления',
+      'Интеграции': 'Night Island',
+    },
+    'Сеть': {
+      'Сценарии': 'Режимы и правила',
+      'Проверка задержки': 'Метод и таймаут',
+      'Сетевые инструменты': 'Выбор DNS',
+    },
+    'Система': {
+      'Обновления SVOI': 'Версия и загрузка',
+      'Dev Mode': 'Анализ подписок',
+      'SVOI': 'Ядро и файлы',
+    },
+  };
+
+  Widget tile(BuildContext context, Widget child, String? hint) {
+    final p = appColors(context);
+    final name = title(child);
+    return ListTile(
+      key: ValueKey('settings-section-$name'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      minLeadingWidth: 20,
+      horizontalTitleGap: 10,
+      leading: SvoiIcon(icon(name), size: 20, color: p.accent),
+      title: Text(name, style: const TextStyle(fontWeight: FontWeight.w600)),
+      subtitle: hint == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                hint,
+                style: TextStyle(color: p.muted, fontSize: 12.5),
+              ),
+            ),
+      trailing: const SvoiIcon(Icons.chevron_right, size: 16),
+      onTap:
+          actions[name] ??
+          () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => SettingsDetailPage(title: name, child: child),
+            ),
           ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final remaining = List<Widget>.of(children);
+    final sections = <Widget>[];
+    void addSection(String name, List<Widget> items) {
+      if (items.isEmpty) return;
+      sections.add(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(2, 0, 0, 9),
+              child: Text(
+                name,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 17,
+                ),
+              ),
+            ),
+            Material(
+              color: appColors(context).surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: appColors(context).edge),
+              ),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final columns =
+                      box.maxWidth >= 720 &&
+                          MediaQuery.textScalerOf(context).scale(14) <= 16
+                      ? 3
+                      : box.maxWidth >= 580
+                      ? 2
+                      : 1;
+                  return Column(
+                    children: [
+                      for (int i = 0; i < items.length; i += columns) ...[
+                        if (i != 0) const Divider(indent: 16, endIndent: 16),
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (
+                                int j = 0;
+                                j < columns && i + j < items.length;
+                                j++
+                              ) ...[
+                                if (j != 0)
+                                  const VerticalDivider(
+                                    width: 1,
+                                    indent: 14,
+                                    endIndent: 14,
+                                  ),
+                                Expanded(child: items[i + j]),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
         ),
-    ],
-  );
+      );
+    }
+
+    for (final group in _groups.entries) {
+      final items = <Widget>[];
+      for (final entry in group.value.entries) {
+        final child = remaining.where((w) => title(w) == entry.key).firstOrNull;
+        if (child != null) {
+          items.add(tile(context, child, entry.value));
+          remaining.remove(child);
+        }
+      }
+      addSection(group.key, items);
+    }
+    addSection('Другие настройки', [
+      for (final child in remaining) tile(context, child, null),
+    ]);
+    return FeatureBody(children: sections);
+  }
 }
 
 class SettingsDetailPage extends StatelessWidget {
@@ -74,21 +187,21 @@ class SettingsDetailPage extends StatelessWidget {
           key: const ValueKey('settings-back'),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: Text(title),
+        title: Text(title, overflow: TextOverflow.ellipsis),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(color: appColors(context).edge),
+        ),
       ),
       body: SafeArea(
-        child: FeatureBody(
-          children: [
-            if (child is Section && (child as Section).title == title)
-              Section(
-                title,
-                showHeading: false,
-                subtitle: (child as Section).subtitle,
-                children: (child as Section).children,
-              )
-            else
-              child,
-          ],
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 860),
+            child: child is ScenarioManager || child is DnsTools
+                ? child
+                : FeatureBody(children: [child]),
+          ),
         ),
       ),
     );

@@ -14,7 +14,10 @@ Future<void> showTCPCheck(
   await showDialog<void>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Доступность · ${server.country.title}'),
+      title: SheetTitle(
+        'Доступность · ${server.country.title}',
+        LucideIcons.activity,
+      ),
       content: SizedBox(
         width: 420,
         child: FutureBuilder<Map<String, dynamic>>(
@@ -273,23 +276,31 @@ class _DnsToolsState extends State<DnsTools> {
         .toSet();
     final disabled = testing || loading || changing;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
+      padding: const EdgeInsets.all(24),
       children: [
-        const Text(
+        const WorkspaceTitle(
           'Подобрать DNS',
-          style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+          subtitle: 'Два прохода по трём доменам. Сравниваем время ответа DNS, а не скорость скачивания.',
         ),
-        const SizedBox(height: 8),
-        Text(
-          'Сравнение реальными запросами к трём доменам: первый и повторный проход. Быстрый DNS не означает более высокую скорость скачивания.',
-          style: TextStyle(color: appColors(context).muted, height: 1.5),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          vpnRunning
-              ? 'VPN включён · результаты зависят от маршрутов. TUN может перенаправлять DNS на сервер из профиля.'
-              : 'VPN выключен · проверка по текущей сети Windows',
-          style: TextStyle(color: appColors(context).accent),
+        const SizedBox(height: 14),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SvoiIcon(
+              LucideIcons.network,
+              color: appColors(context).accent,
+              size: 17,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                vpnRunning
+                    ? 'VPN включён. Результат зависит от маршрутов и настроек DNS в TUN.'
+                    : 'Текущая сеть Windows · VPN выключен',
+                style: TextStyle(color: appColors(context).muted, fontSize: 13),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
         Wrap(
@@ -333,29 +344,44 @@ class _DnsToolsState extends State<DnsTools> {
             ),
           ),
         const SizedBox(height: 12),
-        for (final candidate in candidates.entries)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: appColors(context).surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: winner == candidate.key
-                      ? appColors(context).accent
-                      : appColors(context).edge,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${candidate.value} · ${candidate.key}',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+        if (candidates.isNotEmpty)
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final candidate in candidates.entries) ...[
+                  if (candidate.key != candidates.keys.first)
+                    const Divider(height: 26),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SvoiIcon(
+                        winner == candidate.key
+                            ? LucideIcons.circleCheck
+                            : Icons.dns_outlined,
+                        size: 18,
+                        color: winner == candidate.key
+                            ? appColors(context).success
+                            : appColors(context).muted,
+                      ),
+                      Text(
+                        candidate.value,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        candidate.key,
+                        style: TextStyle(
+                          fontFamily: 'Consolas',
+                          fontSize: 13,
+                          color: appColors(context).muted,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
                   if (results[candidate.key] case final result?) ...[
+                    const SizedBox(height: 8),
                     if (result['error'] != null)
                       Text(
                         result['error'].toString(),
@@ -391,16 +417,16 @@ class _DnsToolsState extends State<DnsTools> {
                             : () => change(address: candidate.key),
                         child: const Text('Применить для адаптера'),
                       ),
-                  ] else
+                  ] else if (testing)
                     Text(
-                      testing ? 'Ожидает результата…' : 'Ещё не проверен',
+                      'Ожидает результата…',
                       style: TextStyle(color: appColors(context).muted),
                     ),
                 ],
-              ),
+              ],
             ),
           ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 20),
         if (adapters.isNotEmpty)
           DropdownButtonFormField<String>(
             key: ValueKey(selected),
@@ -425,7 +451,7 @@ class _DnsToolsState extends State<DnsTools> {
           ),
         const SizedBox(height: 12),
         Text(
-          'Тест обычного DNS (UDP/TCP, IPv4). DoH, IPv6 и DNS внутри VPN не изменяются. Результат зависит от сети и кэша; перед выбором повторите тест. Для изменения DNS отключите VPN и запустите SVOI от администратора.',
+          'Изменится только DNS для IPv4. DoH, IPv6 и настройки VPN сохранятся. Для изменения отключите VPN и запустите SVOI от администратора.',
           style: TextStyle(
             color: appColors(context).muted,
             fontSize: 12,

@@ -286,10 +286,30 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                           ],
                         ),
                       ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                        child: Row(
+                          children: [
+                            for (int i = 0; i < 2; i++) ...[
+                              if (i > 0) const SizedBox(width: 6),
+                              Expanded(
+                                child: AnimatedContainer(
+                                  duration: connectionMotion(context),
+                                  height: 3,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(4),
+                                    color: i <= _step ? p.accent : p.edge,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                       Flexible(
                         child: SingleChildScrollView(
                           controller: _scroll,
-                          padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
+                          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
                           child: _step == 0 ? _themes(p, choice) : _ready(p),
                         ),
                       ),

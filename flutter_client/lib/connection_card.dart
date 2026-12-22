@@ -1,42 +1,16 @@
 part of 'main.dart';
 
-Future<void> showServerPicker(
-  BuildContext context,
-  SvoiController c,
-) => showDialog<void>(
-  context: context,
-  builder: (dialog) => Dialog(
-    child: SizedBox(
-      width: 860,
-      height: MediaQuery.sizeOf(dialog).height * .84,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Выберите сервер',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Закрыть',
-                  onPressed: () => Navigator.pop(dialog),
-                  icon: const SvoiIcon(LucideIcons.x),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ServerPage(c: c, onSelected: () => Navigator.pop(dialog)),
-          ),
-        ],
+Future<void> showServerPicker(BuildContext context, SvoiController c) =>
+    showDesktopSheet(
+      context,
+      'Выберите сервер',
+      Builder(
+        builder: (dialog) =>
+            ServerPage(c: c, onSelected: () => Navigator.pop(dialog)),
       ),
-    ),
-  ),
-);
+      width: 860,
+      icon: LucideIcons.layers,
+    );
 
 class ConnectionCard extends StatelessWidget {
   const ConnectionCard({super.key, required this.c});

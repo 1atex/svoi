@@ -502,7 +502,10 @@ class ServerPingButton extends StatelessWidget {
                     showDialog<void>(
                       context: context,
                       builder: (dialog) => AlertDialog(
-                        title: Text(result.failureLabel),
+                        title: SheetTitle(
+                          result.failureLabel,
+                          LucideIcons.activity,
+                        ),
                         content: Text(result.error!),
                         actions: [
                           TextButton(

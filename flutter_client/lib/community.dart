@@ -29,7 +29,7 @@ class _CommunityButtonState extends State<CommunityButton> {
   Future<void> _showFailure(bool missing) => showDialog<void>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: const Text('Не удалось открыть Telegram'),
+      title: const SheetTitle('Не удалось открыть Telegram', Icons.telegram),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

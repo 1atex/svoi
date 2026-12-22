@@ -117,21 +117,7 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
     final isCode = input.text.trim().startsWith('SVOI1.');
     return AlertDialog(
       scrollable: true,
-      title: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: p.accent.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: SvoiIcon(LucideIcons.plus, size: 22, color: p.accent),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(child: Text('Добавить подписку')),
-        ],
-      ),
+      title: const SheetTitle('Добавить подписку', LucideIcons.plus),
       content: SizedBox(
         width: 500,
         child: Column(
@@ -142,9 +128,9 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
               runSpacing: 8,
               children: [
                 for (final item in [
-                  (LucideIcons.link, 'Ссылка / текст'),
+                  (Icons.link_rounded, 'Ссылка / текст'),
                   (LucideIcons.users, 'Код SVOI'),
-                  (LucideIcons.file, 'Из файла'),
+                  (Icons.article_outlined, 'Из файла'),
                 ].indexed)
                   ChoiceChip(
                     avatar: SvoiIcon(
@@ -155,6 +141,13 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                     label: Text(item.$2.$2),
                     selected: mode == item.$1,
                     showCheckmark: false,
+                    side: BorderSide.none,
+                    backgroundColor: p.raised,
+                    labelStyle: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: mode == item.$1 ? p.accent : p.muted,
+                    ),
                     onSelected: reading
                         ? null
                         : (_) => setState(() {
@@ -184,8 +177,8 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                           children: [
                             SvoiIcon(
                               filename.isEmpty
-                                  ? LucideIcons.file
-                                  : LucideIcons.fileCheck,
+                                  ? Icons.article_outlined
+                                  : LucideIcons.circleCheck,
                               size: 32,
                               color: p.accent,
                             ),
@@ -214,13 +207,29 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                         key: ValueKey('import-text-$mode'),
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text(
-                            mode == 1
-                                ? 'Вставьте код SVOI1. Перед импортом покажем состав профиля.'
-                                : 'Вставьте подписку, JSON или список ссылок по одной на строку.',
-                            style: TextStyle(color: p.muted, fontSize: 13),
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                mode == 1
+                                    ? 'Код профиля'
+                                    : 'Ссылка или конфигурация',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: paste,
+                                icon: const SvoiIcon(
+                                  LucideIcons.clipboardPaste,
+                                  size: 17,
+                                ),
+                                label: const Text('Вставить из буфера'),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 6),
                           TextField(
                             key: ValueKey('import-input-$mode'),
                             controller: input,
@@ -229,6 +238,11 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                               filename = '';
                             }),
                             autofocus: true,
+                            style: const TextStyle(
+                              fontFamily: 'Consolas',
+                              fontSize: 14,
+                              height: 1.55,
+                            ),
                             minLines: 3,
                             maxLines: 6,
                             enableSuggestions: false,
@@ -236,22 +250,15 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                             decoration: InputDecoration(
                               hintText: mode == 1
                                   ? 'SVOI1.…'
-                                  : 'https://…   vless://…   trojan://…   JSON',
+                                  : 'https://…  или  vless://…',
                               filled: true,
                               fillColor: p.canvas,
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              onPressed: paste,
-                              icon: const SvoiIcon(
-                                LucideIcons.clipboardPaste,
-                                size: 17,
-                              ),
-                              label: const Text('Вставить из буфера'),
-                            ),
+                          Text(
+                            mode == 1 ? 'Сначала покажем состав профиля.' : 'Поддерживаются JSON, YAML и ссылки по одной на строку.',
+                            style: TextStyle(color: p.muted, fontSize: 12),
                           ),
                         ],
                       ),
@@ -259,6 +266,11 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
             ),
             if (mode != 1 && !isCode && hasInput)
               ExpansionTile(
+                leading: SvoiIcon(
+                  LucideIcons.slidersHorizontal,
+                  color: p.muted,
+                  size: 18,
+                ),
                 tilePadding: EdgeInsets.zero,
                 title: const Text('Параметры импорта'),
                 subtitle: Text(
@@ -343,20 +355,6 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SvoiIcon(LucideIcons.layers, size: 15, color: p.muted),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    isCode ? 'Сначала просмотр, затем подтверждение импорта.' : 'Формат определим автоматически. Существующие подписки останутся.',
-                    style: TextStyle(color: p.muted, fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
           ],
         ),
       ),

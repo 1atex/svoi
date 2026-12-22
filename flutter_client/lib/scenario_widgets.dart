@@ -11,7 +11,7 @@ Future<void> saveScenarioDialog(BuildContext context, SvoiController c) async {
     context: context,
     builder: (dialog) => StatefulBuilder(
       builder: (context, setLocal) => AlertDialog(
-        title: const Text('Сохранить сценарий'),
+        title: const SheetTitle('Сохранить сценарий', LucideIcons.layers),
         content: SizedBox(
           width: 420,
           child: SingleChildScrollView(

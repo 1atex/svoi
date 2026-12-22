@@ -150,42 +150,61 @@ class _DesktopTitlebarState extends State<DesktopTitlebar> {
                 for (final (index, label, icon) in tabs)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: Tooltip(
-                      message: label,
-                      child: TextButton(
-                        key: ValueKey('desktop-tab-$index'),
-                        style: TextButton.styleFrom(
-                          minimumSize: Size(narrow ? 40 : 48, 44),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: labels
-                                ? 12
-                                : narrow
-                                ? 10
-                                : 14,
-                          ),
-                          foregroundColor: widget.page == index
-                              ? appColors(context).accent
-                              : appColors(context).muted,
-                          backgroundColor: widget.page == index
-                              ? appColors(context).selected
-                              : Colors.transparent,
-                          textStyle: tabStyle,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                    child: Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        Tooltip(
+                          message: label,
+                          child: TextButton(
+                            key: ValueKey('desktop-tab-$index'),
+                            style: TextButton.styleFrom(
+                              minimumSize: Size(narrow ? 40 : 48, 44),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: labels
+                                    ? 12
+                                    : narrow
+                                    ? 10
+                                    : 14,
+                              ),
+                              foregroundColor: widget.page == index
+                                  ? appColors(context).accent
+                                  : appColors(context).muted,
+                              textStyle: tabStyle,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                            ),
+                            onPressed: () => widget.onPage!(index),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SvoiIcon(icon, size: 18),
+                                if (labels || index == 7) ...[
+                                  const SizedBox(width: 9),
+                                  Text(label),
+                                ],
+                              ],
+                            ),
                           ),
                         ),
-                        onPressed: () => widget.onPage!(index),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SvoiIcon(icon, size: 18),
-                            if (labels || index == 7) ...[
-                              const SizedBox(width: 9),
-                              Text(label),
-                            ],
-                          ],
+                        Positioned(
+                          bottom: 0,
+                          left: 10,
+                          right: 10,
+                          child: IgnorePointer(
+                            child: AnimatedContainer(
+                              duration: connectionMotion(context),
+                              height: 2,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(2),
+                                color: widget.page == index
+                                    ? appColors(context).accent
+                                    : Colors.transparent,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
               Expanded(child: SizedBox(key: _gap, height: 56)),

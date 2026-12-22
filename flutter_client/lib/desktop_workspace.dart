@@ -1,36 +1,63 @@
 part of 'main.dart';
 
+class SheetTitle extends StatelessWidget {
+  const SheetTitle(this.title, this.icon, {super.key});
+  final String title;
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      SvoiIcon(icon, color: appColors(context).accent, size: 21),
+      const SizedBox(width: 12),
+      Flexible(
+        child: Text(title, style: Theme.of(context).dialogTheme.titleTextStyle),
+      ),
+    ],
+  );
+}
+
 Future<void> showDesktopSheet(
   BuildContext context,
   String title,
-  Widget child,
-) => showDialog<void>(
+  Widget child, {
+  double width = 780,
+  IconData? icon,
+}) => showDialog<void>(
   context: context,
   builder: (dialog) => Dialog(
+    clipBehavior: Clip.antiAlias,
+    backgroundColor: appColors(dialog).canvas,
     child: SizedBox(
-      width: 780,
-      height: MediaQuery.sizeOf(dialog).height * .85,
+      width: width,
+      height: MediaQuery.sizeOf(dialog).height * .87,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 12, 12, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
+          ColoredBox(
+            color: appColors(dialog).surface,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 10, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SheetTitle(
+                      title,
+                      icon ??
+                          switch (child) {
+                            ProfilePage _ => LucideIcons.users,
+                            ScenarioManager _ => LucideIcons.layers,
+                            RoutingPage _ => LucideIcons.network,
+                            DnsTools _ => Icons.dns_outlined,
+                            _ => LucideIcons.slidersHorizontal,
+                          },
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Закрыть',
-                  onPressed: () => Navigator.pop(dialog),
-                  icon: const SvoiIcon(LucideIcons.x),
-                ),
-              ],
+                  IconButton(
+                    tooltip: 'Закрыть',
+                    onPressed: () => Navigator.pop(dialog),
+                    icon: const SvoiIcon(LucideIcons.x, size: 18),
+                  ),
+                ],
+              ),
             ),
           ),
           const Divider(),

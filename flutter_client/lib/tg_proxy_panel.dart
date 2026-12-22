@@ -12,7 +12,7 @@ class TelegramProxyPanel extends StatelessWidget {
       await showDialog<void>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: const Text('Откройте Telegram Desktop'),
+          title: const SheetTitle('Откройте Telegram Desktop', Icons.telegram),
           content: const Text(
             'Установите Telegram Desktop или скопируйте ссылку и откройте её в Telegram. Подтвердите подключение к прокси в появившемся окне.',
           ),
@@ -153,7 +153,10 @@ class TelegramProxyPanel extends StatelessWidget {
                             final port = await showDialog<int>(
                               context: context,
                               builder: (dialog) => AlertDialog(
-                                title: const Text('Порт Telegram-прокси'),
+                                title: const SheetTitle(
+                                  'Порт Telegram-прокси',
+                                  LucideIcons.network,
+                                ),
                                 content: TextField(
                                   controller: input,
                                   keyboardType: TextInputType.number,
@@ -192,7 +195,10 @@ class TelegramProxyPanel extends StatelessWidget {
                     onPressed: () => showDialog<void>(
                       context: context,
                       builder: (dialog) => AlertDialog(
-                        title: const Text('Журнал Telegram-прокси'),
+                        title: const SheetTitle(
+                          'Журнал Telegram-прокси',
+                          LucideIcons.scrollText,
+                        ),
                         content: SizedBox(
                           width: 650,
                           child: SingleChildScrollView(

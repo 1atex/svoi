@@ -185,7 +185,7 @@ Future<void> showDiagnostics(
 ) => showDialog<void>(
   context: context,
   builder: (dialog) => AlertDialog(
-    title: const Text('Диагностика соединения'),
+    title: const SheetTitle('Диагностика соединения', LucideIcons.activity),
     content: SizedBox(
       width: 540,
       child: ListenableBuilder(

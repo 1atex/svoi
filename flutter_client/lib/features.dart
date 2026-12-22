@@ -47,11 +47,24 @@ class ConfigPane extends StatelessWidget {
         ],
       ),
       Expanded(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.only(top: 12),
-          child: SelectableText(
-            text,
-            style: const TextStyle(fontFamily: 'Consolas', fontSize: 12),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: appColors(context).canvas,
+            border: Border.all(color: appColors(context).edge),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Scrollbar(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(14),
+              child: SelectableText(
+                text,
+                style: const TextStyle(
+                  fontFamily: 'Consolas',
+                  fontSize: 13,
+                  height: 1.55,
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -72,7 +85,7 @@ Future<bool> confirmAction(
     await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(title),
+        title: SheetTitle(title, LucideIcons.circleAlert),
         content: SizedBox(width: 440, child: Text(text)),
         actions: [
           TextButton(
@@ -101,7 +114,7 @@ Future<Map<String, String>?> editFields(
   return showDialog<Map<String, String>>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(title),
+      title: SheetTitle(title, LucideIcons.slidersHorizontal),
       content: SizedBox(
         width: 520,
         child: SingleChildScrollView(
@@ -150,11 +163,66 @@ class FeatureBody extends StatelessWidget {
   const FeatureBody({super.key, required this.children});
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 1000 ? 16 : 28),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final inset = box.maxWidth < 680 ? 14.0 : 24.0;
+      return ListView(
+        padding: EdgeInsets.all(inset),
+        children: [
+          for (final child in children)
+            Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1080),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: SizedBox(width: double.infinity, child: child),
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+class WorkspaceTitle extends StatelessWidget {
+  const WorkspaceTitle(this.title, {super.key, this.subtitle, this.trailing});
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      for (final child in children)
-        Padding(padding: const EdgeInsets.only(bottom: 20), child: child),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                color: appColors(context).ink,
+                fontWeight: FontWeight.w600,
+                fontSize: 22,
+                height: 1.3,
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+      if (subtitle != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            subtitle!,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.5,
+              color: appColors(context).muted,
+            ),
+          ),
+        ),
     ],
   );
 }
@@ -172,27 +240,29 @@ class Section extends StatelessWidget {
   final bool showHeading;
   final List<Widget> children;
   @override
-  Widget build(BuildContext context) => Panel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (showHeading)
-          Text(
-            title,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (showHeading &&
+          context.findAncestorWidgetOfExactType<SettingsDetailPage>()?.title !=
+              title) ...[
+        WorkspaceTitle(title, subtitle: subtitle),
+        const SizedBox(height: 16),
+      ] else if (subtitle != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Text(
+            subtitle!,
+            style: TextStyle(height: 1.5, color: appColors(context).muted),
           ),
-        if (subtitle != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              subtitle!,
-              style: TextStyle(color: appColors(context).muted, height: 1.5),
-            ),
-          ),
-        if (showHeading || subtitle != null) const SizedBox(height: 18),
-        ...children,
-      ],
-    ),
+        ),
+      Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      ),
+    ],
   );
 }
 
@@ -217,6 +287,7 @@ Future<void> editSource(
           : 1,
       initialIndex: inspect && dev ? 3 : 0,
       child: Dialog(
+        clipBehavior: Clip.antiAlias,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -230,6 +301,14 @@ Future<void> editSource(
                 padding: const EdgeInsets.fromLTRB(20, 16, 10, 8),
                 child: Row(
                   children: [
+                    SvoiIcon(
+                      source['remote'] == true
+                          ? LucideIcons.layers
+                          : LucideIcons.fileCode,
+                      color: appColors(context).accent,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,7 +387,7 @@ Future<void> editSource(
                             spacing: 8,
                             runSpacing: 6,
                             children: [
-                              TextButton(
+                              OutlinedButton.icon(
                                 onPressed: () async {
                                   Navigator.pop(dialog);
                                   final fields = await editFields(
@@ -331,10 +410,14 @@ Future<void> editSource(
                                     await c.refreshSource(source['id']);
                                   }
                                 },
-                                child: const Text('Изменить'),
+                                icon: const SvoiIcon(
+                                  Icons.edit_outlined,
+                                  size: 16,
+                                ),
+                                label: const Text('Изменить'),
                               ),
                               if (source['remote'] == true)
-                                TextButton(
+                                OutlinedButton.icon(
                                   onPressed: () async {
                                     await c.action(() async {
                                       final exported = await c.api.request(
@@ -347,7 +430,11 @@ Future<void> editSource(
                                       );
                                     });
                                   },
-                                  child: const Text('Сохранить оригинал'),
+                                  icon: const SvoiIcon(
+                                    LucideIcons.download,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Сохранить оригинал'),
                                 ),
                               TextButton(
                                 onPressed: () async {
@@ -406,7 +493,7 @@ Future<void> receivePreview(
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Получить «${data['name']}»'),
+        title: SheetTitle('Получить «${data['name']}»', LucideIcons.fileInput),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
@@ -474,8 +561,7 @@ class ProfilePage extends StatelessWidget {
         children: [
           Section(
             'Ваши профили',
-            subtitle:
-                'Каждый профиль хранит свои подписки и параметры запроса.',
+            subtitle: 'У каждого профиля свои подписки и параметры запроса.',
             children: [
               for (final session in c.sessions.value)
                 ListTile(
@@ -488,10 +574,7 @@ class ProfilePage extends StatelessWidget {
                   ),
                   title: Text(session['name']),
                   trailing: session['token'] == c.api.token
-                      ? Text(
-                          'Активный',
-                          style: TextStyle(color: appColors(context).muted),
-                        )
+                      ? const StatusPill('Активный', active: true)
                       : null,
                   onTap: c.busy.value || session['token'] == c.api.token
                       ? null
@@ -550,7 +633,10 @@ class ProfilePage extends StatelessWidget {
                               await showDialog<void>(
                                 context: context,
                                 builder: (context) => AlertDialog(
-                                  title: const Text('Поделиться профилем'),
+                                  title: const SheetTitle(
+                                    'Поделиться профилем',
+                                    Icons.ios_share,
+                                  ),
                                   content: SizedBox(
                                     width: 560,
                                     child: Column(
@@ -622,31 +708,48 @@ class ProfilePage extends StatelessWidget {
             'Параметры запроса',
             subtitle: 'Общий IP передаётся в X-Remnawave-Real-IP при загрузке подписок. Он не меняет внешний IP. Оставьте поле пустым, чтобы не отправлять заголовок.',
             children: [
-              for (final entry in {
-                'hwid': 'HWID',
-                'os': 'ОС',
-                'model': 'Устройство',
-                'locale': 'Язык',
-                'userAgent': 'User-Agent',
-                'familyIp': 'Общий IP группы (необязательно)',
-              }.entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.value,
-                        style: TextStyle(
-                          color: appColors(context).muted,
-                          fontSize: 12,
+              LayoutBuilder(
+                builder: (context, box) => Wrap(
+                  spacing: 18,
+                  runSpacing: 16,
+                  children: [
+                    for (final entry in {
+                      'hwid': 'HWID',
+                      'os': 'ОС',
+                      'model': 'Устройство',
+                      'locale': 'Язык',
+                      'userAgent': 'User-Agent',
+                      'familyIp': 'Общий IP группы (необязательно)',
+                    }.entries)
+                      SizedBox(
+                        width: box.maxWidth >= 550
+                            ? (box.maxWidth - 18) / 2
+                            : box.maxWidth,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              entry.value,
+                              style: TextStyle(
+                                color: appColors(context).muted,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            SelectableText(
+                              identity[entry.key]?.toString() ?? '—',
+                              style: const TextStyle(
+                                fontFamily: 'Consolas',
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      SelectableText(identity[entry.key]?.toString() ?? '—'),
-                    ],
-                  ),
+                  ],
                 ),
+              ),
+              const Divider(height: 30),
               Align(
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton.icon(
@@ -746,7 +849,12 @@ class RoutingPage extends StatelessWidget {
                 'exclude': 'Все, кроме выбранных',
               }.entries)
                 ListTile(
-                  contentPadding: EdgeInsets.zero,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                  selected: routing['mode'] == entry.key,
+                  selectedTileColor: appColors(context).selected,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
                   leading: SvoiIcon(
                     routing['mode'] == entry.key
                         ? Icons.radio_button_checked
@@ -1016,23 +1124,7 @@ class PreferencesPage extends StatelessWidget {
               Section('Dev Mode', children: [DevModeSwitch(c: c)]),
             if (Platform.isWindows)
               Section('Интеграции', children: [NightIslandPanel(c: c)]),
-            Section(
-              'Сценарии',
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () => showDesktopSheet(
-                      context,
-                      'Сценарии',
-                      ScenarioManager(c: c),
-                    ),
-                    icon: const SvoiIcon(LucideIcons.layers, size: 16),
-                    label: const Text('Управлять сценариями'),
-                  ),
-                ),
-              ],
-            ),
+            ScenarioManager(c: c),
             ProbeSettingsPanel(c: c),
             Section(
               'Автоматизация',
@@ -1233,7 +1325,10 @@ class PreferencesPage extends StatelessWidget {
                         if (u['notes']?.toString().isNotEmpty == true)
                           ExpansionTile(
                             tilePadding: EdgeInsets.zero,
-                            title: const Text('Что нового'),
+                            title: const SheetTitle(
+                              'Что нового',
+                              LucideIcons.scrollText,
+                            ),
                             children: [SelectableText(u['notes'])],
                           ),
                         const SizedBox(height: 12),
@@ -1250,31 +1345,7 @@ class PreferencesPage extends StatelessWidget {
                 ),
               ],
             ),
-            Section(
-              'Сетевые инструменты',
-              children: [
-                Text(
-                  'Сравните текущий DNS с альтернативами и сохраните возможность вернуть прежние настройки.',
-                  style: TextStyle(
-                    color: appColors(context).muted,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () => showDesktopSheet(
-                      context,
-                      'Сетевые инструменты',
-                      DnsTools(c: c),
-                    ),
-                    icon: const SvoiIcon(Icons.dns_outlined),
-                    label: const Text('Подобрать DNS'),
-                  ),
-                ),
-              ],
-            ),
+            DnsTools(c: c),
             Section(
               'SVOI',
               children: [

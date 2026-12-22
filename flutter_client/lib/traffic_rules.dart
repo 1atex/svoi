@@ -84,6 +84,7 @@ class _DirectSitesPanelState extends State<DirectSitesPanel> {
                 enabled: !c.busy.value,
                 onSubmitted: (_) => add(),
                 decoration: InputDecoration(
+                  prefixIcon: const SvoiIcon(LucideIcons.globe, size: 17),
                   labelText: 'Домен сайта',
                   hintText: 'yandex.ru',
                   errorText: error.isEmpty ? null : error,
@@ -108,7 +109,7 @@ class _DirectSitesPanelState extends State<DirectSitesPanel> {
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   title: Text(domain),
-                  subtitle: const Text('Включая поддомены'),
+                  leading: const SvoiIcon(LucideIcons.globe, size: 16),
                   trailing: IconButton(
                     tooltip: 'Удалить исключение $domain',
                     onPressed: c.busy.value

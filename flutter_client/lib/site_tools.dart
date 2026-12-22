@@ -3,28 +3,90 @@ part of 'main.dart';
 class NetworkToolsPage extends StatelessWidget {
   const NetworkToolsPage({super.key, required this.c});
   final SvoiController c;
+  static const tools = [
+    ('Скорость', LucideIcons.gauge),
+    ('Проверить сайт', LucideIcons.globe),
+    ('DNS', Icons.dns_outlined),
+  ];
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 3,
-    child: Column(
-      children: [
-        TabBar(
-          tabs: [
-            const Tab(text: 'Скорость'),
-            const Tab(text: 'Проверить сайт'),
-            const Tab(text: 'DNS'),
+    length: tools.length,
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final tabs = DefaultTabController.of(context);
+        final p = appColors(context);
+        final content = TabBarView(
+          children: [
+            SpeedTools(c: c),
+            SiteCheckPanel(c: c),
+            Platform.isWindows ? DnsTools(c: c) : DnsComparePanel(c: c),
           ],
-        ),
-        Expanded(
-          child: TabBarView(
-            children: [
-              SpeedTools(c: c),
-              SiteCheckPanel(c: c),
-              Platform.isWindows ? DnsTools(c: c) : DnsComparePanel(c: c),
+        );
+        final wide = box.maxWidth >= 940;
+        return Flex(
+          direction: wide ? Axis.horizontal : Axis.vertical,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!wide)
+              TabBar(tabs: [for (final tool in tools) Tab(text: tool.$1)])
+            else ...[
+              SizedBox(
+                width: 194,
+                child: ListenableBuilder(
+                  listenable: tabs,
+                  builder: (context, _) => ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 26, 12, 12),
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(left: 12, bottom: 16),
+                        child: Eyebrow('ДИАГНОСТИКА'),
+                      ),
+                      for (final (i, tool) in tools.indexed)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Material(
+                            color: tabs.index == i
+                                ? p.selected
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(9),
+                            child: ListTile(
+                              minTileHeight: 44,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              horizontalTitleGap: 10,
+                              minLeadingWidth: 18,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              leading: SvoiIcon(
+                                tool.$2,
+                                size: 17,
+                                color: tabs.index == i ? p.accent : p.muted,
+                              ),
+                              selected: tabs.index == i,
+                              title: Text(
+                                tool.$1,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: tabs.index == i ? p.accent : p.ink,
+                                ),
+                              ),
+                              onTap: () => tabs.animateTo(i),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const VerticalDivider(width: 1),
             ],
-          ),
-        ),
-      ],
+            Expanded(child: content),
+          ],
+        );
+      },
     ),
   );
 }
@@ -225,8 +287,8 @@ class _SiteCheckPanelState extends State<SiteCheckPanel> {
     builder: (context, _) => FeatureBody(
       children: [
         Section(
-          'Почему не открывается сайт?',
-          subtitle: 'Проверка по запросу. Напрямую: DNS IPv4, TCP и HTTP(S) через физический адаптер Windows. Через профиль: HTTP(S) с его маршрутизацией.',
+          'Доступность сайта',
+          subtitle: 'Для прямого соединения проверим DNS, TCP и HTTP(S). Для профиля — HTTP(S) с его правилами маршрутизации.',
           children: [
             TextField(
               key: const ValueKey('site-url'),
@@ -235,6 +297,7 @@ class _SiteCheckPanelState extends State<SiteCheckPanel> {
               onSubmitted: (_) => run(),
               onChanged: (_) => clearResults(),
               decoration: InputDecoration(
+                prefixIcon: const SvoiIcon(LucideIcons.globe, size: 17),
                 labelText: 'Адрес сайта',
                 hintText: 'https://youtube.com',
                 errorText: error.isEmpty ? null : error,
@@ -246,6 +309,7 @@ class _SiteCheckPanelState extends State<SiteCheckPanel> {
               initialValue: availableServer(serverId) ? serverId : null,
               isExpanded: true,
               decoration: const InputDecoration(
+                prefixIcon: SvoiIcon(Icons.dns_outlined, size: 17),
                 labelText: 'Профиль для сравнения',
               ),
               items: [
@@ -397,7 +461,7 @@ class _SiteCheckPanelState extends State<SiteCheckPanel> {
                 label: const Text('Добавить сайт в исключения'),
               ),
             Text(
-              'Проверка профиля учитывает исключения сайтов. DNS и TCP внутри профиля отдельно не измеряются. Его правила могут направлять сайт напрямую. Для проверки другого профиля отключите работающий TUN.',
+              'Правила профиля могут отправить запрос напрямую. Для проверки другого профиля отключите активный TUN.',
               style: TextStyle(
                 color: appColors(context).muted,
                 fontSize: 12,

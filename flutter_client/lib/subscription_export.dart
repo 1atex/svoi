@@ -45,16 +45,34 @@ class _SubscriptionExportState extends State<SubscriptionExport> {
     final selected = compatible.where((id) => !excluded.contains(id)).toList();
     return AlertDialog(
       scrollable: true,
-      title: const Text('Экспорт узлов'),
+      title: const SheetTitle('Экспорт узлов', LucideIcons.download),
       content: SizedBox(
         width: 480,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SegmentedButton<bool>(
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                selectedForegroundColor: p.accent,
+                selectedBackgroundColor: p.selected,
+                foregroundColor: p.muted,
+                side: BorderSide(color: p.edge),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
               segments: const [
-                ButtonSegment(value: false, label: Text('Xray JSON')),
-                ButtonSegment(value: true, label: Text('Ссылки')),
+                ButtonSegment(
+                  icon: SvoiIcon(LucideIcons.fileCode, size: 17),
+                  value: false,
+                  label: Text('Xray JSON'),
+                ),
+                ButtonSegment(
+                  icon: SvoiIcon(Icons.link_rounded, size: 17),
+                  value: true,
+                  label: Text('Ссылки'),
+                ),
               ],
               selected: {uri},
               onSelectionChanged: (v) => setState(() => uri = v.first),
@@ -89,6 +107,7 @@ class _SubscriptionExportState extends State<SubscriptionExport> {
                 ],
               ),
             ],
+            const Divider(height: 22),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Добавить названия'),

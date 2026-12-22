@@ -15,31 +15,6 @@ class _ZapretPageState extends State<ZapretPage> {
   @override
   Widget build(BuildContext context) => FeatureBody(
     children: [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(
-          onPressed: () => showDialog<void>(
-            context: context,
-            builder: (dialog) => AlertDialog(
-              contentPadding: const EdgeInsets.all(16),
-              content: SizedBox(
-                width: 680,
-                child: SingleChildScrollView(
-                  child: TelegramProxyPanel(c: widget.c),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialog),
-                  child: const Text('Закрыть'),
-                ),
-              ],
-            ),
-          ),
-          icon: const SvoiIcon(Icons.telegram, size: 18),
-          label: const Text('Telegram-прокси'),
-        ),
-      ),
       RemotePanel(
         c: widget.c,
         path: 'zapret',
@@ -62,61 +37,84 @@ class _ZapretPageState extends State<ZapretPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                runSpacing: 10,
+                spacing: 12,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: appColors(context).accent.withValues(alpha: .1),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: SvoiIcon(
-                      LucideIcons.shield,
-                      color: appColors(context).accent,
-                      size: 23,
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 14,
+                        children: [
+                          const Text(
+                            'zapret',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          StatusPill(
+                            running
+                                ? 'Работает'
+                                : z['pausedForVPN'] == true
+                                ? 'Пауза на время VPN'
+                                : installed
+                                ? 'Остановлен'
+                                : 'Не установлен',
+                            active: running,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        [
+                          'Flowseal',
+                          if (z['managed'] == true &&
+                              z['version']?.toString().isNotEmpty == true)
+                            z['version'],
+                          if (z['binary'] != null)
+                            z['binary']
+                          else if (!installed)
+                            'не установлен',
+                        ].join(' · '),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: appColors(context).muted,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'zapret',
-                          style: TextStyle(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w600,
+                  OutlinedButton.icon(
+                    onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (dialog) => AlertDialog(
+                        backgroundColor: appColors(dialog).canvas,
+                        contentPadding: const EdgeInsets.fromLTRB(
+                          20,
+                          20,
+                          20,
+                          0,
+                        ),
+                        content: SizedBox(
+                          width: 680,
+                          child: SingleChildScrollView(
+                            child: TelegramProxyPanel(c: widget.c),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          [
-                            'Flowseal',
-                            if (z['managed'] == true &&
-                                z['version']?.toString().isNotEmpty == true)
-                              z['version'],
-                            if (z['binary'] != null)
-                              z['binary']
-                            else if (!installed)
-                              'не установлен',
-                          ].join(' · '),
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: appColors(context).muted,
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialog),
+                            child: const Text('Закрыть'),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  StatusPill(
-                    running
-                        ? 'Работает'
-                        : z['pausedForVPN'] == true
-                        ? 'Пауза на время VPN'
-                        : installed
-                        ? 'Остановлен'
-                        : 'Не установлен',
-                    active: running,
+                    icon: const SvoiIcon(Icons.telegram, size: 18),
+                    label: const Text('Telegram-прокси'),
                   ),
                 ],
               ),
@@ -164,7 +162,21 @@ class _ZapretPageState extends State<ZapretPage> {
                     ChoiceChip(
                       showCheckmark: false,
                       selected: tab == entry.$1,
-                      avatar: SvoiIcon(entry.$3, size: 15),
+                      avatar: SvoiIcon(
+                        entry.$3,
+                        size: 15,
+                        color: tab == entry.$1
+                            ? appColors(context).accent
+                            : appColors(context).muted,
+                      ),
+                      labelStyle: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: tab == entry.$1
+                            ? appColors(context).accent
+                            : appColors(context).muted,
+                      ),
+                      side: BorderSide.none,
                       label: Text(entry.$2),
                       onSelected: (_) => setState(() => tab = entry.$1),
                     ),
@@ -194,7 +206,13 @@ class _ZapretPageState extends State<ZapretPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Eyebrow('СТРАТЕГИЯ ОБХОДА'),
+                        const Text(
+                          'Стратегия обхода',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                          ),
+                        ),
                         const SizedBox(height: 16),
                         DropdownButtonFormField<String>(
                           key: ValueKey('strategy-$current'),
@@ -225,7 +243,7 @@ class _ZapretPageState extends State<ZapretPage> {
                         Text(
                           running
                               ? 'Чтобы сменить стратегию, сначала остановите zapret.'
-                              : 'Выберите стратегию и запустите. Если сайты недоступны, сравните варианты во вкладке «Проверки».',
+                              : 'Сравнить стратегии можно на вкладке «Проверки».',
                           style: TextStyle(
                             color: appColors(context).muted,
                             fontSize: 12,
@@ -275,7 +293,7 @@ class _ZapretPageState extends State<ZapretPage> {
                           ),
                         const SizedBox(height: 16),
                         Text(
-                          'Автозапуск SVOI и выбранной стратегии при входе в Windows включается в Настройках.',
+                          'Автозапуск при входе в Windows — в разделе «Автоматизация».',
                           style: TextStyle(
                             color: appColors(context).muted,
                             fontSize: 12,
@@ -618,7 +636,7 @@ class _ZapretPageState extends State<ZapretPage> {
   );
 
   Widget _columns(Widget left, Widget right) => LayoutBuilder(
-    builder: (context, constraints) => constraints.maxWidth >= 850
+    builder: (context, constraints) => constraints.maxWidth >= 734
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -789,7 +807,7 @@ class _ZapretPageState extends State<ZapretPage> {
                       onTap: () => showDialog<void>(
                         context: context,
                         builder: (dialog) => AlertDialog(
-                          title: Text(title),
+                          title: SheetTitle(title, LucideIcons.activity),
                           content: SingleChildScrollView(
                             child: SelectableText(
                               '${r['strategy'] ?? ''}\n${r['check'] ?? ''}\n${r['state'] ?? ''}\n\n${r['detail'] ?? ''}',

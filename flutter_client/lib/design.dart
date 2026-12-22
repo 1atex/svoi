@@ -36,20 +36,30 @@ class AppButton extends StatelessWidget {
   final bool primary, expand;
   @override
   Widget build(BuildContext context) {
-    final child = Text(
+    final text = Text(
       label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.center,
     );
     final leading = icon == null ? null : SvoiIcon(icon, size: 17);
+    final child = expand && leading != null
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              leading,
+              const SizedBox(width: 8),
+              Flexible(child: text),
+            ],
+          )
+        : text;
     return ShadTheme(
       data: _buttonTheme(context),
       child: primary
           ? ShadButton(
               onPressed: onPressed,
               enabled: onPressed != null,
-              leading: leading,
+              leading: expand ? null : leading,
               width: expand ? double.infinity : null,
               expands: expand,
               height: 46,
@@ -58,7 +68,7 @@ class AppButton extends StatelessWidget {
           : ShadButton.outline(
               onPressed: onPressed,
               enabled: onPressed != null,
-              leading: leading,
+              leading: expand ? null : leading,
               width: expand ? double.infinity : null,
               expands: expand,
               height: 42,

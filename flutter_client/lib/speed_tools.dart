@@ -357,20 +357,11 @@ class _SpeedToolsState extends State<SpeedTools> {
             key: const ValueKey('speed-results-scroll'),
             padding: const EdgeInsets.all(24),
             children: [
-              Text(
-                'Сравните своё подключение',
-                style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: p.ink,
-                ),
+              const WorkspaceTitle(
+                'Интернетометр',
+                subtitle: 'Сначала измерим скорость напрямую, затем через выбранные серверы. Системный VPN не включится.',
               ),
-              const SizedBox(height: 10),
-              Text(
-                'Сначала напрямую, затем через выбранные профили. Через профиль идёт только трафик замера; системный VPN не включается.',
-                style: TextStyle(color: p.muted, height: 1.6),
-              ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 18),
               if (showSetup)
                 Panel(
                   child: Column(
@@ -378,7 +369,11 @@ class _SpeedToolsState extends State<SpeedTools> {
                     children: [
                       Row(
                         children: [
-                          SvoiIcon(Icons.speed_rounded, color: p.accent),
+                          SvoiIcon(
+                            LucideIcons.layers,
+                            size: 18,
+                            color: p.accent,
+                          ),
                           const SizedBox(width: 10),
                           const Expanded(
                             child: Text(
@@ -394,7 +389,7 @@ class _SpeedToolsState extends State<SpeedTools> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Прямое соединение добавляется автоматически. Выберите до трёх серверов — они проверяются по очереди.',
+                        'Выберите до трёх серверов для проверки по очереди.',
                         style: TextStyle(
                           color: p.muted,
                           fontSize: 12,
@@ -424,7 +419,7 @@ class _SpeedToolsState extends State<SpeedTools> {
                         SizedBox(
                           height: visible.length < 4
                               ? visible.length * 64.0 + 8
-                              : 220,
+                              : 256,
                           child: Scrollbar(
                             child: ListView.builder(
                               itemCount: visible.length,
@@ -432,9 +427,19 @@ class _SpeedToolsState extends State<SpeedTools> {
                                 final s = visible[i];
                                 return CheckboxListTile(
                                   key: ValueKey('speed-server-${s.id}'),
-                                  secondary: CountryMark(country: s.country),
+                                  secondary: CountryMark(
+                                    country: s.country,
+                                    plain: true,
+                                  ),
+                                  selected: selected.contains(s.id),
+                                  selectedTileColor: p.selected,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(9),
+                                  ),
                                   dense: true,
-                                  contentPadding: EdgeInsets.zero,
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
                                   value: selected.contains(s.id),
                                   onChanged: working || !s.availableForCore
                                       ? null
@@ -482,7 +487,7 @@ class _SpeedToolsState extends State<SpeedTools> {
                         ),
                       const SizedBox(height: 14),
                       Text(
-                        'Тестовый узел: svoi.space. Измеряется скорость до него, а не максимальная скорость всех сайтов.',
+                        'Измеряем скорость до svoi.space. На других сайтах она может отличаться.',
                         style: TextStyle(
                           color: p.muted,
                           fontSize: 12,
@@ -717,10 +722,6 @@ class _SpeedToolsState extends State<SpeedTools> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                'До ${(selected.length + 1) * 48} МиБ · обычно 10–20 с на маршрут',
-                style: TextStyle(color: p.muted, fontSize: 12),
-              ),
               if (tunActive)
                 Padding(
                   padding: const EdgeInsets.only(top: 14),
@@ -729,28 +730,46 @@ class _SpeedToolsState extends State<SpeedTools> {
                     style: TextStyle(color: p.accent, height: 1.6),
                   ),
                 ),
-              const SizedBox(height: 8),
               Wrap(
-                spacing: 12,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 14,
                 runSpacing: 8,
                 children: [
-                  FilledButton.icon(
-                    onPressed:
-                        working ||
-                            tunActive ||
-                            c.busy.value ||
-                            c.connectionPhase.value.isNotEmpty
-                        ? null
-                        : start,
-                    icon: const SvoiIcon(Icons.play_arrow_rounded, size: 19),
-                    label: Text(working ? 'Идёт замер…' : 'Сравнить скорость'),
+                  Text(
+                    'До ${(selected.length + 1) * 48} МиБ · обычно 10–20 с на маршрут',
+                    style: TextStyle(color: p.muted, fontSize: 12),
                   ),
-                  if (working)
-                    OutlinedButton.icon(
-                      onPressed: stopping ? null : stop,
-                      icon: const SvoiIcon(Icons.stop_rounded, size: 18),
-                      label: Text(stopping ? 'Останавливаем…' : 'Остановить'),
-                    ),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        onPressed:
+                            working ||
+                                tunActive ||
+                                c.busy.value ||
+                                c.connectionPhase.value.isNotEmpty
+                            ? null
+                            : start,
+                        icon: const SvoiIcon(
+                          Icons.play_arrow_rounded,
+                          size: 19,
+                        ),
+                        label: Text(
+                          working ? 'Идёт замер…' : 'Сравнить скорость',
+                        ),
+                      ),
+                      if (working)
+                        OutlinedButton.icon(
+                          onPressed: stopping ? null : stop,
+                          icon: const SvoiIcon(Icons.stop_rounded, size: 18),
+                          label: Text(
+                            stopping ? 'Останавливаем…' : 'Остановить',
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
               ),
             ],

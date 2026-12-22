@@ -351,7 +351,10 @@ class SubscriptionHeader extends StatelessWidget {
                           onPressed: () => showDialog<void>(
                             context: context,
                             builder: (dialog) => AlertDialog(
-                              title: const Text('Обновление подписки'),
+                              title: const SheetTitle(
+                                'Обновление подписки',
+                                LucideIcons.refreshCw,
+                              ),
                               content: Text(refreshError!),
                               actions: [
                                 TextButton(
@@ -587,30 +590,72 @@ class SubscriptionDetails extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 16),
-        const Text(
-          'Данные провайдера',
-          style: TextStyle(fontWeight: FontWeight.w600),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: appColors(context).canvas,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: appColors(context).edge),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Данные провайдера',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              if (m['title'] != null) Text(m['title'].toString()),
+              if (traffic.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(
+                  traffic,
+                  style: TextStyle(
+                    color: appColors(context).ink,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+              if (total != null && total > 0 && hasUsage) ...[
+                const SizedBox(height: 10),
+                LinearProgressIndicator(
+                  value: (used / total).clamp(0.0, 1.0),
+                  backgroundColor: appColors(context).edge,
+                  borderRadius: BorderRadius.circular(5),
+                  minHeight: 5,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  used >= total
+                      ? 'Лимит трафика исчерпан'
+                      : 'Осталось ${subscriptionBytes(total - used)}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: used >= total
+                        ? appColors(context).error
+                        : appColors(context).muted,
+                  ),
+                ),
+              ],
+              if (expiry.isNotEmpty || m['updateHours'] != null) ...[
+                const Divider(height: 26),
+                Wrap(
+                  spacing: 18,
+                  runSpacing: 8,
+                  children: [
+                    if (expiry.isNotEmpty) Text(expiry),
+                    if (m['updateHours'] != null)
+                      Text(
+                        'Рекомендуемое обновление: каждые ${m['updateHours']} ч',
+                        style: TextStyle(color: appColors(context).muted),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
         ),
-        const SizedBox(height: 8),
-        if (m['title'] != null) Text(m['title'].toString()),
-        if (traffic.isNotEmpty) Text(traffic),
-        if (total != null && total > 0 && hasUsage) ...[
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: (used / total).clamp(0.0, 1.0)),
-          const SizedBox(height: 8),
-          Text(
-            used >= total
-                ? 'Лимит трафика исчерпан'
-                : 'Осталось ${subscriptionBytes(total - used)}',
-          ),
-        ],
-        if (expiry.isNotEmpty) Text(expiry),
-        if (m['updateHours'] != null)
-          Text(
-            'Рекомендуемое обновление: каждые ${m['updateHours']} ч',
-            style: TextStyle(color: appColors(context).muted),
-          ),
         if (m['announcement'] != null) ...[
           const SizedBox(height: 12),
           Text(

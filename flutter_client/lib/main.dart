@@ -377,7 +377,10 @@ class _SvoiShellState extends State<SvoiShell> {
       return await showDialog<String>(
             context: context,
             builder: (context) => AlertDialog(
-              title: const Text('Приостановить zapret?'),
+              title: const SheetTitle(
+                'Приостановить zapret?',
+                LucideIcons.shield,
+              ),
               content: const Text(
                 'Для подключения TUN SVOI остановит свою стратегию zapret и вернёт её после отключения VPN. Если VPN не запустится, zapret тоже будет восстановлен.',
               ),
@@ -544,9 +547,9 @@ class Panel extends StatelessWidget {
     color: appColors(context).surface,
     shape: RoundedRectangleBorder(
       side: BorderSide(color: appColors(context).edge),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(14),
     ),
-    child: Padding(padding: const EdgeInsets.all(22), child: child),
+    child: Padding(padding: const EdgeInsets.all(18), child: child),
   );
 }
 
@@ -665,7 +668,7 @@ Future<void> showProfileNodes(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialog) => AlertDialog(
-      title: const Text('Отдельные узлы из профиля'),
+      title: const SheetTitle('Отдельные узлы из профиля', LucideIcons.layers),
       content: const SizedBox(
         width: 460,
         child: Text(
@@ -694,7 +697,7 @@ Future<void> showLogs(BuildContext context, SvoiController c) async {
   await showDialog(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Журнал ядра'),
+      title: const SheetTitle('Журнал ядра', LucideIcons.scrollText),
       content: SizedBox(
         width: 760,
         height: 420,
