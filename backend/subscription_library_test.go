@@ -32,7 +32,7 @@ func TestLibraryExport(t *testing.T) {
 	expect(t, call(a, "GET", path+"invalid", owner, nil), 409)
 	response = call(a, "GET", path+str(list["revision"]), owner, nil)
 	expect(t, response, 200)
-	for _, key := range []string{"private-token", "routing", "dns", "freedom", "proxySettings", "identity"} {
+	for _, key := range []string{"private-token", "remarks", "tag", "vnext", "users", "routing", "dns", "freedom", "proxySettings", "identity"} {
 		if strings.Contains(response.Body.String(), key) {
 			t.Fatal(key)
 		}

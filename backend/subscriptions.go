@@ -7,7 +7,9 @@ import (
 )
 
 type Subscription struct {
+	Options            *importOptions `json:"options,omitempty"`
 	clean              *cleanList
+	PreviousInfra      []infraRow                           `json:"previousInfra,omitempty"`
 	HistoryInitialized bool                                 `json:"historyInitialized,omitempty"`
 	History            []addressRecord                      `json:"history,omitempty"`
 	ResolveHosts       bool                                 `json:"resolveHosts,omitempty"`
@@ -53,6 +55,7 @@ func syncLegacySubscription(g *Group) {
 }
 func replaceSubscriptionServers(g *Group, s *Subscription, servers []ServerConfig, report *Report) {
 	s.clean = nil
+	s.PreviousInfra = nil
 	s.Variants = nil
 	s.HistoryInitialized = report != nil
 	if report != nil && len(servers) > 0 {
@@ -130,7 +133,7 @@ func (a *App) subscriptionsAPI(w http.ResponseWriter, r *http.Request, g *Group,
 		if err := validateResponseFormat(format); err != nil {
 			return err
 		}
-		s := Subscription{ID: secret(), Name: name, URL: in.URL, ResponseFormat: format}
+		s := Subscription{ID: secret(), Name: name, URL: in.URL, ResponseFormat: format, Options: in.Options}
 		if err = a.transaction(func() error { g.Subscriptions = append(g.Subscriptions, s); syncLegacySubscription(g); return nil }); err != nil {
 			return err
 		}
@@ -190,6 +193,7 @@ func (a *App) subscriptionsAPI(w http.ResponseWriter, r *http.Request, g *Group,
 			if in.URL != "" && in.URL != s.URL {
 				s.History = nil
 				s.ResolveHosts = false
+				s.Options = nil
 				s.URL = in.URL
 				s.Metadata = nil
 				replaceSubscriptionServers(g, s, nil, nil)

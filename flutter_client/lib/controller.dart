@@ -915,46 +915,54 @@ class SvoiController {
     }
   }
 
-  Future<void> importText(String raw, {String responseFormat = 'auto'}) =>
-      action(() async {
-        final text = raw.trim();
-        if (text.startsWith('SVOI1.')) {
-          final result = await api.request(
-            'transfer/import',
-            method: 'POST',
-            body: {
-              'code': text,
-              'deviceName': Platform.isLinux ? 'Linux' : 'Windows',
-              'platform': Platform.isLinux ? 'Linux' : 'Windows',
-              'replace': true,
-            },
-          );
-          _acceptGroup(result['group']);
-          await _refreshAll();
-        } else if (text.startsWith('https://')) {
-          final result = await api.request(
-            'subscriptions',
-            method: 'POST',
-            body: {'url': text, 'name': '', 'responseFormat': responseFormat},
-          );
-          _acceptGroup(result['group']);
-          await api.request(
-            'subscription/refresh?id=${Uri.encodeComponent(result['id'])}',
-            method: 'POST',
-          );
-        } else {
-          _acceptGroup(
-            await api.request(
-              'subscription/import',
-              method: 'POST',
-              body: {'content': text},
-            ),
-          );
-        }
-        await reload();
-        await saveSession();
-        notify('Подписка или профиль добавлены');
-      });
+  Future<void> importText(
+    String raw, {
+    String responseFormat = 'auto',
+    Map<String, dynamic>? options,
+  }) => action(() async {
+    final text = raw.trim();
+    if (text.startsWith('SVOI1.')) {
+      final result = await api.request(
+        'transfer/import',
+        method: 'POST',
+        body: {
+          'code': text,
+          'deviceName': Platform.isLinux ? 'Linux' : 'Windows',
+          'platform': Platform.isLinux ? 'Linux' : 'Windows',
+          'replace': true,
+        },
+      );
+      _acceptGroup(result['group']);
+      await _refreshAll();
+    } else if (text.startsWith('https://')) {
+      final result = await api.request(
+        'subscriptions',
+        method: 'POST',
+        body: {
+          'url': text,
+          'name': '',
+          'responseFormat': responseFormat,
+          'options': ?options,
+        },
+      );
+      _acceptGroup(result['group']);
+      await api.request(
+        'subscription/refresh?id=${Uri.encodeComponent(result['id'])}',
+        method: 'POST',
+      );
+    } else {
+      _acceptGroup(
+        await api.request(
+          'subscription/import',
+          method: 'POST',
+          body: {'content': text, 'options': ?options},
+        ),
+      );
+    }
+    await reload();
+    await saveSession();
+    notify('Подписка или профиль добавлены');
+  });
 
   Future<void> extractProfileNodes(ServerEntry server) => action(() async {
     final previous = servers.value.map((s) => s.id).toSet();

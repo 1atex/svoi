@@ -21,6 +21,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
   Map<String, dynamic> data = {};
   List<Map<String, dynamic>> rows = [];
   final results = <String, int?>{};
+  final search = TextEditingController();
   final pending = <RequestCancellation>{};
   String query = '', error = '';
   bool loading = true, running = false, saving = false;
@@ -49,6 +50,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
       if (!mounted) return;
       data = response;
       query = '';
+      search.clear();
       rows = List<Map<String, dynamic>>.from(
         data[widget.history ? 'entries' : 'nodes'] ?? [],
       );
@@ -74,6 +76,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
   @override
   void dispose() {
     stop();
+    search.dispose();
     super.dispose();
   }
 
@@ -148,11 +151,26 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
           const JsonEncoder.withIndent('  ').convert(rows),
         );
       } else {
+        final options = await showDialog<Map<String, dynamic>>(
+          context: context,
+          builder: (_) => SubscriptionExport(
+            rows: rows,
+            links: Set<String>.from(data['links'] ?? []),
+            results: results,
+            query: query,
+          ),
+        );
+        if (!mounted || options == null) return;
         final response = await widget.c.api.request(
           'library/export?id=$id&revision=$revision',
+          method: 'POST',
+          body: options,
         );
         if (mounted) {
-          await saveText('svoi-xray.json', response['text'] as String);
+          await saveText(
+            options['format'] == 'uri' ? 'svoi-links.txt' : 'svoi-xray.json',
+            response['text'] as String,
+          );
         }
       }
     } catch (e) {
@@ -278,7 +296,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
     final detail = history
         ? 'Из конфигураций при обновлении. Даты показывают первое и последнее появление адреса.'
         : [
-            'Без маршрутов, DNS и балансировщиков. Файл содержит ключи доступа.',
+            'Проверка через Xray без правил провайдера, DNS и балансировщиков.',
             if (data['stale'] == true) 'Последняя доступная копия Xray.',
             if ((data['skipped'] ?? 0) > 0)
               'Пропущено зависимых или неподдерживаемых выходов · ${data['skipped']}.',
@@ -360,6 +378,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
           const SizedBox(height: 10),
           if (rows.isNotEmpty)
             TextField(
+              controller: search,
               decoration: InputDecoration(
                 isDense: true,
                 hintText: history
@@ -439,7 +458,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                 ),
               AppButton(
                 primary: true,
-                label: 'Сохранить JSON',
+                label: history ? 'Сохранить JSON' : 'Экспорт',
                 icon: LucideIcons.download,
                 onPressed: rows.isEmpty || saving || running ? null : save,
               ),

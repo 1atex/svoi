@@ -112,6 +112,19 @@ func TestParserTransportsWithRealXray(t *testing.T) {
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("Xray rejected %s: %s", server.Name, out)
 			}
+			list := cleanXrayNodes([]ServerConfig{server}, "")
+			minimal, err := list.export()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err = os.WriteFile(file, minimal, 0600); err != nil {
+				t.Fatal(err)
+			}
+			cmd = exec.Command(binary, "run", "-test", "-c", file)
+			hideCommand(cmd)
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("minimal Xray rejected %s: %s", server.Name, out)
+			}
 		})
 	}
 }

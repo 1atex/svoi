@@ -15,6 +15,7 @@ type AppRouting struct {
 	Processes []string `json:"processes"`
 }
 type LocalSettings struct {
+	DevMode              bool          `json:"devMode"`
 	DirectDomains        []string      `json:"directDomains"`
 	Probe                ProbeSettings `json:"probe"`
 	AutoRefresh          bool          `json:"autoRefresh"`

@@ -7,6 +7,8 @@ class LinuxPreferences extends StatelessWidget {
   Widget build(BuildContext context) => SettingsBody(
     children: [
       const AppearancePanel(),
+      if (c.group.value['owner'] != false)
+        Section('Dev Mode', children: [DevModeSwitch(c: c)]),
       ProbeSettingsPanel(c: c),
       Section(
         'Подписки',

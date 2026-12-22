@@ -18,6 +18,7 @@ class SettingsBody extends StatelessWidget {
 
   IconData icon(String name) => switch (name) {
     'Оформление' => Icons.palette_outlined,
+    'Dev Mode' => Icons.code,
     'Проверка задержки' => Icons.network_check,
     'Автоматизация' => Icons.schedule,
     'Подписки' => Icons.link,

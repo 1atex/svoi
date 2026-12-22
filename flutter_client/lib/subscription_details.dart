@@ -114,6 +114,7 @@ class SubscriptionHeader extends StatelessWidget {
     this.onCancelRefresh,
     this.availabilityNote,
     this.reorderHandle,
+    this.onInspect,
   });
   final String name;
   final Map<String, dynamic>? source;
@@ -126,6 +127,7 @@ class SubscriptionHeader extends StatelessWidget {
   final VoidCallback? onCancelRefresh;
   final String? availabilityNote;
   final Widget? reorderHandle;
+  final VoidCallback? onInspect;
 
   @override
   Widget build(BuildContext context) {
@@ -167,7 +169,7 @@ class SubscriptionHeader extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 14,
+                      fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -227,6 +229,16 @@ class SubscriptionHeader extends StatelessWidget {
             onPressed: onProbe,
             icon: const SvoiIcon(LucideIcons.activity, size: 16),
           ),
+        if (onInspect != null)
+          IconButton(
+            tooltip: 'Инфраструктура',
+            onPressed: onInspect,
+            icon: SvoiIcon(
+              LucideIcons.network,
+              size: 16,
+              color: appColors(context).accent,
+            ),
+          ),
         if (source != null)
           IconButton(
             tooltip: 'Настройки подписки',
@@ -267,13 +279,15 @@ class SubscriptionHeader extends StatelessWidget {
                 : BorderSide(color: appColors(context).edge),
           ),
           child: Padding(
-            padding: EdgeInsets.all(source == null ? 0 : 8),
+            padding: source == null
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 LayoutBuilder(
                   builder: (context, bounds) =>
-                      bounds.maxWidth < 400 ||
+                      bounds.maxWidth < (onInspect == null ? 400 : 480) ||
                           MediaQuery.textScalerOf(context).scale(14) > 19
                       ? Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,

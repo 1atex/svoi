@@ -93,7 +93,7 @@ func parseSubscription(data []byte) (ParsedSubscription, error) {
 				continue
 			}
 			outbounds, ok := m["outbounds"].([]any)
-			if ok {
+			if ok && !cleanOutboundList(m, outbounds) {
 				server, err := serverFromProfile(m, ci+1)
 				if err != nil {
 					p.Warnings = append(p.Warnings, fmt.Sprintf("Конфигурация %d: %s", ci+1, err))
@@ -120,7 +120,7 @@ func parseSubscription(data []byte) (ParsedSubscription, error) {
 				if name == "" {
 					name = str(out["tag"])
 				}
-				if name == "" {
+				if name == "" && m["outbounds"] == nil {
 					name = fmt.Sprintf("Сервер %d.%d", ci+1, oi+1)
 				}
 				server, err := serverFromOutbound(name, out)

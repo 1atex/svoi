@@ -421,7 +421,13 @@ class ServerRow extends StatelessWidget {
 
 /// HTTP GET latency through the selected proxy profile; this is not ICMP.
 class ServerPingButton extends StatelessWidget {
-  const ServerPingButton({super.key, required this.c, required this.server});
+  const ServerPingButton({
+    super.key,
+    required this.c,
+    required this.server,
+    this.dense = false,
+  });
+  final bool dense;
   final SvoiController c;
   final ServerEntry server;
 
@@ -480,6 +486,12 @@ class ServerPingButton extends StatelessWidget {
               '${clockLabel(result.checkedAt)}. Ошибка не запрещает подключение.',
           child: TextButton.icon(
             key: ValueKey('ping-${server.id}'),
+            style: dense
+                ? TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(36, 36),
+                  )
+                : null,
             onPressed: !available || result.busy || c.probing.value
                 ? null
                 : () {
@@ -519,9 +531,19 @@ class ServerPingButton extends StatelessWidget {
                         ? LucideIcons.refreshCw
                         : LucideIcons.activity,
                     size: 16,
-                    color: color,
+                    color: dense && result.latency == null
+                        ? appColors(context).muted
+                        : color,
                   ),
-            label: Text(label, style: TextStyle(fontSize: 12, color: color)),
+            label: dense && result.latency == null && result.error == null
+                ? const SizedBox.shrink()
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: TextStyle(fontSize: 12, color: color),
+                    ),
+                  ),
           ),
         );
       },

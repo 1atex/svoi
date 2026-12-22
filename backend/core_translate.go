@@ -138,6 +138,17 @@ func buildNativeNodeConfig(id string, server ServerConfig, sp, hp int, mode stri
 		return nil, nativeUnsupported("протокол " + protocol)
 	}
 	settings := obj(out["settings"])
+	if settings["address"] != nil {
+		if protocol == "vless" || protocol == "vmess" {
+			endpoint := object{"address": settings["address"], "port": settings["port"]}
+			delete(settings, "address")
+			delete(settings, "port")
+			endpoint["users"] = []any{settings}
+			settings = object{"vnext": []any{endpoint}}
+		} else {
+			settings = object{"servers": []any{settings}}
+		}
+	}
 	var endpoint, user object
 	var err error
 	if protocol == "vless" || protocol == "vmess" {

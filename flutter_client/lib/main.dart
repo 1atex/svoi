@@ -49,6 +49,8 @@ part 'portable_tools.dart';
 part 'speed_chart.dart';
 part 'subscription_details.dart';
 part 'subscription_tools.dart';
+part 'subscription_infra.dart';
+part 'subscription_export.dart';
 part 'subscription_import.dart';
 part 'activity_motion.dart';
 part 'subscription_order.dart';
@@ -561,6 +563,9 @@ Future<void> importDialog(BuildContext context, SvoiController c) async {
       await c.importText(
         value,
         responseFormat: result['responseFormat'] ?? 'auto',
+        options: result['options'] == null
+            ? null
+            : jsonDecode(result['options']!) as Map<String, dynamic>,
       );
     }
   }

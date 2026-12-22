@@ -1,0 +1,543 @@
+part of 'main.dart';
+
+class DevModeSwitch extends StatelessWidget {
+  const DevModeSwitch({super.key, required this.c});
+  final SvoiController c;
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: c.preferences,
+    builder: (context, p, _) => SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Анализ подписок'),
+      subtitle: const Text(
+        'Кнопка «Инфраструктура» рядом с подпиской. Сравнение с предыдущим обновлением хранится на этом компьютере.',
+      ),
+      value: p['devMode'] == true,
+      onChanged: (v) => c.settings({'devMode': v}),
+    ),
+  );
+}
+
+typedef InfraMap = Map<String, dynamic>;
+
+class SubscriptionInfra extends StatefulWidget {
+  const SubscriptionInfra({super.key, required this.c, required this.source});
+  final SvoiController c;
+  final InfraMap source;
+  @override
+  State<SubscriptionInfra> createState() => _SubscriptionInfraState();
+}
+
+class _SubscriptionInfraState extends State<SubscriptionInfra>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+  String error = '', query = '', core = '', protocol = '';
+  bool loading = true, compared = false, changes = false, reused = false;
+  final addresses = <String, Set<String>>{};
+  List<InfraMap> rows = [];
+  List<String> stale = [];
+  final search = TextEditingController();
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  String identity(InfraMap r) => jsonEncode([
+    for (final key in [
+      'core',
+      'host',
+      'port',
+      'protocol',
+      'network',
+      'security',
+      'sni',
+    ])
+      r[key],
+  ]);
+  Future<void> load() async {
+    setState(() {
+      loading = true;
+      error = '';
+    });
+    try {
+      final data = await widget.c.api.request(
+        'library/infra?id=${Uri.encodeComponent(widget.source['id'].toString())}',
+      );
+      if (!mounted) return;
+      final history = await widget.c.api.request(
+        'library/history?id=${Uri.encodeComponent(widget.source['id'].toString())}',
+      );
+      if (!mounted) return;
+      addresses.clear();
+      for (final item in List<InfraMap>.from(history['entries'] ?? [])) {
+        if (item['host'] != item['ip']) {
+          addresses
+              .putIfAbsent(item['host'] as String, () => <String>{})
+              .add(item['ip'] as String);
+        }
+      }
+      Map<String, InfraMap> byId(String key) => {
+        for (final r in List<InfraMap>.from(data[key] ?? [])) identity(r): r,
+      };
+      final current = byId('current'), old = byId('previous');
+      compared = old.isNotEmpty;
+      stale = List<String>.from(data['stale'] ?? []);
+      rows = [
+        for (final e in current.entries)
+          {
+            ...e.value,
+            if (compared && !old.containsKey(e.key))
+              'change': 'Добавлен'
+            else if (compared && old[e.key]?['count'] != e.value['count']) ...{
+              'change': 'Изменён',
+              'previousCount': old[e.key]?['count'],
+            },
+          },
+        for (final e in old.entries)
+          if (!current.containsKey(e.key)) {...e.value, 'change': 'Удалён'},
+      ];
+      changes = false;
+      reused = false;
+      core = '';
+      protocol = '';
+      query = '';
+      search.clear();
+    } catch (e) {
+      if (mounted) error = e.toString();
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final p = appColors(context);
+    if (loading) return const Center(child: CircularProgressIndicator());
+    if (error.isNotEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(error),
+            TextButton(onPressed: load, child: const Text('Повторить')),
+          ],
+        ),
+      );
+    }
+    final narrow = MediaQuery.sizeOf(context).width < 660;
+    final counts = <String, int>{}, mix = <String, int>{};
+    final ports = <int>{};
+    for (final r in rows) {
+      if (r['change'] == 'Удалён' || core.isNotEmpty && r['core'] != core) {
+        continue;
+      }
+      final host = r['host'] as String,
+          k = r['protocol'] as String,
+          n = r['count'] as int;
+      counts[host] = (counts[host] ?? 0) + n;
+      mix[k] = (mix[k] ?? 0) + n;
+      ports.add(r['port'] as int);
+    }
+    final total = mix.values.fold(0, (a, b) => a + b);
+    final diff = rows
+        .where(
+          (r) => r['change'] != null && (core.isEmpty || r['core'] == core),
+        )
+        .length;
+    final visible = rows
+        .where(
+          (r) =>
+              (core.isEmpty || r['core'] == core) &&
+              (protocol.isEmpty || r['protocol'] == protocol) &&
+              (!changes || r['change'] != null) &&
+              (!reused || (counts[r['host']] ?? 0) > 1) &&
+              (r.values.join(' ').toLowerCase().contains(query) ||
+                  (addresses[r['host']]?.any((ip) => ip.contains(query)) ??
+                      false)),
+        )
+        .toList();
+    final label = TextStyle(color: p.muted, fontSize: 12);
+    final colors = [
+      p.accent,
+      p.success,
+      Color.lerp(p.ink, p.muted, .4)!,
+      p.muted,
+    ];
+    final protocols = mix.keys.toList()
+      ..sort((a, b) => mix[b]!.compareTo(mix[a]!));
+    Widget metric(String title, int number) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$number',
+            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+          ),
+          Text(title, style: label),
+        ],
+      ),
+    );
+    Widget cell(String text, int flex, {Color? color}) => Expanded(
+      flex: flex,
+      child: Tooltip(
+        message: text,
+        child: Text(
+          text,
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+          style: TextStyle(fontSize: 13, color: color ?? p.ink),
+        ),
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: narrow ? 12 : 22, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .38,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      metric('Записей', total),
+                      metric('Хостов', counts.length),
+                      metric('Портов', ports.length),
+                      metric(
+                        narrow ? 'Повторы' : 'Хостов с повторами',
+                        counts.values.where((n) => n > 1).length,
+                      ),
+                      IconButton(
+                        tooltip: 'Перечитать локальные данные',
+                        onPressed: load,
+                        icon: const SvoiIcon(LucideIcons.refreshCw, size: 16),
+                      ),
+                    ],
+                  ),
+                  if (total > 0) ...[
+                    const SizedBox(height: 14),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: Row(
+                        children: [
+                          for (final (i, k) in protocols.indexed)
+                            Expanded(
+                              flex: mix[k]!,
+                              child: Container(
+                                height: 6,
+                                color: colors[i % colors.length],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        for (final (i, k) in protocols.indexed)
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              backgroundColor: protocol == k
+                                  ? p.selected
+                                  : null,
+                              foregroundColor: p.ink,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                            ),
+                            onPressed: () => setState(
+                              () => protocol = protocol == k ? '' : k,
+                            ),
+                            icon: Container(
+                              height: 8,
+                              width: 8,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: colors[i % colors.length],
+                              ),
+                            ),
+                            label: Text(
+                              '${ServerEntry.protocolName(k)}  ${mix[k]}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                  if (stale.isNotEmpty)
+                    Text(
+                      'Из кеша · ${stale.map(coreLabel).join(', ')}',
+                      style: TextStyle(color: p.accent),
+                    ),
+                  Wrap(
+                    spacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      for (final k in ['', 'xray', 'sing-box', 'mihomo'])
+                        if (k.isEmpty || rows.any((r) => r['core'] == k))
+                          ChoiceChip(
+                            showCheckmark: false,
+                            selected: core == k,
+                            label: Text(k.isEmpty ? 'Все ядра' : coreLabel(k)),
+                            onSelected: (_) => setState(() {
+                              core = k;
+                              protocol = '';
+                            }),
+                          ),
+                      FilterChip(
+                        selected: reused,
+                        label: const Text('Повторы'),
+                        onSelected: (v) => setState(() => reused = v),
+                      ),
+                      if (compared)
+                        FilterChip(
+                          selected: changes,
+                          label: Text('Изменения · $diff'),
+                          onSelected: (v) => setState(() => changes = v),
+                        ),
+                    ],
+                  ),
+                  if (!compared && widget.source['remote'] == true)
+                    Text(
+                      'Сравнение появится после следующего обновления подписки.',
+                      style: label,
+                    ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: search,
+                    onChanged: (v) =>
+                        setState(() => query = v.trim().toLowerCase()),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Хост, IP, порт, SNI или транспорт',
+                      prefixIcon: const Center(
+                        widthFactor: 1,
+                        child: SvoiIcon(LucideIcons.search, size: 16),
+                      ),
+                      suffixIcon: query.isEmpty
+                          ? null
+                          : IconButton(
+                              onPressed: () {
+                                search.clear();
+                                setState(() => query = '');
+                              },
+                              icon: const SvoiIcon(LucideIcons.x, size: 16),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ),
+            ),
+          ),
+          if (!narrow)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 0, 9),
+              child: Row(
+                children: [
+                  cell('Хост и порт', 38, color: p.muted),
+                  cell('Протокол', 21, color: p.muted),
+                  cell('Транспорт', 22, color: p.muted),
+                  cell('Ядро', 16, color: p.muted),
+                  const SizedBox(width: 38),
+                ],
+              ),
+            ),
+          const Divider(height: 1),
+          Expanded(
+            child: visible.isEmpty
+                ? Center(
+                    child: Text(
+                      rows.isEmpty
+                          ? 'В сохранённых профилях нет адресов'
+                          : 'Нет совпадений',
+                      style: label,
+                    ),
+                  )
+                : ListView.separated(
+                    itemCount: visible.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final r = visible[i];
+                      final host = r['host'].toString();
+                      final endpoint =
+                          '${host.contains(':') ? '[$host]' : host}:${r['port']}';
+                      final proto = ServerEntry.protocolName(r['protocol']);
+                      final transport = [
+                        r['network'],
+                        if (r['security'] != 'none') r['security'],
+                      ].join(' · ').toUpperCase();
+                      final sub = [
+                        if (r['change'] != null) r['change'],
+                        if (r['previousCount'] != null)
+                          '×${r['previousCount']} → ×${r['count']}'
+                        else if (r['count'] > 1)
+                          '×${r['count']}',
+                        if (r['sni'] != null) 'SNI  ${r['sni']}',
+                        if (addresses.containsKey(host))
+                          'IP в истории · ${addresses[host]!.length}',
+                        if (narrow)
+                          '$proto · $transport · ${coreLabel(r['core'])}',
+                      ].join('   ');
+                      return InkWell(
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            scrollable: true,
+                            title: SelectableText(endpoint),
+                            content: SizedBox(
+                              width: 430,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SelectableText(
+                                    '$proto · $transport · ${coreLabel(r['core'])}',
+                                  ),
+                                  if (r['sni'] != null)
+                                    SelectableText('SNI  ${r['sni']}'),
+                                  const SizedBox(height: 14),
+                                  Text(
+                                    'Другие записи хоста во всех ядрах',
+                                    style: label,
+                                  ),
+                                  for (final entry
+                                      in rows
+                                          .where(
+                                            (e) =>
+                                                e != r &&
+                                                e['host'] == host &&
+                                                e['change'] != 'Удалён',
+                                          )
+                                          .map(
+                                            (e) =>
+                                                "${e['port']} · ${ServerEntry.protocolName(e['protocol'])} · ${coreLabel(e['core'])} · ${e['network']} · ${e['security']}",
+                                          )
+                                          .toSet())
+                                    SelectableText(entry),
+                                  if (!rows.any(
+                                    (e) =>
+                                        e != r &&
+                                        e['host'] == host &&
+                                        e['change'] != 'Удалён',
+                                  ))
+                                    const Text('Нет других записей'),
+                                  if (addresses.containsKey(host)) ...[
+                                    const SizedBox(height: 14),
+                                    Text('IP из истории DNS', style: label),
+                                    SelectableText(addresses[host]!.join('\n')),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('Закрыть'),
+                              ),
+                            ],
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 3,
+                            horizontal: 4,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                flex: 38,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Tooltip(
+                                      message: endpoint,
+                                      child: Text(
+                                        endpoint,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontFamily: 'Consolas',
+                                          fontSize: 14,
+                                          color: r['change'] == null
+                                              ? p.ink
+                                              : p.accent,
+                                        ),
+                                      ),
+                                    ),
+                                    if (sub.isNotEmpty)
+                                      Tooltip(
+                                        message: sub,
+                                        child: Text(
+                                          sub,
+                                          style: label,
+                                          maxLines: narrow ? 3 : 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              if (!narrow) ...[
+                                cell(proto, 21),
+                                cell(transport, 22, color: p.muted),
+                                cell(coreLabel(r['core']), 16),
+                              ],
+                              SizedBox(
+                                width: 38,
+                                child: IconButton(
+                                  tooltip: 'Копировать адрес',
+                                  onPressed: () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: endpoint),
+                                    );
+                                    widget.c.notify('Адрес скопирован');
+                                  },
+                                  icon: const SvoiIcon(
+                                    LucideIcons.copy,
+                                    size: 15,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          const Divider(height: 1),
+          Row(
+            children: [
+              Expanded(child: Text('Строк · ${visible.length}', style: label)),
+              TextButton.icon(
+                onPressed: visible.isEmpty
+                    ? null
+                    : () => widget.c.action(
+                        () => saveText(
+                          'svoi-infra.json',
+                          const JsonEncoder.withIndent('  ').convert(visible),
+                        ),
+                      ),
+                icon: const SvoiIcon(LucideIcons.download, size: 15),
+                label: const Text('Отчёт JSON'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

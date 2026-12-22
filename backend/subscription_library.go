@@ -9,6 +9,7 @@ import (
 )
 
 type cleanList struct {
+	Links      []string     `json:"links"`
 	Nodes      []ServerInfo `json:"nodes"`
 	Skipped    int          `json:"skipped"`
 	Duplicates int          `json:"duplicates"`
@@ -55,7 +56,22 @@ func cleanXrayNodes(servers []ServerConfig, id string) cleanList {
 			if len(s.Profile) > 0 && s.NodeCount > 1 {
 				name += " · " + defaultString(str(out["tag"]), fmt.Sprintf("Узел %d", i+1))
 			}
-			node, err := serverFromOutbound(name, out)
+			if out["proxySettings"] != nil || out["sendThrough"] != nil {
+				list.Skipped++
+				continue
+			}
+			minimal := minimalOutbound(out)
+			if obj(minimal["settings"])["address"] == nil {
+				list.Skipped++
+				continue
+			}
+			node, err := serverFromOutbound(name, minimal)
+			if err != nil {
+				list.Skipped++
+				continue
+			}
+			delete(minimal, "tag")
+			node.Outbound, err = json.Marshal(minimal)
 			if err != nil {
 				list.Skipped++
 				continue
@@ -67,6 +83,9 @@ func cleanXrayNodes(servers []ServerConfig, id string) cleanList {
 			seen[node.ID] = true
 			version.WriteString(node.ID)
 			version.WriteString(digest(node.Name))
+			if nodeURI(node, false) != "" {
+				list.Links = append(list.Links, node.ID)
+			}
 			list.Nodes = append(list.Nodes, node.ServerInfo)
 			list.configs = append(list.configs, node)
 		}
@@ -76,18 +95,7 @@ func cleanXrayNodes(servers []ServerConfig, id string) cleanList {
 }
 
 func (l cleanList) export() ([]byte, error) {
-	if len(l.configs) == 0 {
-		return nil, fail(422, "Нет независимых узлов Xray для экспорта")
-	}
-	configs := make([]object, 0, len(l.configs))
-	for _, node := range l.configs {
-		configs = append(configs, object{"remarks": node.Name, "outbounds": []json.RawMessage{node.Outbound}})
-	}
-	b, err := json.Marshal(configs)
-	if len(b) > nativeProviderMaxBytes {
-		return nil, fail(413, "Экспорт превышает 4 МиБ")
-	}
-	return b, err
+	return l.render(exportOptions{})
 }
 
 func (a *App) libraryAPI(w http.ResponseWriter, r *http.Request) error {
@@ -108,6 +116,17 @@ func (a *App) libraryAPI(w http.ResponseWriter, r *http.Request) error {
 		a.mu.Unlock()
 		return fail(404, "Подписка не найдена")
 	}
+	if r.URL.Path == "/api/library/infra" && r.Method == "GET" {
+		if !a.localSettings().DevMode {
+			a.mu.Unlock()
+			return fail(403, "Включите Dev Mode в настройках")
+		}
+		servers := append([]ServerConfig(nil), g.Servers...)
+		snapshot := *sub
+		a.mu.Unlock()
+		writeJSON(w, 200, infraView(servers, snapshot))
+		return nil
+	}
 	if r.URL.Path == "/api/library/history" {
 		defer a.mu.Unlock()
 		switch r.Method {
@@ -122,6 +141,7 @@ func (a *App) libraryAPI(w http.ResponseWriter, r *http.Request) error {
 			if err := a.transaction(func() error {
 				if in.Resolve == nil {
 					sub.History = nil
+					sub.PreviousInfra = nil
 					sub.HistoryInitialized = true
 				} else {
 					sub.ResolveHosts = *in.Resolve
@@ -156,13 +176,21 @@ func (a *App) libraryAPI(w http.ResponseWriter, r *http.Request) error {
 	if q.Get("revision") != list.Revision {
 		return fail(409, "Подписка изменилась. Откройте список заново")
 	}
-	if r.URL.Path == "/api/library/export" && r.Method == "GET" {
-		data, err := list.export()
+	if r.URL.Path == "/api/library/export" && (r.Method == "POST" || r.Method == "GET") {
+		var options exportOptions
+		if r.Method == "POST" && json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10)).Decode(&options) != nil {
+			return fail(400, "Проверьте параметры экспорта")
+		}
+		data, err := list.render(options)
 		if err != nil {
 			return err
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
-		w.Header().Set("Content-Disposition", `attachment; filename="svoi-xray.json"`)
+		if options.Format == "uri" {
+			w.Header().Set("Content-Disposition", `attachment; filename="svoi-xray.txt"`)
+		} else {
+			w.Header().Set("Content-Disposition", `attachment; filename="svoi-xray.json"`)
+		}
 		_, err = w.Write(data)
 		return err
 	}

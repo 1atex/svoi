@@ -77,24 +77,30 @@ class ConnectionPreviewPane extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             RepaintBoundary(
-              child: Center(
-                child: ConnectionArrival(
-                  running: view.running,
-                  busy: view.switching,
-                  session: DateTime.tryParse(
-                    c.connection.value['startedAt']?.toString() ?? '',
-                  ),
-                  foreground: c.visible,
-                  child: ConnectionDial(
-                    running: view.running,
-                    verified: view.verified,
-                    busy: view.switching,
-                    onPressed: toggle,
-                    hint: action,
-                    startedAt: DateTime.tryParse(
-                      c.connection.value['startedAt']?.toString() ?? '',
+              child: CustomPaint(
+                painter: _SignalLines(view.running ? p.success : p.accent),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 27),
+                  child: Center(
+                    child: ConnectionArrival(
+                      running: view.running,
+                      busy: view.switching,
+                      session: DateTime.tryParse(
+                        c.connection.value['startedAt']?.toString() ?? '',
+                      ),
+                      foreground: c.visible,
+                      child: ConnectionDial(
+                        running: view.running,
+                        verified: view.verified,
+                        busy: view.switching,
+                        onPressed: toggle,
+                        hint: action,
+                        startedAt: DateTime.tryParse(
+                          c.connection.value['startedAt']?.toString() ?? '',
+                        ),
+                        foreground: c.visible,
+                      ),
                     ),
-                    foreground: c.visible,
                   ),
                 ),
               ),
@@ -131,10 +137,8 @@ class ConnectionPreviewPane extends StatelessWidget {
                   : const SizedBox.shrink(),
             ),
             const SizedBox(height: 8),
-            ShadCard(
-              padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
-              radius: BorderRadius.circular(16),
-              backgroundColor: p.surface,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 12, 0, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -173,7 +177,8 @@ class ConnectionPreviewPane extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const Divider(height: 1),
+            const SizedBox(height: 8),
             PublicIPLine(c: c),
             const SizedBox(height: 8),
             const Divider(height: 1),
@@ -240,4 +245,52 @@ class ConnectionPreviewPane extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SignalLines extends CustomPainter {
+  const _SignalLines(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final pen = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .85
+      ..shader = LinearGradient(
+        colors: [
+          color.withValues(alpha: 0),
+          color.withValues(alpha: .42),
+          color.withValues(alpha: 0),
+          color.withValues(alpha: 0),
+          color.withValues(alpha: .42),
+          color.withValues(alpha: 0),
+        ],
+        stops: const [0, .12, .34, .66, .88, 1],
+      ).createShader(Offset.zero & size);
+    for (int i = 0; i < 24; i++) {
+      final t = i / 23;
+      final line = Path()
+        ..moveTo(0, h * (.18 + t * .58))
+        ..cubicTo(
+          w * .21,
+          h * (.1 + t * .67),
+          w * .22,
+          h * (.86 - t * .12),
+          w * .5,
+          h * (.44 + t * .1),
+        )
+        ..cubicTo(
+          w * .78,
+          h * (.02 + t * .6),
+          w * .82,
+          h * (.62 - t * .4),
+          w,
+          h * (.2 + t * .64),
+        );
+      canvas.drawPath(line, pen);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SignalLines oldDelegate) => oldDelegate.color != color;
 }

@@ -104,13 +104,14 @@ type App struct {
 	dnsHost               dnsHost
 }
 type input struct {
-	ResponseFormat *string  `json:"responseFormat,omitempty"`
-	Name           string   `json:"name"`
-	DeviceName     string   `json:"deviceName"`
-	Platform       string   `json:"platform"`
-	Invite         string   `json:"invite"`
-	Identity       Identity `json:"identity"`
-	URL            string   `json:"url"`
+	Options        *importOptions `json:"options,omitempty"`
+	ResponseFormat *string        `json:"responseFormat,omitempty"`
+	Name           string         `json:"name"`
+	DeviceName     string         `json:"deviceName"`
+	Platform       string         `json:"platform"`
+	Invite         string         `json:"invite"`
+	Identity       Identity       `json:"identity"`
+	URL            string         `json:"url"`
 }
 type apiError struct {
 	status  int
@@ -446,7 +447,8 @@ func (a *App) dispatch(w http.ResponseWriter, r *http.Request) error {
 	}
 	if r.URL.Path == "/api/subscription/import" && r.Method == "POST" {
 		var in struct {
-			Content string `json:"content"`
+			Content string        `json:"content"`
+			Options importOptions `json:"options"`
 		}
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 6<<20)).Decode(&in) != nil {
 			return fail(400, "Не удалось прочитать импорт")
@@ -456,6 +458,9 @@ func (a *App) dispatch(w http.ResponseWriter, r *http.Request) error {
 		}
 		parsed, err := parseSubscriptionWithFormat([]byte(in.Content), "auto")
 		if err != nil {
+			return err
+		}
+		if err = customizeImport(&parsed, in.Options); err != nil {
 			return err
 		}
 		report := Report{Count: len(parsed.Servers), Format: parsed.Format, FetchedAt: time.Now().UTC(), Warnings: parsed.Warnings}
@@ -552,6 +557,7 @@ func (a *App) dispatch(w http.ResponseWriter, r *http.Request) error {
 			if s.URL != in.URL {
 				s.History = nil
 				s.ResolveHosts = false
+				s.Options = nil
 			}
 			s.URL = in.URL
 			replaceSubscriptionServers(g, s, nil, nil)
@@ -647,6 +653,7 @@ func (a *App) fetch(w http.ResponseWriter, r *http.Request) error {
 	}
 	raw := sub.URL
 	resolveHosts := sub.ResolveHosts
+	options := sub.Options
 	responseFormat := subscriptionResponseFormat(sub.ResponseFormat)
 	sid := sub.ID
 	identity := g.Identity
@@ -696,6 +703,23 @@ func (a *App) fetch(w http.ResponseWriter, r *http.Request) error {
 	}
 	var observations []addressRecord
 	if !export {
+		if options != nil {
+			for core, result := range results {
+				if result.Err != nil {
+					continue
+				}
+				if options.OmitMetadata {
+					result.Metadata = nil
+				}
+				if core == "xray" {
+					result.Err = customizeImport(&result.Parsed, *options)
+					if result.Err == nil {
+						result.Report.Count = len(result.Parsed.Servers)
+					}
+				}
+				results[core] = result
+			}
+		}
 		observations = collectAddresses(r.Context(), results, resolveHosts, net.DefaultResolver.LookupNetIP)
 	}
 	if err := r.Context().Err(); err != nil {
@@ -727,8 +751,13 @@ func (a *App) fetch(w http.ResponseWriter, r *http.Request) error {
 	var report *Report
 	var refreshErr error
 	if err = a.transaction(func() error {
+		var previous []infraRow
+		if a.localSettings().DevMode {
+			previous = infraRows(g.Servers, sid)
+		}
 		report, refreshErr = applySubscriptionVariants(g, sub, results, responseFormat)
 		if refreshErr == nil {
+			sub.PreviousInfra = previous
 			sub.HistoryInitialized = true
 			sub.mergeHistory(observations, report.FetchedAt)
 		}

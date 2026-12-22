@@ -69,9 +69,14 @@ class AppButton extends StatelessWidget {
 }
 
 class CountryMark extends StatelessWidget {
-  const CountryMark({super.key, required this.country, this.large = false});
+  const CountryMark({
+    super.key,
+    required this.country,
+    this.large = false,
+    this.plain = false,
+  });
   final ServerCountry country;
-  final bool large;
+  final bool large, plain;
   @override
   Widget build(BuildContext context) => Tooltip(
     message: country.label,
@@ -79,13 +84,19 @@ class CountryMark extends StatelessWidget {
       label: country.label,
       image: true,
       child: Container(
-        width: large ? 56 : 44,
+        width: plain
+            ? 26
+            : large
+            ? 56
+            : 44,
         height: large ? 56 : 44,
-        decoration: BoxDecoration(
-          color: appColors(context).raised,
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: appColors(context).edge),
-        ),
+        decoration: plain
+            ? null
+            : BoxDecoration(
+                color: appColors(context).raised,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: appColors(context).edge),
+              ),
         alignment: Alignment.center,
         child: country.code == null
             ? SvoiIcon(

@@ -12,6 +12,11 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
   String error = '', filename = '';
   int mode = 0;
   bool reading = false;
+  bool clean = false, names = true, metadata = true;
+  final protocols = <String>{};
+  bool get local =>
+      !input.text.trim().startsWith('https://') &&
+      !input.text.trim().startsWith('SVOI1.');
 
   @override
   void dispose() {
@@ -90,7 +95,19 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
       );
       return;
     }
-    Navigator.pop(context, {'content': value, 'responseFormat': 'auto'});
+    Navigator.pop(context, {
+      'content': value,
+      'responseFormat': 'auto',
+      if (mode != 1 &&
+          !value.startsWith('SVOI1.') &&
+          (clean || !names || !metadata))
+        'options': jsonEncode({
+          'clean': clean,
+          'omitNames': !names,
+          'omitMetadata': !metadata,
+          if (clean && protocols.isNotEmpty) 'protocols': protocols.toList(),
+        }),
+    });
   }
 
   @override
@@ -200,7 +217,7 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                           Text(
                             mode == 1
                                 ? 'Вставьте код SVOI1. Перед импортом покажем состав профиля.'
-                                : 'Ссылка от провайдера или готовая конфигурация.',
+                                : 'Вставьте подписку, JSON или список ссылок по одной на строку.',
                             style: TextStyle(color: p.muted, fontSize: 13),
                           ),
                           const SizedBox(height: 12),
@@ -217,7 +234,9 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                             enableSuggestions: false,
                             autocorrect: false,
                             decoration: InputDecoration(
-                              hintText: mode == 1 ? 'SVOI1.…' : 'https://…',
+                              hintText: mode == 1
+                                  ? 'SVOI1.…'
+                                  : 'https://…   vless://…   trojan://…   JSON',
                               filled: true,
                               fillColor: p.canvas,
                             ),
@@ -238,6 +257,84 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                       ),
               ),
             ),
+            if (mode != 1 && !isCode && hasInput)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: const Text('Параметры импорта'),
+                subtitle: Text(
+                  clean ? 'Отдельные узлы Xray' : 'Исходный профиль',
+                  style: TextStyle(color: p.muted, fontSize: 12),
+                ),
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Только узлы Xray'),
+                    subtitle: Text(
+                      local
+                          ? 'Убрать маршруты, DNS, правила и дубли. Для ссылок и Xray JSON.'
+                          : 'При каждом обновлении убирать маршруты, DNS и дубли в варианте Xray. Другие ядра сохраняют свои настройки.',
+                    ),
+                    value: clean,
+                    onChanged: (v) => setState(() {
+                      clean = v;
+                      if (!v) names = true;
+                    }),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Сохранить названия узлов Xray'),
+                    value: names,
+                    onChanged: (v) => setState(() {
+                      names = v;
+                      if (!v) clean = true;
+                    }),
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Данные провайдера'),
+                    subtitle: const Text(
+                      'Лимит, срок и объявления из заголовков',
+                    ),
+                    value: metadata,
+                    onChanged: (v) => setState(() => metadata = v),
+                  ),
+                  if (clean) ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        protocols.isEmpty
+                            ? 'Все протоколы'
+                            : 'Только выбранные протоколы',
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        for (final k in [
+                          'vless',
+                          'vmess',
+                          'trojan',
+                          'shadowsocks',
+                          'hysteria2',
+                          'socks',
+                          'http',
+                        ])
+                          FilterChip(
+                            label: Text(ServerEntry.protocolName(k)),
+                            selected: protocols.contains(k),
+                            onSelected: (v) => setState(() {
+                              if (v) {
+                                protocols.add(k);
+                              } else {
+                                protocols.remove(k);
+                              }
+                            }),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
             if (error.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 12),

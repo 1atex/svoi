@@ -21,6 +21,7 @@ type portableProfile struct {
 	Sources  []portableSource `json:"sources"`
 }
 type portableSource struct {
+	Options        *importOptions   `json:"options,omitempty"`
 	ResponseFormat string           `json:"responseFormat,omitempty"`
 	Name           string           `json:"name"`
 	URL            string           `json:"url,omitempty"`
@@ -37,7 +38,7 @@ func encodeTransfer(g *Group) (string, error) {
 	migrateSubscriptions(g)
 	p := portableProfile{Version: 1, Name: g.Name, Identity: g.Identity, Sources: []portableSource{}}
 	for _, s := range g.Subscriptions {
-		source := portableSource{Name: s.Name, URL: s.URL, ResponseFormat: s.ResponseFormat, Configs: []portableConfig{}}
+		source := portableSource{Options: s.Options, Name: s.Name, URL: s.URL, ResponseFormat: s.ResponseFormat, Configs: []portableConfig{}}
 		if s.URL != "" {
 
 			p.Sources = append(p.Sources, source)
@@ -127,7 +128,7 @@ func decodeTransfer(code string) (Group, error) {
 				return Group{}, err
 			}
 		}
-		g.Subscriptions = append(g.Subscriptions, Subscription{ID: secret(), Name: source.Name, URL: source.URL, ResponseFormat: source.ResponseFormat})
+		g.Subscriptions = append(g.Subscriptions, Subscription{ID: secret(), Name: source.Name, URL: source.URL, ResponseFormat: source.ResponseFormat, Options: source.Options})
 		if source.URL != "" {
 
 			syncLegacySubscription(&g)

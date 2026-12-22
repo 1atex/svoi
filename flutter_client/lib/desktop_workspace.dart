@@ -160,6 +160,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
         c.lastUsed,
         c.probing,
         c.probeRevision,
+        c.preferences,
         c.busy,
         c.connection,
       ]),
@@ -209,7 +210,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
           }
         }
         return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -228,6 +229,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                   ),
                   const SizedBox(width: 12),
                   AppButton(
+                    primary: true,
                     label: 'Добавить подписку',
                     icon: LucideIcons.plus,
                     onPressed: c.busy.value
@@ -238,16 +240,35 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
               ),
               const SizedBox(height: 6),
               Wrap(
+                alignment: WrapAlignment.start,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: 8,
                 runSpacing: 4,
                 children: [
+                  if (MediaQuery.sizeOf(context).width >= 930)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Text(
+                        'Серверы',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -.5,
+                          color: appColors(context).ink,
+                        ),
+                      ),
+                    ),
                   FilterChip(
+                    side: BorderSide.none,
+                    backgroundColor: Colors.transparent,
                     label: const Text('Избранные'),
                     avatar: const SvoiIcon(LucideIcons.star, size: 14),
                     selected: favoritesOnly,
                     onSelected: (v) => setState(() => favoritesOnly = v),
                   ),
                   FilterChip(
+                    side: BorderSide.none,
+                    backgroundColor: Colors.transparent,
                     avatar: const SvoiIcon(LucideIcons.arrowDownUp, size: 14),
                     label: const Text('По задержке'),
                     selected: byLatency,
@@ -378,6 +399,18 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                                             .toList(),
                                       )
                                     : null,
+                                onInspect:
+                                    group.$4 != null &&
+                                        c.preferences.value['devMode'] ==
+                                            true &&
+                                        c.group.value['owner'] != false
+                                    ? () => editSource(
+                                        context,
+                                        c,
+                                        group.$4!,
+                                        inspect: true,
+                                      )
+                                    : null,
                                 onDetails: group.$4 == null
                                     ? null
                                     : () => editSource(context, c, group.$4!),
@@ -476,24 +509,43 @@ class DesktopServerRow extends StatelessWidget {
       final active =
           c.connection.value['state'] == 'running' &&
           c.connection.value['serverId'] == server.id;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 5),
-        child: Material(
-          animationDuration: connectionMotion(context),
-          color: selected
-              ? appColors(context).selected
-              : appColors(context).surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: selected
-                  ? appColors(context).accent.withValues(alpha: .5)
-                  : Colors.transparent,
-            ),
+      final p = appColors(context);
+      final favorite = c.favorites.value.contains(server.id);
+      final wide =
+          MediaQuery.sizeOf(context).width >= 825 &&
+          MediaQuery.textScalerOf(context).scale(14) <= 18;
+      final info = [
+        if (server.usesQuic)
+          'QUIC'
+        else if (server.json['network'] != null)
+          server.json['network'].toString().toUpperCase(),
+        if (server.json['security'] != null &&
+            server.json['security'] != 'none')
+          server.json['security'].toString().toUpperCase(),
+      ].join(' / ');
+      final state = active
+          ? 'Подключён'
+          : selected
+          ? 'Выбран'
+          : favorite
+          ? 'Избранный'
+          : server.id == c.lastUsed.value
+          ? 'Последний запуск'
+          : server.country.label;
+      final accent = active ? p.success : p.accent;
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(color: p.edge.withValues(alpha: .55)),
           ),
+        ),
+        child: Material(
+          color: selected || active
+              ? Color.alphaBlend(accent.withValues(alpha: .105), p.canvas)
+              : Colors.transparent,
+          animationDuration: connectionMotion(context),
           child: InkWell(
             key: ValueKey('select-server-${server.id}'),
-            borderRadius: BorderRadius.circular(12),
             onTap: c.busy.value || !server.availableForCore
                 ? null
                 : () => c.selectServer(server.id),
@@ -501,83 +553,121 @@ class DesktopServerRow extends StatelessWidget {
               selected: selected,
               enabled: server.availableForCore,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
+                padding: const EdgeInsets.symmetric(vertical: 1),
                 child: Row(
                   children: [
                     AnimatedContainer(
                       duration: connectionMotion(context),
+                      height: selected || active ? 29 : 0,
                       width: 3,
-                      height: active
-                          ? 28
-                          : selected
-                          ? 18
-                          : 0,
-                      margin: const EdgeInsets.only(right: 6),
                       decoration: BoxDecoration(
-                        color: active
-                            ? appColors(context).success
-                            : appColors(context).accent,
+                        color: accent,
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
-                    AnimatedScale(
-                      scale: selected ? 1 : .92,
-                      duration: connectionMotion(context),
-                      curve: Curves.easeOutCubic,
-                      child: CountryMark(country: server.country),
-                    ),
                     const SizedBox(width: 12),
+                    CountryMark(country: server.country, plain: true),
+                    const SizedBox(width: 13),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            server.country.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                              color: server.availableForCore
-                                  ? appColors(context).ink
-                                  : appColors(context).muted,
-                            ),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Tooltip(
+                                  message: server.country.title,
+                                  child: Text(
+                                    server.country.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: selected || active
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                      color: !server.availableForCore
+                                          ? p.muted
+                                          : selected || active
+                                          ? accent
+                                          : p.ink,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (favorite)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 8),
+                                  child: SvoiIcon(
+                                    LucideIcons.star,
+                                    size: 13,
+                                    color: p.accent,
+                                  ),
+                                ),
+                              if (active)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 6),
+                                  child: SvoiIcon(
+                                    LucideIcons.check,
+                                    size: 15,
+                                    color: p.success,
+                                  ),
+                                ),
+                            ],
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '${server.protocol} · ${active
-                                ? 'Подключён'
-                                : selected
-                                ? 'Выбран'
-                                : c.favorites.value.contains(server.id)
-                                ? 'Избранный'
-                                : server.id == c.lastUsed.value
-                                ? 'Последний запуск'
-                                : server.country.label}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: active
-                                  ? appColors(context).success
-                                  : appColors(context).muted,
+                          if (!wide)
+                            Text(
+                              '${server.protocol} · $state',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: active ? p.success : p.muted,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),
-                    if (c.favorites.value.contains(server.id))
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: SvoiIcon(
-                          LucideIcons.star,
-                          size: 14,
-                          color: appColors(context).accent,
+                    if (wide)
+                      SizedBox(
+                        width: 146,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Tooltip(
+                              message: server.protocol,
+                              child: Text(
+                                server.protocol,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                  color: p.ink,
+                                ),
+                              ),
+                            ),
+                            if (info.isNotEmpty)
+                              Text(
+                                info,
+                                style: TextStyle(
+                                  fontFamily: 'Consolas',
+                                  fontSize: 11,
+                                  color: p.muted,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
                         ),
                       ),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 144),
-                      child: ServerPingButton(c: c, server: server),
+                    SizedBox(
+                      width: wide ? 92 : 72,
+                      child: ServerPingButton(
+                        c: c,
+                        server: server,
+                        dense: true,
+                      ),
                     ),
                     PopupMenuButton<String>(
                       enabled: server.availableForCore,

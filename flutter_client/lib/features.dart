@@ -199,20 +199,30 @@ class Section extends StatelessWidget {
 Future<void> editSource(
   BuildContext context,
   SvoiController c,
-  Map<String, dynamic> source,
-) async {
+  Map<String, dynamic> source, {
+  bool inspect = false,
+}) async {
   final owner = c.group.value['owner'] != false;
+  final dev = owner && c.preferences.value['devMode'] == true;
   final visible = c.servers.value
       .where((v) => v.json['subscriptionId'] == source['id'])
       .length;
   await showDialog<void>(
     context: context,
     builder: (dialog) => DefaultTabController(
-      length: owner ? 3 : 1,
+      length: dev
+          ? 4
+          : owner
+          ? 3
+          : 1,
+      initialIndex: inspect && dev ? 3 : 0,
       child: Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 650, maxHeight: 600),
+          constraints: BoxConstraints(
+            maxWidth: dev ? 850 : 680,
+            maxHeight: dev ? 710 : 610,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -269,6 +279,7 @@ Future<void> editSource(
                   const Tab(text: 'Обзор'),
                   if (owner) const Tab(text: 'Xray Connect'),
                   if (owner) const Tab(text: 'История IP'),
+                  if (dev) const Tab(text: 'Инфраструктура'),
                 ],
               ),
               Expanded(
@@ -368,6 +379,7 @@ Future<void> editSource(
                       SubscriptionTools(c: c, source: source, history: false),
                     if (owner)
                       SubscriptionTools(c: c, source: source, history: true),
+                    if (dev) SubscriptionInfra(c: c, source: source),
                   ],
                 ),
               ),
@@ -1000,6 +1012,8 @@ class PreferencesPage extends StatelessWidget {
       : SettingsBody(
           children: [
             const AppearancePanel(),
+            if (c.group.value['owner'] != false)
+              Section('Dev Mode', children: [DevModeSwitch(c: c)]),
             if (Platform.isWindows)
               Section('Интеграции', children: [NightIslandPanel(c: c)]),
             Section(
