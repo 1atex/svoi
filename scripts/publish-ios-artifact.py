@@ -7,6 +7,7 @@ import plistlib
 import re
 import subprocess
 import sys
+import time
 import zipfile
 
 
@@ -26,6 +27,13 @@ def require(ok, message):
 run_id = os.environ['SVOI_IOS_RUN_ID']
 require(run_id.isdigit(), 'Invalid build ID')
 run = api('actions/runs/' + run_id)
+if sys.argv[1] == '--await-checks':
+    deadline = time.monotonic() + 2700
+    while run['status'] != 'completed':
+        require(run['path'] == '.github/workflows/ios.yml' and run['head_branch'] == 'ios-preview', 'Unexpected workflow')
+        require(time.monotonic() < deadline, 'iPhone checks still running')
+        time.sleep(20)
+        run = api('actions/runs/' + run_id)
 sha = run['head_sha']
 require(run['status'] == 'completed' and run['conclusion'] == 'success'
         and run['event'] == 'push' and run['path'] == '.github/workflows/ios.yml'
@@ -40,10 +48,10 @@ version = config['version']
 require(re.fullmatch(r'\d+\.\d+\.\d+-preview\.\d+', version), 'Invalid version')
 tag = 'ios-v' + version
 notes = Path('docs/IOS-RELEASE-NOTES.md')
-require(notes.read_text().splitlines()[0] == '# SVOI iOS ' + version, 'Check release notes')
+require(notes.read_text(encoding='utf-8').splitlines()[0] == '# SVOI iOS ' + version, 'Check release notes')
 require(not api('git/matching-refs/tags/' + tag), 'Existing tag')
 print('Verified build', sha, version)
-if sys.argv[1] == '--validate-only':
+if sys.argv[1] in ('--validate-only', '--await-checks'):
     sys.exit(0)
 
 directory = Path(sys.argv[1])

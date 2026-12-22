@@ -8,9 +8,28 @@ on:
 permissions:
   contents: write
   actions: read
+concurrency:
+  group: publish-ios-${{ inputs.run_id }}
+  cancel-in-progress: false
 jobs:
-  publish:
+  verify:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 47
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SVOI_IOS_RUN_ID: ${{ inputs.run_id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Await the selected build and validate both iPhone checks
+        run: python3 scripts/publish-ios-artifact.py --await-checks
+  publish:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
