@@ -26,15 +26,23 @@ class _ToolSurface extends StatelessWidget {
 
 ButtonStyle _toolAction(
   BuildContext context, {
-  bool secondary = false,
+  PanelFill? secondary,
   bool active = false,
 }) {
   final p = appColors(context);
   return FilledButton.styleFrom(
     minimumSize: const Size(0, 48),
     padding: const EdgeInsets.symmetric(horizontal: 21, vertical: 10),
-    backgroundColor: secondary ? p.secondaryContainer : p.accent,
-    foregroundColor: secondary ? p.secondaryAccent : p.onAccent,
+    backgroundColor: secondary == null
+        ? p.accent
+        : secondary == PanelFill.mint
+        ? secondary.surface(p)
+        : p.secondaryContainer,
+    foregroundColor: secondary == null
+        ? p.onAccent
+        : secondary == PanelFill.mint
+        ? secondary.tone(p)
+        : p.secondaryAccent,
     textStyle: const TextStyle(
       fontFamily: 'Segoe UI',
       fontSize: 14,

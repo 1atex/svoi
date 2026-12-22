@@ -1179,6 +1179,15 @@ class DesktopConnection extends StatelessWidget {
           .where((s) => s.id == c.connection.value['serverId'])
           .firstOrNull;
       final expressive = isExpressive(context) && !compact;
+      final fill =
+          expressive &&
+              view.verified &&
+              !pending &&
+              server != null &&
+              server.id == view.state['serverId']
+          ? PanelFill.of(context)
+          : PanelFill.none;
+      final tinted = fill != PanelFill.none;
       final selection = Row(
         children: [
           CountryMark(
@@ -1206,7 +1215,7 @@ class DesktopConnection extends StatelessWidget {
                 ),
                 if (expressive && server != null && !pending) ...[
                   const SizedBox(height: 3),
-                  _ConnectionProtocol(server: server, c: c),
+                  _ConnectionProtocol(server: server, c: c, fill: fill),
                 ] else
                   Text(
                     server == null
@@ -1225,7 +1234,12 @@ class DesktopConnection extends StatelessWidget {
           IconButton(
             style: expressive
                 ? IconButton.styleFrom(
-                    foregroundColor: appColors(context).muted,
+                    foregroundColor: tinted
+                        ? appColors(context).ink
+                        : appColors(context).muted,
+                    backgroundColor: tinted
+                        ? appColors(context).surface.withValues(alpha: .5)
+                        : null,
                   )
                 : null,
             tooltip: 'Конфигурация сервера',
@@ -1365,6 +1379,7 @@ class DesktopConnection extends StatelessWidget {
       }
 
       return ConnectionPreviewPane(
+        fill: fill,
         c: c,
         view: view,
         selection: selection,
@@ -1543,7 +1558,12 @@ class _ImportSplitButton extends StatelessWidget {
 }
 
 class _ConnectionProtocol extends StatelessWidget {
-  const _ConnectionProtocol({required this.server, required this.c});
+  const _ConnectionProtocol({
+    required this.server,
+    required this.c,
+    required this.fill,
+  });
+  final PanelFill fill;
   final ServerEntry server;
   final SvoiController c;
   @override
@@ -1559,7 +1579,11 @@ class _ConnectionProtocol extends StatelessWidget {
     final protocol = Tooltip(
       message: description,
       child: DefaultTextStyle(
-        style: TextStyle(fontFamily: 'Segoe UI', fontSize: 12, color: p.muted),
+        style: TextStyle(
+          fontFamily: 'Segoe UI',
+          fontSize: 12,
+          color: fill.caption(p),
+        ),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         child: transport.isEmpty

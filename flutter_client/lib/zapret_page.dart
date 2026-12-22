@@ -40,6 +40,10 @@ class _ZapretPageState extends State<ZapretPage> {
               .where((s) => !excluded.contains(s))
               .toList();
           final checking = job['busy'] == true && job['sweep'] == true;
+          final fill = PanelFill.of(context);
+          final active = running && !checking;
+          final badge = active ? fill.tone(p) : p.accent;
+
           final version = [
             'Flowseal',
             if (z['managed'] == true &&
@@ -201,12 +205,7 @@ class _ZapretPageState extends State<ZapretPage> {
                   children: [
                     _columns(
                       _ToolSurface(
-                        color: expressive
-                            ? p.surface
-                            : Color.alphaBlend(
-                                p.accent.withValues(alpha: .09),
-                                p.surface,
-                              ),
+                        color: fill.surface(p, active: active),
                         shape: const BorderRadius.only(
                           topLeft: Radius.circular(34),
                           topRight: Radius.circular(34),
@@ -215,25 +214,22 @@ class _ZapretPageState extends State<ZapretPage> {
                         ),
 
                         child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (expressive)
                               Row(
                                 children: [
                                   ExpressiveEmblem(
-                                    color: running && !checking
-                                        ? p.secondaryAccent
-                                        : p.accent,
+                                    color: badge,
                                     size: 58,
-                                    active: running && !checking,
+                                    active: active,
                                     child: SvoiIcon(
                                       running && !checking
                                           ? LucideIcons.shieldCheck
                                           : LucideIcons.shield,
                                       size: 28,
-                                      color: running && !checking
-                                          ? p.secondaryContainer
-                                          : p.onAccent,
+                                      color: p.onAccent,
                                     ),
                                   ),
                                   const SizedBox(width: 16),
@@ -245,9 +241,7 @@ class _ZapretPageState extends State<ZapretPage> {
                                         Text(
                                           'zapret',
                                           style: TextStyle(
-                                            color: running && !checking
-                                                ? p.secondaryAccent
-                                                : p.accent,
+                                            color: badge,
                                             fontWeight: FontWeight.w700,
                                             fontSize: 14,
                                           ),
@@ -371,7 +365,9 @@ class _ZapretPageState extends State<ZapretPage> {
                                     ? 'Чтобы сменить стратегию, сначала остановите zapret.'
                                     : 'Сравнить стратегии можно на вкладке «Проверки».',
                                 style: TextStyle(
-                                  color: appColors(context).muted,
+                                  color: expressive
+                                      ? fill.caption(p, active: active)
+                                      : p.muted,
                                   fontSize: 12,
                                   height: 1.5,
                                 ),
@@ -644,7 +640,7 @@ class _ZapretPageState extends State<ZapretPage> {
                             );
                             final action = FilledButton.icon(
                               onPressed: () => setState(() => tab = 1),
-                              style: _toolAction(context, secondary: true),
+                              style: _toolAction(context, secondary: fill),
                               icon: const SvoiIcon(
                                 LucideIcons.activity,
                                 size: 18,
@@ -990,21 +986,27 @@ class _ZapretPageState extends State<ZapretPage> {
   );
 
   Widget _columns(Widget left, Widget right) => LayoutBuilder(
-    builder: (context, constraints) =>
-        constraints.maxWidth >= 734 &&
-            MediaQuery.textScalerOf(context).scale(14) <= 18
-        ? Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: left),
-              SizedBox(width: isExpressive(context) ? 8 : 18),
-              Expanded(child: right),
-            ],
-          )
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [left, const SizedBox(height: 16), right],
-          ),
+    builder: (context, constraints) {
+      if (constraints.maxWidth < 734 ||
+          MediaQuery.textScalerOf(context).scale(14) > 18) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [left, const SizedBox(height: 16), right],
+        );
+      }
+      final even = tab == 0 && isExpressive(context);
+      final row = Row(
+        crossAxisAlignment: even
+            ? CrossAxisAlignment.stretch
+            : CrossAxisAlignment.start,
+        children: [
+          Expanded(child: left),
+          SizedBox(width: isExpressive(context) ? 8 : 18),
+          Expanded(child: right),
+        ],
+      );
+      return even ? IntrinsicHeight(child: row) : row;
+    },
   );
 
   Widget _jobStatus(Map<String, dynamic> job, bool acting, RemoteAction act) =>

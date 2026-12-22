@@ -129,11 +129,13 @@ class ConnectionArrival extends StatefulWidget {
     required this.running,
     required this.busy,
     required this.session,
+    this.tone,
     required this.foreground,
     required this.child,
   });
   final bool running, busy, foreground;
   final DateTime? session;
+  final Color? tone;
   final Widget child;
   @override
   State<ConnectionArrival> createState() => _ConnectionArrivalState();
@@ -192,8 +194,9 @@ class _ConnectionArrivalState extends State<ConnectionArrival>
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: appColors(context).accent
-                      .withValues(alpha: (1 - t) * .75),
+                  color: (widget.tone ?? appColors(context).accent).withValues(
+                    alpha: (1 - t) * .75,
+                  ),
                   width: 2 - t,
                 ),
               ),

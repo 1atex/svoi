@@ -79,6 +79,7 @@ class ConnectionPreviewPane extends StatefulWidget {
     required this.c,
     required this.view,
     required this.selection,
+    required this.fill,
     required this.toggle,
     required this.action,
     required this.pending,
@@ -88,6 +89,7 @@ class ConnectionPreviewPane extends StatefulWidget {
   });
   final SvoiController c;
   final ConnectionView view;
+  final PanelFill fill;
   final Widget selection, controls;
   final VoidCallback? toggle;
   final String action, activeName;
@@ -124,6 +126,7 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
       :c,
       :view,
       :selection,
+      :fill,
       :controls,
       :toggle,
       :action,
@@ -133,6 +136,7 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
     ) = widget;
     final p = appColors(context);
     final expressive = isExpressive(context);
+    final tone = fill.tone(p);
     Widget block(
       Widget child, {
       bool first = false,
@@ -142,12 +146,17 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
     }) {
       if (!expressive) return child;
       return Material(
+        key: first
+            ? const ValueKey('vpn-dial-panel')
+            : summary
+            ? const ValueKey('vpn-server-panel')
+            : null,
         animationDuration: connectionMotion(context),
-        color: p.surface,
+        color: (first || summary) ? fill.surface(p) : p.surface,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(
             first
-                ? 26
+                ? 34
                 : summary
                 ? 0
                 : 6,
@@ -186,6 +195,7 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: ConnectionArrival(
+                  tone: tone,
                   running: view.running,
                   busy: view.switching,
                   session: DateTime.tryParse(
@@ -193,6 +203,7 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
                   ),
                   foreground: c.visible,
                   child: ConnectionDial(
+                    activeTone: tone,
                     running: view.running,
                     verified: view.verified,
                     busy: view.switching,

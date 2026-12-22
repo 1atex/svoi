@@ -11,12 +11,59 @@ enum AppAppearance {
   mono,
 }
 
+enum PanelFill {
+  mint('Мята'),
+  theme('В цвет темы'),
+  none('Без заливки');
+
+  const PanelFill(this.label);
+  final String label;
+
+  Color tone(SvoiColors p) => this != mint
+      ? p.accent
+      : p.brightness == Brightness.light
+      ? const Color(0xff006857)
+      : const Color(0xff91e5c4);
+
+  Color surface(SvoiColors p, {bool active = true}) {
+    if (this == none) return p.surface;
+    final light = p.brightness == Brightness.light;
+    final color = active ? tone(p) : p.accent;
+    return Color.alphaBlend(
+      color.withValues(
+        alpha: active ? (light ? .095 : .175) : (light ? .065 : .105),
+      ),
+      p.surface,
+    );
+  }
+
+  Color caption(SvoiColors p, {bool active = true}) => this == none
+      ? p.muted
+      : Color.lerp(p.ink, surface(p, active: active), .22)!;
+
+  static PanelFill of(BuildContext context) =>
+      AppearanceScope.of(context)?.panelFill ?? PanelFill.mint;
+}
+
 class AppearanceStore extends ValueNotifier<AppAppearance> {
   AppearanceStore({this.file, AppAppearance initial = AppAppearance.dark})
     : super(initial);
   File? file;
   bool _expressive = Platform.isWindows;
   bool get expressive => _expressive;
+  PanelFill _panelFill = PanelFill.mint;
+  PanelFill get panelFill => _panelFill;
+
+  Future<void> selectPanelFill(PanelFill choice) {
+    _setPanelFill(choice);
+    return _save();
+  }
+
+  void _setPanelFill(PanelFill choice) {
+    if (_panelFill == choice) return;
+    _panelFill = choice;
+    notifyListeners();
+  }
 
   Future<void> selectExpressive(bool active) {
     _setExpressive(active);
@@ -43,6 +90,10 @@ class AppearanceStore extends ValueNotifier<AppAppearance> {
     } on FormatException {
       data = const {};
     }
+    _setPanelFill(
+      PanelFill.values.where((v) => v.name == data['panelFill']).firstOrNull ??
+          PanelFill.mint,
+    );
     final style = data['expressive'];
     _setExpressive(style is bool ? style : Platform.isWindows);
     icons.value =
@@ -74,6 +125,7 @@ class AppearanceStore extends ValueNotifier<AppAppearance> {
       'theme': value.name,
       'icons': icons.value.name,
       'expressive': expressive,
+      'panelFill': panelFill.name,
     });
     return _writes = _writes.catchError((Object _) {}).then((_) async {
       final temporary = File('${target.path}.tmp');
@@ -780,8 +832,84 @@ class AppearancePanel extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         themes,
-        const SizedBox(height: 22),
+        const SizedBox(height: 20),
+        _PanelFillPicker(store: store),
+        const SizedBox(height: 20),
         IconStylePicker(store: store),
+      ],
+    );
+  }
+}
+
+class _PanelFillPicker extends StatelessWidget {
+  const _PanelFillPicker({required this.store});
+  final AppearanceStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 8,
+      spacing: 16,
+      children: [
+        Text(
+          'Заливка VPN и zapret',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 19,
+            color: p.ink,
+          ),
+        ),
+        Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          children: [
+            for (final fill in PanelFill.values)
+              ChoiceChip(
+                key: ValueKey('panel-fill-${fill.name}'),
+                selected: store.panelFill == fill,
+                showCheckmark: false,
+                side: BorderSide(
+                  color: store.panelFill == fill
+                      ? fill.tone(p)
+                      : Colors.transparent,
+                ),
+                backgroundColor: fill.surface(p),
+                selectedColor: fill.surface(p),
+                label: Text(fill.label),
+                labelStyle: TextStyle(
+                  color: p.ink,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+                avatar: SvoiIcon(
+                  store.panelFill == fill
+                      ? LucideIcons.check
+                      : fill == PanelFill.none
+                      ? LucideIcons.circle
+                      : Icons.circle,
+                  size: store.panelFill == fill ? 16 : 12,
+                  color: fill == PanelFill.none ? p.muted : fill.tone(p),
+                ),
+                onSelected: (selected) async {
+                  if (!selected) return;
+                  try {
+                    await store.selectPanelFill(fill);
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Не удалось сохранить заливку.'),
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
+          ],
+        ),
       ],
     );
   }

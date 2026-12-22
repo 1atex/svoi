@@ -17,9 +17,11 @@ class ConnectionDial extends StatefulWidget {
     this.foreground = true,
     this.activeLabel,
     this.showElapsed = true,
+    this.activeTone,
   });
   final String? activeLabel;
   final bool showElapsed;
+  final Color? activeTone;
   final DateTime? startedAt;
   final bool foreground;
   final bool running, verified, busy;
@@ -386,7 +388,11 @@ class _ExpressivePower extends StatelessWidget {
     final enabled = dial.onPressed != null;
     final running = dial.running && !dial.busy;
     final disabled = !enabled && !dial.busy && !running;
-    final accent = disabled || (running && !dial.verified) ? p.muted : p.accent;
+    final accent = disabled || (running && !dial.verified)
+        ? p.muted
+        : running
+        ? dial.activeTone ?? p.accent
+        : p.accent;
     final contentColor = disabled
         ? p.muted
         : running
