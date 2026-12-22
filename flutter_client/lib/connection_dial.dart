@@ -16,10 +16,11 @@ class ConnectionDial extends StatefulWidget {
     this.startedAt,
     this.foreground = true,
     this.activeLabel,
+    this.busyLabel,
     this.showElapsed = true,
     this.activeTone,
   });
-  final String? activeLabel;
+  final String? activeLabel, busyLabel;
   final bool showElapsed;
   final Color? activeTone;
   final DateTime? startedAt;
@@ -388,16 +389,18 @@ class _ExpressivePower extends StatelessWidget {
     final enabled = dial.onPressed != null;
     final running = dial.running && !dial.busy;
     final disabled = !enabled && !dial.busy && !running;
-    final accent = disabled || (running && !dial.verified)
+    final engaged = running || dial.busy;
+    final accent = disabled
         ? p.muted
         : running
         ? dial.activeTone ?? p.accent
         : p.accent;
-    final contentColor = disabled
-        ? p.muted
+    final contentColor = disabled || engaged ? accent : p.onAccent;
+    final label = dial.busy
+        ? dial.busyLabel
         : running
-        ? accent
-        : p.onAccent;
+        ? dial.activeLabel ?? (dial.verified ? 'Подключён' : 'VPN включён')
+        : null;
     final animate = dial.foreground && !MediaQuery.disableAnimationsOf(context);
     final spatial = animate ? const Duration(milliseconds: 420) : Duration.zero;
     final effects = animate ? const Duration(milliseconds: 210) : Duration.zero;
@@ -411,7 +414,7 @@ class _ExpressivePower extends StatelessWidget {
               child: TweenAnimationBuilder<double>(
                 duration: spatial,
                 curve: _spatialSpring,
-                tween: Tween(end: running ? 1.0 : 0.0),
+                tween: Tween(end: engaged ? 1.0 : 0.0),
                 builder: (context, shape, _) => TweenAnimationBuilder<Color?>(
                   duration: effects,
                   curve: Curves.easeOutCubic,
@@ -444,17 +447,10 @@ class _ExpressivePower extends StatelessWidget {
               ),
             ),
           ),
-          if (dial.busy && animate)
+          if (dial.busy)
             Positioned.fill(
               child: IgnorePointer(
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: CircularProgressIndicator(
-                    color: accent,
-                    strokeWidth: 3,
-                    strokeCap: StrokeCap.round,
-                  ),
-                ),
+                child: _ConnectionSweep(tone: accent, animate: animate),
               ),
             ),
           Tooltip(
@@ -483,61 +479,19 @@ class _ExpressivePower extends StatelessWidget {
                       child: AnimatedScale(
                         duration: spatial,
                         curve: _spatialSpring,
-                        scale: enabled && pressed
-                            ? .91
-                            : enabled && hovered
-                            ? 1.06
+                        scale: !animate || !enabled
+                            ? 1
+                            : pressed
+                            ? .97
+                            : hovered
+                            ? 1.04
                             : 1,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 122),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AnimatedContainer(
-                                  duration: effects,
-                                  curve: Curves.easeOutCubic,
-                                  width: running ? 31 : 50,
-                                  height: running ? 31 : 50,
-                                  child: FittedBox(
-                                    child: SvoiIcon(
-                                      dial.busy
-                                          ? LucideIcons.ellipsis
-                                          : LucideIcons.power,
-                                      size: 46,
-                                      color: contentColor,
-                                    ),
-                                  ),
-                                ),
-                                if (running) ...[
-                                  const SizedBox(height: 7),
-                                  Text(
-                                    dial.activeLabel ??
-                                        (dial.verified
-                                            ? 'Подключён'
-                                            : 'VPN включён'),
-                                    textAlign: TextAlign.center,
-                                    maxLines: 2,
-                                    style: TextStyle(
-                                      color: p.ink,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.15,
-                                    ),
-                                  ),
-                                  if (dial.showElapsed) ...[
-                                    const SizedBox(height: 3),
-                                    ConnectionElapsed(
-                                      startedAt: dial.startedAt,
-                                      foreground: dial.foreground,
-                                      tone: accent,
-                                    ),
-                                  ],
-                                ],
-                              ],
-                            ),
-                          ),
+                        child: _PowerFace(
+                          dial: dial,
+                          label: label,
+                          iconColor: contentColor,
+                          duration: effects,
+                          spatial: spatial,
                         ),
                       ),
                     ),
@@ -550,6 +504,200 @@ class _ExpressivePower extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PowerFace extends StatelessWidget {
+  const _PowerFace({
+    required this.dial,
+    required this.label,
+    required this.iconColor,
+    required this.duration,
+    required this.spatial,
+  });
+
+  final ConnectionDial dial;
+  final String? label;
+  final Color iconColor;
+  final Duration duration, spatial;
+
+  @override
+  Widget build(BuildContext context) {
+    final timer = dial.running && !dial.busy && dial.showElapsed;
+    final offset = label == null
+        ? 0.0
+        : timer
+        ? -.54
+        : -.3;
+    return SizedBox.square(
+      dimension: 132,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          AnimatedSlide(
+            offset: Offset(0, offset),
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            child: AnimatedScale(
+              duration: spatial,
+              curve: _spatialSpring,
+              scale: timer
+                  ? .63
+                  : dial.busy
+                  ? .78
+                  : label != null
+                  ? .68
+                  : 1,
+              child: TweenAnimationBuilder<Color?>(
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                tween: ColorTween(end: iconColor),
+                builder: (context, color, _) =>
+                    SvoiIcon(LucideIcons.power, size: 50, color: color),
+              ),
+            ),
+          ),
+          if (label != null)
+            Padding(
+              padding: EdgeInsets.only(top: timer ? 40 : 32),
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey(dial.busy),
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                tween: Tween(begin: 0, end: 1),
+                builder: (context, t, child) => Opacity(
+                  opacity: t,
+                  child: Transform.translate(
+                    offset: Offset(0, (1 - t) * 5),
+                    child: child,
+                  ),
+                ),
+                child: SizedBox(
+                  width: 122,
+                  height: timer ? 48 : 25,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label!,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: appColors(context).ink,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            height: 1.15,
+                          ),
+                        ),
+                        if (timer) ...[
+                          const SizedBox(height: 3),
+                          ConnectionElapsed(
+                            startedAt: dial.startedAt,
+                            foreground: dial.foreground,
+                            tone: iconColor,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConnectionSweep extends StatefulWidget {
+  const _ConnectionSweep({required this.tone, required this.animate});
+  final Color tone;
+  final bool animate;
+
+  @override
+  State<_ConnectionSweep> createState() => _ConnectionSweepState();
+}
+
+class _ConnectionSweepState extends State<_ConnectionSweep>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController spin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  void sync() {
+    if (widget.animate && TickerMode.valuesOf(context).enabled) {
+      if (!spin.isAnimating) spin.repeat();
+    } else {
+      spin.stop();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    sync();
+  }
+
+  @override
+  void didUpdateWidget(_ConnectionSweep old) {
+    super.didUpdateWidget(old);
+    sync();
+  }
+
+  @override
+  void dispose() {
+    spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+    turns: spin,
+    key: const ValueKey('vpn-connection-sweep'),
+    child: RepaintBoundary(
+      child: CustomPaint(painter: _SweepPainter(widget.tone)),
+    ),
+  );
+}
+
+class _SweepPainter extends CustomPainter {
+  const _SweepPainter(this.tone);
+  final Color tone;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2 - 5;
+    final ring = Rect.fromCircle(center: center, radius: radius);
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(-math.pi / 4);
+    canvas.translate(-center.dx, -center.dy);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.5
+        ..shader = SweepGradient(
+          colors: [
+            tone.withValues(alpha: 0),
+            tone.withValues(alpha: .22),
+            tone,
+          ],
+          stops: const [.42, .73, 1],
+        ).createShader(ring),
+    );
+    final tip = center + Offset(radius, 0);
+    canvas.drawCircle(tip, 5, Paint()..color = tone.withValues(alpha: .19));
+    canvas.drawCircle(tip, 3, Paint()..color = tone);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SweepPainter old) => tone != old.tone;
 }
 
 class _PowerShape extends CustomPainter {
@@ -614,7 +762,16 @@ class _PowerShape extends CustomPainter {
     )!;
     final inside = contour(r, d, a);
     canvas.drawPath(inside, Paint()..color = fill);
-    if (!busy) {
+    if (busy) {
+      canvas.drawCircle(
+        Offset.zero,
+        89,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = tone.withValues(alpha: .2),
+      );
+    } else {
       canvas.drawPath(
         contour(r + 9, d * 1.1, a),
         Paint()
@@ -630,8 +787,8 @@ class _PowerShape extends CustomPainter {
         inside,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.5 * t
-          ..color = tone.withValues(alpha: t),
+          ..strokeWidth = (busy ? 1.5 : 3.5) * t
+          ..color = tone.withValues(alpha: busy ? .38 * t : t),
       );
     }
     canvas.restore();

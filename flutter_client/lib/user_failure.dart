@@ -2,6 +2,10 @@ import 'backend.dart';
 
 class UserFailure {
   const UserFailure(this.title, this.action);
+  static const internetUnconfirmed = UserFailure(
+    'Интернет не подтверждён',
+    'VPN остаётся включён. Если сайты не открываются, повторите проверку или смените сервер.',
+  );
   final String title, action;
   String get text => '$title. $action';
 }
@@ -82,10 +86,7 @@ UserFailure connectionFailure(
     );
   }
   if (running) {
-    return const UserFailure(
-      'Интернет не подтверждён',
-      'VPN остаётся включён. Если сайты не открываются, повторите проверку или смените сервер.',
-    );
+    return UserFailure.internetUnconfirmed;
   }
   if (!available || text.contains('ядро xray не найдено')) {
     return const UserFailure(

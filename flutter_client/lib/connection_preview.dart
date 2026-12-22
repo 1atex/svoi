@@ -79,7 +79,8 @@ class ConnectionPreviewPane extends StatefulWidget {
     required this.c,
     required this.view,
     required this.selection,
-    required this.fill,
+    required this.surface,
+    required this.tone,
     required this.toggle,
     required this.action,
     required this.pending,
@@ -89,7 +90,7 @@ class ConnectionPreviewPane extends StatefulWidget {
   });
   final SvoiController c;
   final ConnectionView view;
-  final PanelFill fill;
+  final Color surface, tone;
   final Widget selection, controls;
   final VoidCallback? toggle;
   final String action, activeName;
@@ -126,7 +127,8 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
       :c,
       :view,
       :selection,
-      :fill,
+      :surface,
+      :tone,
       :controls,
       :toggle,
       :action,
@@ -136,7 +138,18 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
     ) = widget;
     final p = appColors(context);
     final expressive = isExpressive(context);
-    final tone = fill.tone(p);
+    final checking = view.phase == 'checking';
+    final showPhaseInDial =
+        expressive &&
+        !p.halloween &&
+        const {'starting', 'switching', 'stopping'}.contains(view.phase);
+    final showCheck =
+        expressive &&
+        view.running &&
+        !view.switching &&
+        (checking ||
+            (view.error.isNotEmpty &&
+                view.failure == UserFailure.internetUnconfirmed));
     Widget block(
       Widget child, {
       bool first = false,
@@ -152,7 +165,7 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
             ? const ValueKey('vpn-server-panel')
             : null,
         animationDuration: connectionMotion(context),
-        color: (first || summary) ? fill.surface(p) : p.surface,
+        color: (first || summary) ? surface : p.surface,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(
             first
@@ -204,11 +217,12 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
                   foreground: c.visible,
                   child: ConnectionDial(
                     activeTone: tone,
+                    busyLabel: showPhaseInDial ? view.title : null,
                     running: view.running,
                     verified: view.verified,
                     busy: view.switching,
                     onPressed: toggle,
-                    hint: action,
+                    hint: view.switching ? view.title : action,
                     startedAt: DateTime.tryParse(
                       c.connection.value['startedAt']?.toString() ?? '',
                     ),
@@ -286,7 +300,37 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
           AnimatedSize(
             duration: connectionMotion(context),
             alignment: Alignment.topCenter,
-            child: view.needsStatus
+            child: showCheck
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        const SizedBox(width: 14),
+                        SvoiIcon(
+                          checking
+                              ? LucideIcons.globe
+                              : LucideIcons.circleAlert,
+                          size: 16,
+                          color: checking ? p.muted : p.accent,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            checking
+                                ? 'Проверяем интернет…'
+                                : UserFailure.internetUnconfirmed.title,
+                            style: TextStyle(fontSize: 12, color: p.ink),
+                          ),
+                        ),
+                        TextButton(
+                          key: const ValueKey('vpn-retry-check'),
+                          onPressed: checking || c.busy.value ? null : c.check,
+                          child: const Text('Проверить'),
+                        ),
+                      ],
+                    ),
+                  )
+                : view.needsStatus && !showPhaseInDial
                 ? Padding(
                     padding: const EdgeInsets.only(top: 12, bottom: 8),
                     child: Column(

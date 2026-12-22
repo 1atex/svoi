@@ -62,6 +62,9 @@ void main() {
       expect(find.text('Hysteria2 · Выбран'), findsOneWidget);
       c.connection.value = {'state': 'running', 'serverId': server.id};
       await tester.pump();
+      expect(find.text('Hysteria2 · VPN включён'), findsOneWidget);
+      c.connection.value = {...c.connection.value, 'checked': true};
+      await tester.pump();
       expect(find.text('Hysteria2 · Подключён'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

@@ -158,11 +158,12 @@ class _ConnectionArrivalState extends State<ConnectionArrival>
   @override
   void didUpdateWidget(ConnectionArrival old) {
     super.didUpdateWidget(old);
-    if (!widget.foreground || MediaQuery.disableAnimationsOf(context)) {
+    if (!widget.foreground ||
+        !widget.running ||
+        widget.busy ||
+        MediaQuery.disableAnimationsOf(context)) {
       arrival.value = 1;
-    } else if (widget.running &&
-        !widget.busy &&
-        (!old.running || completedSession != widget.session)) {
+    } else if (!old.running || completedSession != widget.session) {
       arrival.forward(from: 0);
     }
     if (!widget.busy) completedSession = widget.session;

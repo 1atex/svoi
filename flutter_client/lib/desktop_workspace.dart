@@ -831,7 +831,7 @@ class DesktopServerRow extends StatelessWidget {
           MediaQuery.textScalerOf(context).scale(14) <= 18;
       final info = _serverTransport(server);
       final state = active
-          ? 'Подключён'
+          ? (ConnectionView(c).verified ? 'Подключён' : 'VPN включён')
           : selected
           ? 'Выбран'
           : favorite
@@ -840,13 +840,10 @@ class DesktopServerRow extends StatelessWidget {
           ? 'Последний запуск'
           : server.country.label;
       final expressive = isExpressive(context);
-      final accent = !active
-          ? p.accent
-          : !expressive
-          ? p.success
-          : ConnectionView(c).verified
-          ? p.accent
-          : p.muted;
+      final fill = active && expressive
+          ? PanelFill.of(context)
+          : PanelFill.none;
+      final accent = active && !expressive ? p.success : fill.tone(p);
       final highlighted = selected || active;
       final shortProtocol = expressive
           ? _protocolLabel(server)
@@ -862,7 +859,9 @@ class DesktopServerRow extends StatelessWidget {
       return Padding(
         padding: EdgeInsets.only(bottom: expressive ? (last ? 6 : 2) : 0),
         child: Material(
-          color: highlighted
+          color: fill != PanelFill.none
+              ? fill.surface(p)
+              : highlighted
               ? Color.alphaBlend(
                   accent.withValues(
                     alpha: expressive
@@ -884,7 +883,7 @@ class DesktopServerRow extends StatelessWidget {
           child: InkWell(
             key: ValueKey('select-server-${server.id}'),
             hoverColor: expressive ? p.ink.withValues(alpha: .05) : null,
-            focusColor: expressive ? p.accent.withValues(alpha: .15) : null,
+            focusColor: expressive ? accent.withValues(alpha: .15) : null,
             onTap: c.busy.value || !server.availableForCore
                 ? null
                 : () => c.selectServer(server.id),
@@ -1022,7 +1021,7 @@ class DesktopServerRow extends StatelessWidget {
                                   fontSize: 12,
                                   color: !expressive && server.availableForCore
                                       ? p.ink
-                                      : p.muted,
+                                      : fill.caption(p),
                                 ),
                               ),
                             ),
@@ -1179,14 +1178,18 @@ class DesktopConnection extends StatelessWidget {
           .where((s) => s.id == c.connection.value['serverId'])
           .firstOrNull;
       final expressive = isExpressive(context) && !compact;
-      final fill =
-          expressive &&
-              view.verified &&
-              !pending &&
-              server != null &&
-              server.id == view.state['serverId']
+      final p = appColors(context);
+      final fill = isExpressive(context)
           ? PanelFill.of(context)
           : PanelFill.none;
+      final activeChoice =
+          view.running &&
+          !view.switching &&
+          !pending &&
+          server != null &&
+          server.id == view.state['serverId'];
+      final surface = fill.surface(p, active: activeChoice);
+      final caption = fill.caption(p, active: activeChoice);
       final tinted = fill != PanelFill.none;
       final selection = Row(
         children: [
@@ -1215,7 +1218,7 @@ class DesktopConnection extends StatelessWidget {
                 ),
                 if (expressive && server != null && !pending) ...[
                   const SizedBox(height: 3),
-                  _ConnectionProtocol(server: server, c: c, fill: fill),
+                  _ConnectionProtocol(server: server, c: c, caption: caption),
                 ] else
                   Text(
                     server == null
@@ -1223,10 +1226,7 @@ class DesktopConnection extends StatelessWidget {
                         : '${server.protocol}${pending ? ' · Для переключения' : ''}',
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: appColors(context).muted,
-                      fontSize: 11,
-                    ),
+                    style: TextStyle(color: caption, fontSize: 11),
                   ),
               ],
             ),
@@ -1234,11 +1234,9 @@ class DesktopConnection extends StatelessWidget {
           IconButton(
             style: expressive
                 ? IconButton.styleFrom(
-                    foregroundColor: tinted
-                        ? appColors(context).ink
-                        : appColors(context).muted,
+                    foregroundColor: tinted ? p.ink : p.muted,
                     backgroundColor: tinted
-                        ? appColors(context).surface.withValues(alpha: .5)
+                        ? p.surface.withValues(alpha: .5)
                         : null,
                   )
                 : null,
@@ -1293,7 +1291,8 @@ class DesktopConnection extends StatelessWidget {
       );
       if (compact) {
         return Material(
-          color: appColors(context).surface,
+          color: surface,
+          animationDuration: connectionMotion(context),
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Column(
@@ -1379,7 +1378,8 @@ class DesktopConnection extends StatelessWidget {
       }
 
       return ConnectionPreviewPane(
-        fill: fill,
+        surface: surface,
+        tone: activeChoice ? fill.tone(p) : p.accent,
         c: c,
         view: view,
         selection: selection,
@@ -1561,9 +1561,9 @@ class _ConnectionProtocol extends StatelessWidget {
   const _ConnectionProtocol({
     required this.server,
     required this.c,
-    required this.fill,
+    required this.caption,
   });
-  final PanelFill fill;
+  final Color caption;
   final ServerEntry server;
   final SvoiController c;
   @override
@@ -1579,11 +1579,7 @@ class _ConnectionProtocol extends StatelessWidget {
     final protocol = Tooltip(
       message: description,
       child: DefaultTextStyle(
-        style: TextStyle(
-          fontFamily: 'Segoe UI',
-          fontSize: 12,
-          color: fill.caption(p),
-        ),
+        style: TextStyle(fontFamily: 'Segoe UI', fontSize: 12, color: caption),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         child: transport.isEmpty
