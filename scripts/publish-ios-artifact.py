@@ -59,7 +59,11 @@ notes = Path('docs/IOS-RELEASE-NOTES.md')
 require(notes.read_text(encoding='utf-8').splitlines()[0] == '# SVOI iOS ' + version, 'Check release notes')
 if test_release:
     require(version == '0.1.0-preview.8' and 'неполной проверкой' in notes.read_text(encoding='utf-8'), 'Missing test warning')
-require(not api('git/matching-refs/tags/' + tag), 'Existing tag')
+refs = [r for r in api('git/matching-refs/tags/' + tag) if r['ref'] == 'refs/tags/' + tag]
+if test_release:
+    require(len(refs) == 1 and refs[0]['object']['sha'] == sha, 'Tag points to different build')
+else:
+    require(not refs, 'Existing tag')
 print('Verified build', sha, version)
 if sys.argv[1] in ('--validate-only', '--await-checks'):
     sys.exit(0)
@@ -87,9 +91,21 @@ for suffix in ['ios-arm64-unsigned.ipa', 'ios-source.zip']:
         else:
             require(json.loads(archive.read('SVOI-iOS/config/ios-release.json')) == config, 'Wrong source')
 
-github('release', 'create', tag, '--target', sha, '--title', 'SVOI iOS ' + version + (' · тестовая сборка' if test_release else ''),
-       '--notes-file', str(notes), '--draft', '--prerelease', '--latest=false',
-       *(str(directory / name) for name in files))
+if test_release:
+    draft = api('releases/493043853')
+    require(draft['draft'] and draft['prerelease'] and draft['tag_name'] == tag
+            and draft['target_commitish'] == sha and 'неполной проверкой' in draft['body'], 'Wrong draft')
+    uploaded = {a['name']: a['digest'] for a in draft['assets']}
+    require(uploaded.items() <= files.items(), 'Unexpected files')
+    for name in files.keys() - uploaded.keys():
+        subprocess.run(['gh', 'api', '--method', 'POST',
+                        'https://uploads.github.com/repos/1atex/svoi/releases/493043853/assets?name=' + name,
+                        '-H', 'Content-Type: application/octet-stream', '--input', str(directory / name)],
+                       check=True, stdout=subprocess.DEVNULL)
+else:
+    github('release', 'create', tag, '--target', sha, '--title', 'SVOI iOS ' + version + (' · тестовая сборка' if test_release else ''),
+           '--notes-file', str(notes), '--draft', '--prerelease', '--latest=false',
+           *(str(directory / name) for name in files))
 drafts = [r for r in api('releases?per_page=100') if r['tag_name'] == tag]
 require(len(drafts) == 1 and drafts[0]['draft'] and drafts[0]['target_commitish'] == sha, 'Unexpected draft')
 endpoint = 'releases/' + str(drafts[0]['id'])
