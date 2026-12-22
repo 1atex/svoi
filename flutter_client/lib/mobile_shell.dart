@@ -1,5 +1,13 @@
 part of 'main.dart';
 
+String mobileServerCount(int count) {
+  final last = count % 10;
+  final teen = count % 100 >= 11 && count % 100 <= 14;
+  if (!teen && last == 1) return '$count сервер';
+  if (!teen && last >= 2 && last <= 4) return '$count сервера';
+  return '$count серверов';
+}
+
 class MobileShell extends StatefulWidget {
   const MobileShell({super.key, required this.c});
   final SvoiController c;
@@ -332,7 +340,7 @@ class _MobileShellState extends State<MobileShell> {
                   subtitle: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${source['count'] ?? 0} серверов'),
+                      Text(mobileServerCount(source['count'] ?? 0)),
                       if (subscriptionTraffic(subscriptionMetadata(source))
                           .isNotEmpty)
                         Text(subscriptionTraffic(subscriptionMetadata(source))),
@@ -436,7 +444,7 @@ class _MobileShellState extends State<MobileShell> {
             spacing: 12,
             children: [
               Text(
-                '${list.length} серверов',
+                mobileServerCount(list.length),
                 style: TextStyle(color: appColors(context).muted),
               ),
               FilterChip(
@@ -461,17 +469,16 @@ class _MobileShellState extends State<MobileShell> {
             ],
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Text(
-            quickSelection
-                ? 'Нажмите на сервер для подключения'
-                : c.probeProgress.value.isEmpty
-                ? 'GET через профиль · до ${c.api.probeConcurrency} одновременно · ${(c.preferences.value['probe'] as Map?)?['timeoutSeconds'] ?? 4} с'
-                : c.probeProgress.value,
-            style: TextStyle(color: appColors(context).muted, fontSize: 12),
+        if (quickSelection || c.probeProgress.value.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Text(
+              quickSelection
+                  ? 'Нажмите на сервер для подключения'
+                  : c.probeProgress.value,
+              style: TextStyle(color: appColors(context).muted, fontSize: 12),
+            ),
           ),
-        ),
         Expanded(
           child: list.isEmpty
               ? SingleChildScrollView(

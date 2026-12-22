@@ -53,6 +53,7 @@ ThemeData mobileTheme(ThemeData base) {
       checkmarkColor: p.accent,
       side: BorderSide.none,
       labelStyle: TextStyle(
+        fontFamily: 'Roboto',
         color: p.ink,
         fontSize: 13,
         fontWeight: FontWeight.w600,
@@ -127,7 +128,11 @@ ThemeData mobileTheme(ThemeData base) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: p.accent,
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        textStyle: const TextStyle(
+          fontFamily: 'Roboto',
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
         minimumSize: const Size(48, 44),
       ),
     ),

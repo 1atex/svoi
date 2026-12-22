@@ -85,6 +85,14 @@ class QuickBackend extends MobileFeaturesBackend {
 }
 
 void main() {
+  test('mobile server counter uses Russian plurals', () {
+    expect(mobileServerCount(0), '0 серверов');
+    expect(mobileServerCount(1), '1 сервер');
+    expect(mobileServerCount(3), '3 сервера');
+    expect(mobileServerCount(11), '11 серверов');
+    expect(mobileServerCount(114), '114 серверов');
+    expect(mobileServerCount(21), '21 сервер');
+  });
   test('Quick selection switches once and preserves the active server after failure', () async {
     final api = QuickBackend();
     final c = SvoiController(api);

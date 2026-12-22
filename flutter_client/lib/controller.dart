@@ -832,8 +832,9 @@ class SvoiController {
     );
     final url = settings['url'] as String? ?? defaultProbeUrl;
     probing.value = true;
-    probeProgress.value =
-        '0 из ${list.length} · до $parallel одновременно · лимит $timeout с';
+    probeProgress.value = api.mobile
+        ? 'Проверено 0 из ${list.length}'
+        : '0 из ${list.length} · до $parallel одновременно · лимит $timeout с';
     var next = 0, done = 0;
     Future<void> worker() async {
       while (next < list.length && generation == _probeGeneration && !_closed) {
@@ -881,8 +882,9 @@ class SvoiController {
         }
         if (generation == _probeGeneration) {
           done++;
-          probeProgress.value =
-              '$done из ${list.length} · GET через профиль · до $parallel одновременно · лимит $timeout с';
+          probeProgress.value = api.mobile
+              ? 'Проверено $done из ${list.length}'
+              : '$done из ${list.length} · GET через профиль · до $parallel одновременно · лимит $timeout с';
         }
       }
     }
