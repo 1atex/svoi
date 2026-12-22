@@ -2,6 +2,7 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 #include <algorithm>
+#include <cstdlib>
 
 #include "flutter_window.h"
 #include "utils.h"
@@ -17,19 +18,25 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments = GetCommandLineArguments();
   const bool demo = std::find(command_line_arguments.begin(), command_line_arguments.end(), "--demo") != command_line_arguments.end();
   const wchar_t* title = demo ? L"SVOI — Демо" : L"SVOI";
-  if (HWND previous = FindWindowW(nullptr, title)) {
-    ShowWindow(previous, SW_RESTORE);
-    SetForegroundWindow(previous);
-    return EXIT_SUCCESS;
+  const bool transfer = command_line_arguments.size() == 2 &&
+      command_line_arguments[0] == "--resume-tray";
+  if (!transfer) {
+    HWND previous = FindWindowW(nullptr, title);
+    if (previous) {
+      ShowWindow(previous, SW_RESTORE);
+      SetForegroundWindow(previous);
+      return EXIT_SUCCESS;
+    }
   }
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
-  if (!demo && RelaunchElevatedIfRequested(command_line, show_command)) {
+  if (!transfer && !demo && RelaunchElevatedIfRequested(command_line, show_command)) {
     ::CoUninitialize();
     return EXIT_SUCCESS;
   }
   HANDLE instance_mutex = CreateMutexW(nullptr, FALSE,
       demo ? L"Local\\SVOI.DemoDesktop" : L"Local\\SVOI.FlutterDesktop");
-  if (instance_mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
+  const bool existing = instance_mutex && GetLastError() == ERROR_ALREADY_EXISTS;
+  if (existing && !transfer) {
     HWND previous = FindWindowW(nullptr, title);
     if (previous) { ShowWindow(previous, SW_RESTORE); SetForegroundWindow(previous); }
     CloseHandle(instance_mutex);
@@ -40,9 +47,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   flutter::DartProject project(L"data");
 
   const bool start_hidden = std::find(command_line_arguments.begin(), command_line_arguments.end(), "--startup") != command_line_arguments.end();
-  project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
+  if (!transfer) project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project, start_hidden);
+  if (transfer) {
+    if (!existing) return EXIT_FAILURE;
+    const auto value = std::strtoull(command_line_arguments[1].c_str(), nullptr, 10);
+    if (!value || !window.ReceiveBackend(reinterpret_cast<HANDLE>(value))) return EXIT_FAILURE;
+  }
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1080, 760);
   if (!window.Create(title, origin, size)) {

@@ -208,3 +208,136 @@ class _ConnectionArrivalState extends State<ConnectionArrival>
     ],
   );
 }
+
+class SubscriptionMotion extends StatefulWidget {
+  const SubscriptionMotion({
+    super.key,
+    required this.motion,
+    required this.sourceId,
+    required this.refreshing,
+    required this.collapsed,
+    required this.child,
+  });
+  final ValueListenable<({Set<String> ids, bool added})?>? motion;
+  final String? sourceId;
+  final bool refreshing, collapsed;
+  final Widget child;
+  @override
+  State<SubscriptionMotion> createState() => _SubscriptionMotionState();
+}
+
+class _SubscriptionMotionState extends State<SubscriptionMotion>
+    with SingleTickerProviderStateMixin {
+  late final _animation = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 680),
+    value: 1,
+  );
+  bool _enabled = false;
+  bool _adding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.motion?.addListener(_receive);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final initial = !_enabled;
+    _enabled =
+        TickerMode.valuesOf(context).enabled &&
+        !MediaQuery.disableAnimationsOf(context);
+    if (!_enabled) {
+      _animation.value = 1;
+    } else if (initial) {
+      _receive();
+    }
+  }
+
+  @override
+  void didUpdateWidget(SubscriptionMotion old) {
+    super.didUpdateWidget(old);
+    if (widget.motion != old.motion) {
+      old.motion?.removeListener(_receive);
+      widget.motion?.addListener(_receive);
+      _receive();
+    }
+  }
+
+  void _receive() {
+    final event = widget.motion?.value;
+    if (!_enabled || event == null || !event.ids.contains(widget.sourceId)) {
+      return;
+    }
+    _adding = event.added;
+    _animation.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    widget.motion?.removeListener(_receive);
+    _animation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = appColors(context);
+    final expressive = isExpressive(context);
+    return AnimatedBuilder(
+      animation: _animation,
+      child: widget.child,
+      builder: (context, child) {
+        final t = _animation.value;
+        final eased = Curves.easeOutCubic.transform(t);
+        return Transform.translate(
+          offset: Offset(0, _adding ? (1 - eased) * 9 : 0),
+          child: Stack(
+            children: [
+              child!,
+              if (t < 1)
+                Positioned.fill(
+                  top: 4,
+                  bottom: expressive && !widget.collapsed ? 2 : 4,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      key: const ValueKey('subscription-highlight'),
+                      decoration: BoxDecoration(
+                        borderRadius: expressive
+                            ? BorderRadius.vertical(
+                                top: const Radius.circular(18),
+                                bottom: Radius.circular(
+                                  widget.collapsed ? 18 : 5,
+                                ),
+                              )
+                            : BorderRadius.circular(12),
+                        color: p.accent.withValues(alpha: .10 * (1 - t)),
+                        border: Border.all(
+                          color: p.accent.withValues(alpha: .55 * (1 - t)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (widget.refreshing)
+                Positioned(
+                  bottom: 5,
+                  left: 14,
+                  right: 14,
+                  child: LinearProgressIndicator(
+                    minHeight: 2,
+                    value: _enabled ? null : 1,
+                    color: p.accent,
+                    backgroundColor: Colors.transparent,
+                    semanticsLabel: 'Обновление подписки',
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

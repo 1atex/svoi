@@ -200,7 +200,144 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
     }
   }
 
-  void _close(bool completed) => Navigator.of(context).pop(completed);
+  bool get _hasReleaseSummary =>
+      !widget.firstInstall &&
+      widget.platform == 'windows' &&
+      widget.version == '0.7.1-rc.5';
+
+  void _close(bool completed) =>
+      Navigator.of(context).pop(completed || _hasReleaseSummary);
+
+  Widget _release(SvoiColors p) {
+    Widget item(IconData icon, String title, String detail) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: SvoiIcon(icon, size: 19, color: p.accent),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: p.ink,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  detail,
+                  style: TextStyle(color: p.muted, fontSize: 13, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return _SvoiDialog(
+      scrollable: true,
+      title: Row(
+        children: [
+          const Expanded(
+            child: SheetTitle(
+              'Что нового',
+              LucideIcons.layers,
+              subtitle: 'SVOI 0.7.1 RC5  ·  Windows',
+            ),
+          ),
+          _WindowClose(tooltip: 'Закрыть', onPressed: () => _close(true)),
+        ],
+      ),
+      content: SizedBox(
+        width: 450,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Material(
+              color: p.selected,
+              borderRadius: BorderRadius.circular(20),
+              clipBehavior: Clip.antiAlias,
+              child: SwitchListTile(
+                contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+                title: Text(
+                  'Экономичный режим в трее',
+                  style: TextStyle(
+                    color: p.ink,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 16,
+                  ),
+                ),
+                subtitle: Text(
+                  'Через 30 секунд SVOI выгрузит интерфейс. VPN останется подключённым. Окно откроется чуть медленнее.',
+                  style: TextStyle(color: p.ink, height: 1.4, fontSize: 13),
+                ),
+                value: widget.appearance.trayEconomy,
+                onChanged: _saving
+                    ? null
+                    : (value) async {
+                        setState(() {
+                          _saving = true;
+                          _error = null;
+                        });
+                        try {
+                          await widget.appearance.setTrayEconomy(value);
+                        } catch (_) {
+                          if (mounted) {
+                            setState(
+                              () => _error =
+                                  'Не удалось сохранить настройку на диске.',
+                            );
+                          }
+                        } finally {
+                          if (mounted) setState(() => _saving = false);
+                        }
+                      },
+              ),
+            ),
+            const SizedBox(height: 8),
+            item(
+              LucideIcons.monitor,
+              'Обновлённый интерфейс',
+              'Выберите оформление и цвет панели подключения в настройках.',
+            ),
+            item(
+              LucideIcons.fileCode,
+              'Инструменты для подписок',
+              'В Dev Mode можно проверить узлы через Xray, посмотреть историю IP и сохранить чистый JSON.',
+            ),
+            item(
+              LucideIcons.shieldCheck,
+              'Поддержка zapret 2.0',
+              'После полной проверки SVOI сам выбирает лучшую стратегию.',
+            ),
+            if (_error != null) Text(_error!, style: TextStyle(color: p.error)),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton.icon(
+          onPressed: _opening
+              ? null
+              : () => _openLink(changelogUri(widget.version)),
+          icon: const SvoiIcon(LucideIcons.externalLink, size: 16),
+          label: const Text('Все изменения'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : () => _close(true),
+          child: const Text('Готово'),
+        ),
+      ],
+    );
+  }
 
   void _next(int step) {
     setState(() {
@@ -243,125 +380,158 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                 }
                 return KeyEventResult.ignored;
               },
-              child: Dialog(
-                insetPadding: EdgeInsets.all(
-                  MediaQuery.sizeOf(context).width < 600 ? 12 : 24,
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    maxWidth: 780,
-                    maxHeight: 760,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 14, 12, 0),
-                        child: Row(
+              child: _hasReleaseSummary
+                  ? _release(p)
+                  : Dialog(
+                      insetPadding: EdgeInsets.all(
+                        MediaQuery.sizeOf(context).width < 600 ? 12 : 24,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: 780,
+                          maxHeight: 760,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (MediaQuery.sizeOf(context).width >= 460) ...[
-                              const SurfaceIcon(Icons.tune_rounded, size: 20),
-                              const SizedBox(width: 10),
-                            ],
-                            Expanded(
-                              child: Text(
-                                widget.firstInstall
-                                    ? 'Добро пожаловать в SVOI'
-                                    : 'SVOI обновлён · ${widget.version}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 12, color: p.muted),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 14, 12, 0),
+                              child: Row(
+                                children: [
+                                  if (MediaQuery.sizeOf(context).width >=
+                                      460) ...[
+                                    const SurfaceIcon(
+                                      Icons.tune_rounded,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 10),
+                                  ],
+                                  Expanded(
+                                    child: Text(
+                                      widget.firstInstall
+                                          ? 'Добро пожаловать в SVOI'
+                                          : 'SVOI обновлён · ${widget.version}',
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: p.muted,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${_step + 1} / 2',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: p.muted,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  _WindowClose(
+                                    tooltip: 'Пропустить знакомство',
+                                    onPressed: () => _close(false),
+                                  ),
+                                ],
                               ),
                             ),
-                            Text(
-                              '${_step + 1} / 2',
-                              style: TextStyle(fontSize: 12, color: p.muted),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                              child: Row(
+                                children: [
+                                  for (int i = 0; i < 2; i++) ...[
+                                    if (i > 0) const SizedBox(width: 6),
+                                    Expanded(
+                                      child: AnimatedContainer(
+                                        duration: connectionMotion(context),
+                                        height: 3,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                          color: i <= _step ? p.accent : p.edge,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
-                            const SizedBox(width: 12),
-                            _WindowClose(
-                              tooltip: 'Пропустить знакомство',
-                              onPressed: () => _close(false),
+                            Flexible(
+                              child: SingleChildScrollView(
+                                controller: _scroll,
+                                padding: const EdgeInsets.fromLTRB(
+                                  24,
+                                  16,
+                                  24,
+                                  24,
+                                ),
+                                child: _step == 0
+                                    ? _themes(p, choice)
+                                    : _ready(p),
+                              ),
                             ),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                        child: Row(
-                          children: [
-                            for (int i = 0; i < 2; i++) ...[
-                              if (i > 0) const SizedBox(width: 6),
-                              Expanded(
-                                child: AnimatedContainer(
-                                  duration: connectionMotion(context),
-                                  height: 3,
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(4),
-                                    color: i <= _step ? p.accent : p.edge,
+                            if (_error != null)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  24,
+                                  0,
+                                  24,
+                                  12,
+                                ),
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    _error!,
+                                    style: TextStyle(
+                                      color: p.error,
+                                      fontSize: 12,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      Flexible(
-                        child: SingleChildScrollView(
-                          controller: _scroll,
-                          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-                          child: _step == 0 ? _themes(p, choice) : _ready(p),
-                        ),
-                      ),
-                      if (_error != null)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              _error!,
-                              style: TextStyle(color: p.error, fontSize: 12),
-                            ),
-                          ),
-                        ),
-                      Divider(height: 1, color: p.edge),
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: OverflowBar(
-                          alignment: MainAxisAlignment.spaceBetween,
-                          overflowAlignment: OverflowBarAlignment.end,
-                          spacing: 12,
-                          overflowSpacing: 8,
-                          children: [
-                            TextButton(
-                              onPressed: () =>
-                                  _step == 0 ? _close(false) : _next(0),
-                              child: Text(_step == 0 ? 'Пропустить' : 'Назад'),
-                            ),
-                            FilledButton(
-                              onPressed: _saving
-                                  ? null
-                                  : () => _step == 0 ? _next(1) : _close(true),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 4,
-                                ),
-                                child: Text(
-                                  _saving
-                                      ? 'Сохраняем…'
-                                      : _step == 0
-                                      ? 'Продолжить'
-                                      : 'Готово',
-                                ),
+                            Divider(height: 1, color: p.edge),
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: OverflowBar(
+                                alignment: MainAxisAlignment.spaceBetween,
+                                overflowAlignment: OverflowBarAlignment.end,
+                                spacing: 12,
+                                overflowSpacing: 8,
+                                children: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        _step == 0 ? _close(false) : _next(0),
+                                    child: Text(
+                                      _step == 0 ? 'Пропустить' : 'Назад',
+                                    ),
+                                  ),
+                                  FilledButton(
+                                    onPressed: _saving
+                                        ? null
+                                        : () => _step == 0
+                                              ? _next(1)
+                                              : _close(true),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 4,
+                                      ),
+                                      child: Text(
+                                        _saving
+                                            ? 'Сохраняем…'
+                                            : _step == 0
+                                            ? 'Продолжить'
+                                            : 'Готово',
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
             ),
           ),
         ),

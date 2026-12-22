@@ -125,6 +125,7 @@ class SubscriptionHeader extends StatelessWidget {
     this.onCancelRefresh,
     this.availabilityNote,
     this.reorderHandle,
+    this.motion,
     this.onInspect,
   });
   final String name;
@@ -138,6 +139,7 @@ class SubscriptionHeader extends StatelessWidget {
   final VoidCallback? onCancelRefresh;
   final String? availabilityNote;
   final Widget? reorderHandle;
+  final ValueListenable<({Set<String> ids, bool added})?>? motion;
   final VoidCallback? onInspect;
 
   @override
@@ -158,9 +160,7 @@ class SubscriptionHeader extends StatelessWidget {
         'Интервал провайдера: ${m['updateHours']} ч',
     ].where((s) => s.isNotEmpty).join(' · ');
     final inline =
-        expressive &&
-        !refreshing &&
-        MediaQuery.textScalerOf(context).scale(14) <= 18;
+        expressive && MediaQuery.textScalerOf(context).scale(14) <= 18;
     final announcement = m['announcement']?.toString().trim() ?? '';
     final counter = Tooltip(
       message: 'Серверов в списке: $count',
@@ -304,173 +304,185 @@ class SubscriptionHeader extends StatelessWidget {
           ),
       ],
     );
-    return Theme(
-      data: Theme.of(context).copyWith(
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        iconButtonTheme: IconButtonThemeData(
-          style: IconButton.styleFrom(
-            minimumSize: const Size(32, 32),
-            padding: const EdgeInsets.all(6),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            foregroundColor: appColors(context).muted,
+    return SubscriptionMotion(
+      key: ValueKey(source?['id']),
+      motion: motion,
+      sourceId: source?['id']?.toString(),
+      refreshing: refreshing,
+      collapsed: collapsed,
+      child: Theme(
+        data: Theme.of(context).copyWith(
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          iconButtonTheme: IconButtonThemeData(
+            style: IconButton.styleFrom(
+              minimumSize: const Size(32, 32),
+              padding: const EdgeInsets.all(6),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: appColors(context).muted,
+            ),
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 32),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
           ),
         ),
-        textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, 32),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        child: Padding(
+          padding: EdgeInsets.only(
+            top: 4,
+            bottom: isExpressive(context) && !collapsed ? 2 : 4,
           ),
-        ),
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(
-          top: 4,
-          bottom: isExpressive(context) && !collapsed ? 2 : 4,
-        ),
-        child: Material(
-          animationDuration: connectionMotion(context),
-          color: source == null
-              ? Colors.transparent
-              : isExpressive(context)
-              ? p.surface
-              : p.brightness == Brightness.light
-              ? p.surface
-              : Color.lerp(p.canvas, p.surface, .48),
-          shape: RoundedRectangleBorder(
-            borderRadius: isExpressive(context)
-                ? BorderRadius.vertical(
-                    top: const Radius.circular(18),
-                    bottom: Radius.circular(collapsed ? 18 : 5),
-                  )
-                : BorderRadius.circular(12),
-            side: source == null || isExpressive(context)
-                ? BorderSide.none
-                : BorderSide(color: Color.lerp(p.canvas, p.edge, .68)!),
-          ),
-          child: Padding(
-            padding: source == null
-                ? EdgeInsets.zero
-                : EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: tight
-                        ? 5
-                        : expressive
-                        ? 8
-                        : 10,
-                  ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                LayoutBuilder(
-                  builder: (context, bounds) =>
-                      bounds.maxWidth < (onInspect == null ? 400 : 480) ||
-                          (MediaQuery.textScalerOf(context).scale(14) > 19 &&
-                              bounds.maxWidth < 590)
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            title,
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: buttons,
-                            ),
-                          ],
-                        )
-                      : Row(
-                          children: [
-                            Expanded(child: title),
-                            if (inline &&
-                                updated.isNotEmpty &&
-                                !collapsed &&
-                                bounds.maxWidth >=
-                                    MediaQuery.textScalerOf(context).scale(540))
-                              Padding(
-                                padding: const EdgeInsets.only(right: 10),
-                                child: Tooltip(
-                                  message: caption,
-                                  child: Text(
-                                    updated,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: p.muted,
+          child: Material(
+            animationDuration: connectionMotion(context),
+            color: source == null
+                ? Colors.transparent
+                : isExpressive(context)
+                ? p.surface
+                : p.brightness == Brightness.light
+                ? p.surface
+                : Color.lerp(p.canvas, p.surface, .48),
+            shape: RoundedRectangleBorder(
+              borderRadius: isExpressive(context)
+                  ? BorderRadius.vertical(
+                      top: const Radius.circular(18),
+                      bottom: Radius.circular(collapsed ? 18 : 5),
+                    )
+                  : BorderRadius.circular(12),
+              side: source == null || isExpressive(context)
+                  ? BorderSide.none
+                  : BorderSide(color: Color.lerp(p.canvas, p.edge, .68)!),
+            ),
+            child: Padding(
+              padding: source == null
+                  ? EdgeInsets.zero
+                  : EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: tight
+                          ? 5
+                          : expressive
+                          ? 8
+                          : 10,
+                    ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LayoutBuilder(
+                    builder: (context, bounds) =>
+                        bounds.maxWidth < (onInspect == null ? 400 : 480) ||
+                            (MediaQuery.textScalerOf(context).scale(14) > 19 &&
+                                bounds.maxWidth < 590)
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              title,
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: buttons,
+                              ),
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              Expanded(child: title),
+                              if (inline &&
+                                  (refreshing || updated.isNotEmpty) &&
+                                  !collapsed &&
+                                  bounds.maxWidth >=
+                                      MediaQuery.textScalerOf(context)
+                                          .scale(540))
+                                ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    maxWidth: bounds.maxWidth * .36,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(right: 10),
+                                    child: Tooltip(
+                                      message: caption,
+                                      child: Text(
+                                        refreshing
+                                            ? 'Обновляем… Сохранённые серверы доступны'
+                                            : updated,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: p.muted,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            buttons,
-                          ],
+                              buttons,
+                            ],
+                          ),
+                  ),
+                  if (source != null)
+                    SubscriptionSummary(source: source!, onDetails: onDetails),
+                  if (availabilityNote != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, left: 4),
+                      child: Text(
+                        availabilityNote!,
+                        style: TextStyle(
+                          color: appColors(context).muted,
+                          fontSize: 12,
                         ),
-                ),
-                if (source != null)
-                  SubscriptionSummary(source: source!, onDetails: onDetails),
-                if (availabilityNote != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, left: 4),
-                    child: Text(
-                      availabilityNote!,
-                      style: TextStyle(
-                        color: appColors(context).muted,
-                        fontSize: 12,
                       ),
                     ),
-                  ),
-                if (refreshing)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: LinearProgressIndicator(minHeight: 2),
-                  ),
-                if (refreshError != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, left: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            refreshError!.split('. ').first,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color:
-                                  refreshError!.startsWith(
-                                    'Обновление остановлено',
-                                  )
-                                  ? appColors(context).muted
-                                  : appColors(context).error,
-                              fontSize: 12,
-                              height: 1.4,
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Что делать с обновлением подписки',
-                          onPressed: () => showDialog<void>(
-                            context: context,
-                            builder: (dialog) => _SvoiDialog(
-                              scrollable: true,
-                              title: const SheetTitle(
-                                'Обновление подписки',
-                                LucideIcons.refreshCw,
+                  if (refreshError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, left: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              refreshError!.split('. ').first,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color:
+                                    refreshError!.startsWith(
+                                      'Обновление остановлено',
+                                    )
+                                    ? appColors(context).muted
+                                    : appColors(context).error,
+                                fontSize: 12,
+                                height: 1.4,
                               ),
-                              content: Text(refreshError!),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(dialog),
-                                  child: const Text('Понятно'),
-                                ),
-                              ],
                             ),
                           ),
-                          icon: const SvoiIcon(LucideIcons.info, size: 16),
-                        ),
-                        TextButton(
-                          onPressed: onRefresh,
-                          child: const Text('Повторить'),
-                        ),
-                      ],
+                          IconButton(
+                            tooltip: 'Что делать с обновлением подписки',
+                            onPressed: () => showDialog<void>(
+                              context: context,
+                              builder: (dialog) => _SvoiDialog(
+                                scrollable: true,
+                                title: const SheetTitle(
+                                  'Обновление подписки',
+                                  LucideIcons.refreshCw,
+                                ),
+                                content: Text(refreshError!),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(dialog),
+                                    child: const Text('Понятно'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            icon: const SvoiIcon(LucideIcons.info, size: 16),
+                          ),
+                          TextButton(
+                            onPressed: onRefresh,
+                            child: const Text('Повторить'),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

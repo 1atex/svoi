@@ -157,7 +157,7 @@ class SvoiController {
   }
   Timer? _islandContextTimer;
   String _islandContext = '';
-  int _islandContextRevision = 0;
+  int _islandContextRevision = DateTime.now().microsecondsSinceEpoch;
   void _scheduleIslandContext() {
     if (_closed || !Platform.isWindows || api is! NativeBackend) return;
     _islandContextTimer?.cancel();
@@ -287,6 +287,21 @@ class SvoiController {
   final scenarios = ValueNotifier<List<Map<String, dynamic>>>([]);
   final scenarioApplying = ValueNotifier<String>('');
   final lastScenario = ValueNotifier<String>('');
+  final importing = ValueNotifier(false);
+  final subscriptionMotion = ValueNotifier<({Set<String> ids, bool added})?>(
+    null,
+  );
+  Timer? _motionReset;
+  void _highlight(Set<String> ids, {required bool added}) {
+    if (!_visible || _closed || ids.isEmpty) return;
+    _motionReset?.cancel();
+    subscriptionMotion.value = (ids: ids, added: added);
+    _motionReset = Timer(
+      const Duration(milliseconds: 900),
+      () => subscriptionMotion.value = null,
+    );
+  }
+
   final refreshingSources = ValueNotifier<Set<String>>({});
   final refreshErrors = ValueNotifier<Map<String, String>>({});
   final refreshProgress = ValueNotifier<String>('');
@@ -458,7 +473,23 @@ class SvoiController {
   int _probeGeneration = 0, _connectionRevision = 0;
   Future<void> _saveQueue = Future.value();
 
-  Future<void> initialize() async {
+  bool get canSuspend =>
+      !_closed &&
+      !_visible &&
+      connectionPhase.value.isEmpty &&
+      scenarioApplying.value.isEmpty &&
+      !busy.value &&
+      !checking.value &&
+      !probing.value &&
+      !_refreshingAll &&
+      _refreshRequests.isEmpty &&
+      ![
+        'starting',
+        'stopping',
+        'switching',
+      ].contains(connection.value['state']);
+
+  Future<void> initialize({bool resume = false}) async {
     if (sessionFile != null && await sessionFile!.exists()) {
       final saved =
           jsonDecode(await sessionFile!.readAsString()) as Map<String, dynamic>;
@@ -505,8 +536,8 @@ class SvoiController {
       await saveSession();
     }
     preferences.value = await api.request('settings');
-    await poll();
-    if (preferences.value['autoRefresh'] == true) {
+    await poll(force: true);
+    if (!resume && preferences.value['autoRefresh'] == true) {
       unawaited(refreshSubscriptions());
     }
   }
@@ -934,48 +965,58 @@ class SvoiController {
     String responseFormat = 'auto',
     Map<String, dynamic>? options,
   }) => action(() async {
-    final text = raw.trim();
-    if (text.startsWith('SVOI1.')) {
-      final result = await api.request(
-        'transfer/import',
-        method: 'POST',
-        body: {
-          'code': text,
-          'deviceName': Platform.isLinux ? 'Linux' : 'Windows',
-          'platform': Platform.isLinux ? 'Linux' : 'Windows',
-          'replace': true,
-        },
-      );
-      _acceptGroup(result['group']);
-      await _refreshAll();
-    } else if (text.startsWith('https://')) {
-      final result = await api.request(
-        'subscriptions',
-        method: 'POST',
-        body: {
-          'url': text,
-          'name': '',
-          'responseFormat': responseFormat,
-          'options': ?options,
-        },
-      );
-      _acceptGroup(result['group']);
-      await api.request(
-        'subscription/refresh?id=${Uri.encodeComponent(result['id'])}',
-        method: 'POST',
-      );
-    } else {
-      _acceptGroup(
-        await api.request(
-          'subscription/import',
+    final before = subscriptions.value.map((s) => s['id']).toSet();
+    importing.value = true;
+    try {
+      final text = raw.trim();
+      if (text.startsWith('SVOI1.')) {
+        final result = await api.request(
+          'transfer/import',
           method: 'POST',
-          body: {'content': text, 'options': ?options},
-        ),
-      );
+          body: {
+            'code': text,
+            'deviceName': Platform.isLinux ? 'Linux' : 'Windows',
+            'platform': Platform.isLinux ? 'Linux' : 'Windows',
+            'replace': true,
+          },
+        );
+        _acceptGroup(result['group']);
+        await _refreshAll();
+      } else if (text.startsWith('https://')) {
+        final result = await api.request(
+          'subscriptions',
+          method: 'POST',
+          body: {
+            'url': text,
+            'name': '',
+            'responseFormat': responseFormat,
+            'options': ?options,
+          },
+        );
+        _acceptGroup(result['group']);
+        await api.request(
+          'subscription/refresh?id=${Uri.encodeComponent(result['id'])}',
+          method: 'POST',
+        );
+      } else {
+        _acceptGroup(
+          await api.request(
+            'subscription/import',
+            method: 'POST',
+            body: {'content': text, 'options': ?options},
+          ),
+        );
+      }
+      await reload();
+      await saveSession();
+      _highlight({
+        for (final source in subscriptions.value)
+          if (!before.contains(source['id'])) source['id'].toString(),
+      }, added: true);
+      notify('Подписка или профиль добавлены');
+    } finally {
+      importing.value = false;
     }
-    await reload();
-    await saveSession();
-    notify('Подписка или профиль добавлены');
   });
 
   Future<void> extractProfileNodes(ServerEntry server) => action(() async {
@@ -1154,6 +1195,11 @@ class SvoiController {
           );
       if (!_closed && generation == _refreshGeneration && !request.cancelled) {
         await reload();
+        if (generation == _refreshGeneration &&
+            !request.cancelled &&
+            !refreshErrors.value.containsKey(id)) {
+          _highlight({id}, added: false);
+        }
         if (!_refreshingAll &&
             !_closed &&
             generation == _refreshGeneration &&
@@ -1378,6 +1424,7 @@ class SvoiController {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _motionReset?.cancel();
     _islandContextTimer?.cancel();
     for (final source in [
       selected,

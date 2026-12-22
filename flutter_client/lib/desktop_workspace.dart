@@ -40,6 +40,7 @@ class DesktopWorkspace extends StatelessWidget {
                       ],
                       for (final source in c.subscriptions.value)
                         SubscriptionHeader(
+                          motion: c.subscriptionMotion,
                           name: subscriptionDisplayName(source),
                           source: source,
                           count: 0,
@@ -511,6 +512,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                               c: c,
                               sourceId: group.$4?['id']?.toString(),
                               child: SubscriptionHeader(
+                                motion: c.subscriptionMotion,
                                 reorderHandle:
                                     group.$4 == null || knownSources.length < 2
                                     ? null
@@ -1438,10 +1440,29 @@ class _ImportSplitButton extends StatelessWidget {
             foregroundColor: p.ink,
             backgroundColor: p.raised,
           ),
-          icon: SvoiIcon(
-            LucideIcons.plus,
-            size: 17,
-            color: enabled ? p.accent : p.muted,
+          icon: ValueListenableBuilder(
+            valueListenable: c.importing,
+            builder: (context, loading, _) => AnimatedSwitcher(
+              duration: connectionMotion(context),
+              transitionBuilder: (child, animation) =>
+                  ScaleTransition(scale: animation, child: child),
+              child:
+                  loading &&
+                      !MediaQuery.disableAnimationsOf(context) &&
+                      TickerMode.valuesOf(context).enabled
+                  ? SizedBox.square(
+                      dimension: 17,
+                      child: CircularProgressIndicator(
+                        color: p.accent,
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : SvoiIcon(
+                      LucideIcons.plus,
+                      size: 17,
+                      color: enabled ? p.accent : p.muted,
+                    ),
+            ),
           ),
           label: const Text('Добавить подписку'),
           onPressed: enabled ? () => importDialog(context, c) : null,

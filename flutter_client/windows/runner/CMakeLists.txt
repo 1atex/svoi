@@ -3,6 +3,7 @@ project(runner LANGUAGES CXX)
 
 add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
+  "backend_host.cpp"
   "main.cpp"
   "elevation.cpp"
   "utils.cpp"

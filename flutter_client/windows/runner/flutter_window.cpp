@@ -3,6 +3,7 @@
 #include <optional>
 #include <map>
 #include <flutter/standard_method_codec.h>
+#include <flutter/standard_message_codec.h>
 #include <commdlg.h>
 #include <shellapi.h>
 #include <shlwapi.h>
@@ -17,6 +18,8 @@
 #include "flutter/generated_plugin_registrant.h"
 
 namespace {
+constexpr UINT kReleaseInterface = WM_APP + 11;
+constexpr UINT kWakeInterface = WM_APP + 12;
 constexpr UINT kTrayMessage = WM_APP + 10;
 const UINT kTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 NOTIFYICONDATAW TrayData(HWND hwnd) {
@@ -152,10 +155,47 @@ bool FlutterWindow::UpdateTray() {
   return tray_added_;
 }
 
+bool FlutterWindow::CanSleep() {
+  return interface_ready_ && tray_added_ && !closing_ && !allow_close_ &&
+         !IsWindowVisible(GetHandle()) && backend_.Running();
+}
+
+void FlutterWindow::ReleaseInterface() {
+  dart_ready_ = interface_ready_ = false;
+  channel_.reset();
+  if (flutter_controller_ && flutter_controller_->view()) {
+    RemoveWindowSubclass(flutter_controller_->view()->GetNativeWindow(), ChildFrameProc, 1);
+  }
+  SetChildContent(nullptr);
+  flutter_controller_.reset();
+}
+
 void FlutterWindow::RestoreFromTray() {
+  ++visibility_epoch_;
+  if (!flutter_controller_) {
+    start_hidden_ = false;
+    resuming_ = true;
+    project_.set_dart_entrypoint_arguments({});
+    if (!StartInterface()) {
+      ReleaseInterface();
+      MessageBoxW(GetHandle(), L"Не удалось открыть интерфейс. Повторите попытку через значок в трее.", L"SVOI", MB_OK | MB_ICONERROR);
+    }
+    return;
+  }
   ShowWindow(GetHandle(), SW_RESTORE);
   SetForegroundWindow(GetHandle());
   if (channel_) channel_->InvokeMethod("visibility", std::make_unique<flutter::EncodableValue>(true));
+}
+
+bool FlutterWindow::ReceiveBackend(HANDLE mapping) {
+  std::vector<uint8_t> bytes;
+  if (!backend_.Receive(mapping, bytes)) return false;
+  const auto menu = flutter::StandardMessageCodec::GetInstance().DecodeMessage(bytes);
+  if (!menu || !std::holds_alternative<flutter::EncodableList>(*menu)) return false;
+  tray_items_ = std::get<flutter::EncodableList>(*menu);
+  tray_tooltip_ = L"SVOI — экономичный режим";
+  resuming_ = true;
+  return true;
 }
 
 bool FlutterWindow::OnCreate() {
@@ -163,6 +203,15 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
 
+  if (resuming_) {
+    if (!UpdateTray() || !backend_.Confirm()) return false;
+    SetProcessWorkingSetSize(GetCurrentProcess(), SIZE_T(-1), SIZE_T(-1));
+    return true;
+  }
+  return StartInterface();
+}
+
+bool FlutterWindow::StartInterface() {
   RECT frame = GetClientArea();
 
   flutter_controller_ = std::make_unique<flutter::FlutterViewController>(
@@ -181,6 +230,35 @@ bool FlutterWindow::OnCreate() {
       channel_->InvokeMethod("windowState",
           std::make_unique<flutter::EncodableValue>(IsZoomed(GetHandle()) != FALSE));
       result->Success();
+    } else if (call.method_name() == "desktopBackend") {
+      const auto* path = call.arguments() ? std::get_if<std::string>(call.arguments()) : nullptr;
+      if (!path || !backend_.Attach(WideText(*path), start_hidden_)) {
+        result->Error("backend", "Не удалось запустить локальный сервис SVOI.");
+        return;
+      }
+      result->Success(flutter::EncodableValue(backend_.Handshake()));
+    } else if (call.method_name() == "resuming") {
+      result->Success(flutter::EncodableValue(resuming_));
+    } else if (call.method_name() == "interfaceReady") {
+      interface_ready_ = true;
+      if (!pending_action_.empty()) {
+        channel_->InvokeMethod("trayAction", std::make_unique<flutter::EncodableValue>(pending_action_));
+        pending_action_.clear();
+      }
+      result->Success();
+    } else if (call.method_name() == "trim") {
+      if ((!IsWindowVisible(GetHandle()) || IsIconic(GetHandle())) && !closing_) {
+        SetProcessWorkingSetSize(GetCurrentProcess(), SIZE_T(-1), SIZE_T(-1));
+      }
+      result->Success();
+    } else if (call.method_name() == "suspend") {
+      if (IsWindowVisible(GetHandle())) {
+        result->Success(flutter::EncodableValue(true));
+        return;
+      }
+      const bool accepted = CanSleep() && PostMessage(GetHandle(), kReleaseInterface, visibility_epoch_, 0);
+      sleep_requested_ = accepted;
+      result->Success(flutter::EncodableValue(accepted));
     } else if (call.method_name() == "titlebar") {
       const auto* geometry = call.arguments() ? std::get_if<flutter::EncodableMap>(call.arguments()) : nullptr;
       const auto read_rect = [](const flutter::EncodableValue& value, TitlebarRect& rect) {
@@ -333,7 +411,10 @@ bool FlutterWindow::OnCreate() {
       1, reinterpret_cast<DWORD_PTR>(this));
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    if (!start_hidden_ || !UpdateTray()) this->Show();
+    if (!start_hidden_ || !UpdateTray()) {
+      this->Show();
+      if (resuming_) SetForegroundWindow(GetHandle());
+    }
   });
 
   flutter_controller_->ForceRedraw();
@@ -344,12 +425,8 @@ bool FlutterWindow::OnCreate() {
 void FlutterWindow::OnDestroy() {
   auto tray = TrayData(GetHandle());
   Shell_NotifyIconW(NIM_DELETE, &tray);
-  channel_ = nullptr;
-  if (flutter_controller_) {
-    RemoveWindowSubclass(flutter_controller_->view()->GetNativeWindow(), ChildFrameProc, 1);
-    flutter_controller_ = nullptr;
-  }
-
+  ReleaseInterface();
+  backend_.Stop();
   Win32Window::OnDestroy();
 }
 
@@ -400,6 +477,26 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     }
     if (message == WM_CAPTURECHANGED) max_pressed_ = false;
   }
+  if (message == WM_SHOWWINDOW && wparam) {
+    ++visibility_epoch_;
+    if (!flutter_controller_ && tray_added_) PostMessage(hwnd, kWakeInterface, 0, 0);
+  }
+  if (message == kWakeInterface) {
+    if (!flutter_controller_ && !closing_) RestoreFromTray();
+    return 0;
+  }
+  if (message == kReleaseInterface) {
+    if (sleep_requested_ && wparam == visibility_epoch_ && CanSleep()) {
+      sleep_requested_ = false;
+      const auto menu = flutter::StandardMessageCodec::GetInstance().EncodeMessage(
+          flutter::EncodableValue(tray_items_));
+      if (menu && backend_.Transfer(*menu)) {
+        allow_close_ = true;
+        DestroyWindow(hwnd);
+      }
+    }
+    return 0;
+  }
   if (message == WM_DESTROY) {
     auto data = TrayData(hwnd);
     Shell_NotifyIconW(NIM_DELETE, &data);
@@ -432,6 +529,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       if (found != actions.end()) {
         if (found->second == "open") RestoreFromTray();
         else if (found->second == "quit") PostMessage(hwnd, WM_CLOSE, 0, 0);
+        else if (!interface_ready_) {
+          pending_action_ = found->second;
+          RestoreFromTray();
+        }
         else if (channel_) {
           channel_->InvokeMethod("trayAction", std::make_unique<flutter::EncodableValue>(found->second));
         }
@@ -475,7 +576,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   if (message == WM_SIZE && dart_ready_) {
     channel_->InvokeMethod("windowState",
         std::make_unique<flutter::EncodableValue>(IsZoomed(hwnd) != FALSE));
-    channel_->InvokeMethod("visibility", std::make_unique<flutter::EncodableValue>(wparam != SIZE_MINIMIZED));
+    channel_->InvokeMethod("visibility", std::make_unique<flutter::EncodableValue>(IsWindowVisible(hwnd) && wparam != SIZE_MINIMIZED));
   }
 
   if (flutter_controller_) {
@@ -489,7 +590,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   switch (message) {
     case WM_FONTCHANGE:
-      flutter_controller_->engine()->ReloadSystemFonts();
+      if (flutter_controller_) flutter_controller_->engine()->ReloadSystemFonts();
       break;
   }
 

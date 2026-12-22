@@ -11,12 +11,14 @@
 #include <vector>
 
 #include "win32_window.h"
+#include "backend_host.h"
 
 class FlutterWindow : public Win32Window {
  public:
 
   explicit FlutterWindow(const flutter::DartProject& project, bool start_hidden = false);
   virtual ~FlutterWindow();
+  bool ReceiveBackend(HANDLE mapping);
 
  protected:
 
@@ -28,6 +30,15 @@ class FlutterWindow : public Win32Window {
  private:
 
   flutter::DartProject project_;
+  BackendHost backend_;
+  bool StartInterface();
+  void ReleaseInterface();
+  bool CanSleep();
+  bool interface_ready_ = false;
+  bool resuming_ = false;
+  bool sleep_requested_ = false;
+  std::string pending_action_;
+  UINT_PTR visibility_epoch_ = 0;
 
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;

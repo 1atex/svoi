@@ -2,11 +2,11 @@ part of 'main.dart';
 
 const clientVersion = String.fromEnvironment(
   'SVOI_VERSION',
-  defaultValue: '0.7.1-rc.4',
+  defaultValue: '0.7.1-rc.5',
 );
 
 String get clientDisplayVersion =>
-    clientVersion == '0.7.1-rc.4' ? '0.7.1 Release Candidate 4' : clientVersion;
+    clientVersion == '0.7.1-rc.5' ? '0.7.1 Release Candidate 5' : clientVersion;
 
 class ConfigPane extends StatefulWidget {
   const ConfigPane({
@@ -1331,6 +1331,8 @@ class PreferencesPage extends StatelessWidget {
             Section(
               'Автоматизация',
               children: [
+                if (Platform.isWindows && AppearanceScope.of(context) != null)
+                  const TrayEconomySwitch(),
                 StartupPanel(c: c),
                 const Divider(height: 28),
                 ListenableBuilder(

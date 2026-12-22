@@ -47,6 +47,7 @@ part 'zapret_page.dart';
 part 'tg_proxy_panel.dart';
 part 'warp_page.dart';
 part 'tray.dart';
+part 'tray_memory.dart';
 part 'startup_panel.dart';
 part 'network_tools.dart';
 part 'speed_tools.dart';
@@ -101,6 +102,7 @@ class Bootstrap extends StatefulWidget {
 
 class _BootstrapState extends State<Bootstrap> with WidgetsBindingObserver {
   final _appearance = AppearanceStore();
+  late final _memory = TrayMemory(_trim, _suspend);
   late final ValueNotifier<bool> _onboardingVisible;
   ReleaseNoticeStore? _releaseNotice;
   SvoiController? _controller;
@@ -123,7 +125,14 @@ class _BootstrapState extends State<Bootstrap> with WidgetsBindingObserver {
       if (call.method == 'requestClose') await _close();
       if (call.method == 'visibility') {
         _onboardingVisible.value = call.arguments == true;
-        _controller?.visibility(call.arguments == true);
+        if (_ready) _controller?.visibility(call.arguments == true);
+        if (Platform.isWindows) {
+          if (call.arguments == true) {
+            _memory.cancel();
+          } else if (_ready) {
+            _memory.hide(economy: _appearance.trayEconomy);
+          }
+        }
       }
       if (call.method == 'trayAction' && call.arguments is String) {
         await _shellKey.currentState?._tray.handle(call.arguments as String);
@@ -131,6 +140,38 @@ class _BootstrapState extends State<Bootstrap> with WidgetsBindingObserver {
     });
     unawaited(windowChannel.invokeMethod('ready'));
     _launch = _start();
+  }
+
+  Future<void> _trim() async {
+    if (_closing || !mounted || _onboardingVisible.value) return;
+    PaintingBinding.instance.imageCache.clear();
+    await windowChannel.invokeMethod<void>('trim');
+  }
+
+  Future<bool> _suspend() async {
+    final c = _controller;
+    bool safe() {
+      final shell = _shellKey.currentContext;
+      return mounted &&
+          !_closing &&
+          _appearance.trayEconomy &&
+          !_onboardingVisible.value &&
+          shell != null &&
+          ModalRoute.of(shell)?.isCurrent == true &&
+          c != null &&
+          c.canSuspend;
+    }
+
+    if (c == null ||
+        c.api is! NativeBackend ||
+        !(c.api as NativeBackend).hosted) {
+      return true;
+    }
+    if (!safe()) return false;
+    await c.saveSession();
+    await _appearance.flush();
+    if (!safe()) return false;
+    return await windowChannel.invokeMethod<bool>('suspend') == true;
   }
 
   Future<void> _start() async {
@@ -158,16 +199,38 @@ class _BootstrapState extends State<Bootstrap> with WidgetsBindingObserver {
           notices.dispose();
         }
       }
+      final hosted =
+          Platform.isWindows && !widget.demo && widget.backend == null;
+      final resume =
+          hosted && await windowChannel.invokeMethod<bool>('resuming') == true;
       final api =
           widget.backend ??
           (widget.demo
               ? DemoBackend(interactive: true)
+              : hosted
+              ? await NativeBackend.attach(
+                  data,
+                  (path) => windowChannel.invokeMethod<String>(
+                    'desktopBackend',
+                    path,
+                  ),
+                )
               : await NativeBackend.launch(data, startup: widget.startup));
       _controller = SvoiController(
         api,
         sessionFile: widget.demo ? null : File('${data.path}/session.json'),
       );
-      await _controller!.initialize();
+      await _controller!.initialize(resume: resume);
+      if (Platform.isWindows && mounted && !_closing) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || _closing) return;
+          unawaited(windowChannel.invokeMethod('interfaceReady'));
+          if (!_onboardingVisible.value) {
+            _controller?.visibility(false);
+            _memory.hide(economy: _appearance.trayEconomy);
+          }
+        });
+      }
       if (mounted) setState(() => _ready = true);
     } catch (e) {
       await _controller?.close();
@@ -201,6 +264,7 @@ class _BootstrapState extends State<Bootstrap> with WidgetsBindingObserver {
 
   Future<void> _close() async {
     if (_closing) return;
+    _memory.cancel();
     // Linux destroys its GL view after asynchronous backend cleanup. Keep the
     // existing scene until then instead of rebuilding the entire tree at exit.
     if (Platform.isLinux) {
@@ -216,8 +280,11 @@ class _BootstrapState extends State<Bootstrap> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_ready || _closing) return;
     _controller?.visibility(
-      state == AppLifecycleState.resumed || state == AppLifecycleState.inactive,
+      _onboardingVisible.value &&
+          (state == AppLifecycleState.resumed ||
+              state == AppLifecycleState.inactive),
     );
   }
 
@@ -229,6 +296,7 @@ class _BootstrapState extends State<Bootstrap> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _memory.cancel();
     _appearance.dispose();
     _onboardingVisible.dispose();
     _releaseNotice?.dispose();

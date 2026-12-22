@@ -37,20 +37,61 @@ abstract class Backend {
 
 class NativeBackend extends Backend {
   NativeBackend._(
-    this.process,
+    this._process,
     this.address,
     this.key,
     this._output,
     this._errors,
   );
-  final Process process;
+  final Process? _process;
+  Process get process => _process!;
+  bool get hosted => _process == null;
   final Uri address;
   final String key;
-  final StreamSubscription<String> _output;
-  final StreamSubscription<String> _errors;
+  final StreamSubscription<String>? _output;
+  final StreamSubscription<String>? _errors;
   final HttpClient _client = HttpClient()
     ..connectionTimeout = const Duration(seconds: 5);
   bool _closed = false;
+
+  factory NativeBackend._fromReady(
+    Map<String, dynamic> result, [
+    Process? process,
+    StreamSubscription<String>? output,
+    StreamSubscription<String>? errors,
+  ]) {
+    final address = Uri.parse(result['address'] as String);
+    if (address.scheme != 'http' ||
+        address.host != '127.0.0.1' ||
+        (result['key'] as String).isEmpty) {
+      throw ApiException('Некорректный адрес локального сервиса.');
+    }
+    return NativeBackend._(
+      process,
+      address,
+      result['key'] as String,
+      output,
+      errors,
+    );
+  }
+
+  static Future<NativeBackend> attach(
+    Directory data,
+    Future<String?> Function(String) connect,
+  ) async {
+    await data.create(recursive: true);
+    final elapsed = Stopwatch()..start();
+    do {
+      final line = await connect(data.absolute.path);
+      if (line != null && line.isNotEmpty) {
+        return NativeBackend._fromReady(
+          jsonDecode(line) as Map<String, dynamic>,
+        );
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    } while (elapsed.elapsed < const Duration(seconds: 20));
+    throw ApiException('Локальный сервис не ответил за 20 секунд.');
+  }
 
   static Future<NativeBackend> launch(
     Directory data, {
@@ -103,19 +144,7 @@ class NativeBackend extends Backend {
     );
     try {
       final result = await ready.future.timeout(const Duration(seconds: 20));
-      final address = Uri.parse(result['address'] as String);
-      if (address.scheme != 'http' ||
-          address.host != '127.0.0.1' ||
-          (result['key'] as String).isEmpty) {
-        throw ApiException('Некорректный адрес локального сервиса.');
-      }
-      return NativeBackend._(
-        process,
-        address,
-        result['key'] as String,
-        output,
-        errors,
-      );
+      return NativeBackend._fromReady(result, process, output, errors);
     } catch (_) {
       await process.stdin.close();
       try {
@@ -202,13 +231,14 @@ class NativeBackend extends Backend {
     if (_closed) return;
     _closed = true;
     _client.close(force: true);
+    if (hosted) return;
     await process.stdin.close();
     try {
       await process.exitCode.timeout(const Duration(seconds: 10));
     } catch (_) {
       process.kill();
     }
-    await _output.cancel();
-    await _errors.cancel();
+    await _output?.cancel();
+    await _errors?.cancel();
   }
 }

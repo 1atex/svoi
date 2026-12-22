@@ -21,6 +21,7 @@ class _AvailableUpdateBannerState extends State<AvailableUpdateBanner> {
   }
 
   void _visibility() {
+    timer?.cancel();
     if (widget.c.visible) unawaited(_refresh());
   }
 
@@ -37,7 +38,9 @@ class _AvailableUpdateBannerState extends State<AvailableUpdateBanner> {
     } finally {
       loading = false;
       timer?.cancel();
-      if (mounted) timer = Timer(const Duration(seconds: 30), _refresh);
+      if (mounted && widget.c.visible) {
+        timer = Timer(const Duration(seconds: 30), _refresh);
+      }
     }
   }
 

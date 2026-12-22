@@ -1,5 +1,5 @@
 param(
-    [string]$Version = '0.7.1-rc.4',
+    [string]$Version = '0.7.1-rc.5',
     [string]$FlutterSdk = '',
     [string]$CrtDirectory = '',
     [switch]$SkipChecks

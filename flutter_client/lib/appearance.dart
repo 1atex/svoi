@@ -49,6 +49,15 @@ class AppearanceStore extends ValueNotifier<AppAppearance> {
   AppearanceStore({this.file, AppAppearance initial = AppAppearance.dark})
     : super(initial);
   File? file;
+  bool _trayEconomy = false;
+  bool get trayEconomy => _trayEconomy;
+
+  Future<void> setTrayEconomy(bool active) {
+    _trayEconomy = active;
+    notifyListeners();
+    return _save();
+  }
+
   bool _expressive = Platform.isWindows;
   bool get expressive => _expressive;
   PanelFill _panelFill = PanelFill.mint;
@@ -94,6 +103,7 @@ class AppearanceStore extends ValueNotifier<AppAppearance> {
       PanelFill.values.where((v) => v.name == data['panelFill']).firstOrNull ??
           PanelFill.mint,
     );
+    _trayEconomy = data['trayEconomy'] == true;
     final style = data['expressive'];
     _setExpressive(style is bool ? style : Platform.isWindows);
     icons.value =
@@ -123,6 +133,7 @@ class AppearanceStore extends ValueNotifier<AppAppearance> {
     if (target == null) return Future.value();
     final text = jsonEncode({
       'theme': value.name,
+      'trayEconomy': trayEconomy,
       'icons': icons.value.name,
       'expressive': expressive,
       'panelFill': panelFill.name,
