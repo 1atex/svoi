@@ -17,9 +17,9 @@ void main() {
       final store = AppearanceStore();
       await store.load(file);
       expect(store.value, AppAppearance.dark);
-      expect(store.expressive, Platform.isWindows);
+      expect(store.expressive, (Platform.isWindows || Platform.isLinux));
       await Future.wait([
-        store.selectExpressive(!Platform.isWindows),
+        store.selectExpressive(!(Platform.isWindows || Platform.isLinux)),
         store.select(AppAppearance.light),
         store.select(AppAppearance.dark),
         store.select(AppAppearance.halloween),
@@ -27,7 +27,7 @@ void main() {
       final restored = AppearanceStore();
       await restored.load(file);
       expect(restored.value, AppAppearance.halloween);
-      expect(restored.expressive, !Platform.isWindows);
+      expect(restored.expressive, !(Platform.isWindows || Platform.isLinux));
       for (final choice in AppAppearance.values) {
         await store.select(choice);
         await restored.load(file);
@@ -36,7 +36,7 @@ void main() {
       await file.writeAsString('{"theme":"unknown"}');
       await restored.load(file);
       expect(restored.value, AppAppearance.dark);
-      expect(restored.expressive, Platform.isWindows);
+      expect(restored.expressive, (Platform.isWindows || Platform.isLinux));
       await file.writeAsString('{broken');
       await restored.load(file);
       expect(restored.value, AppAppearance.dark);

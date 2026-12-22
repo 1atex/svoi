@@ -202,7 +202,7 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
 
   bool get _hasReleaseSummary =>
       !widget.firstInstall &&
-      widget.platform == 'windows' &&
+      (widget.platform == 'windows' || widget.platform == 'linux') &&
       widget.version == '0.7.1-rc.5';
 
   void _close(bool completed) =>
@@ -246,11 +246,13 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
       scrollable: true,
       title: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: SheetTitle(
               'Что нового',
               LucideIcons.layers,
-              subtitle: 'SVOI 0.7.1 RC5  ·  Windows',
+              subtitle: widget.platform == 'linux'
+                  ? 'SVOI 0.7.1 RC5  ·  Linux'
+                  : 'SVOI 0.7.1 RC5  ·  Windows',
             ),
           ),
           _WindowClose(tooltip: 'Закрыть', onPressed: () => _close(true)),
@@ -262,47 +264,48 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Material(
-              color: p.selected,
-              borderRadius: BorderRadius.circular(20),
-              clipBehavior: Clip.antiAlias,
-              child: SwitchListTile(
-                contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-                title: Text(
-                  'Экономичный режим в трее',
-                  style: TextStyle(
-                    color: p.ink,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
+            if (widget.platform == 'windows')
+              Material(
+                color: p.selected,
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                child: SwitchListTile(
+                  contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+                  title: Text(
+                    'Экономичный режим в трее',
+                    style: TextStyle(
+                      color: p.ink,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                    ),
                   ),
-                ),
-                subtitle: Text(
-                  'Через 30 секунд SVOI выгрузит интерфейс. VPN останется подключённым. Окно откроется чуть медленнее.',
-                  style: TextStyle(color: p.ink, height: 1.4, fontSize: 13),
-                ),
-                value: widget.appearance.trayEconomy,
-                onChanged: _saving
-                    ? null
-                    : (value) async {
-                        setState(() {
-                          _saving = true;
-                          _error = null;
-                        });
-                        try {
-                          await widget.appearance.setTrayEconomy(value);
-                        } catch (_) {
-                          if (mounted) {
-                            setState(
-                              () => _error =
-                                  'Не удалось сохранить настройку на диске.',
-                            );
+                  subtitle: Text(
+                    'Через 30 секунд SVOI выгрузит интерфейс. VPN останется подключённым. Окно откроется чуть медленнее.',
+                    style: TextStyle(color: p.ink, height: 1.4, fontSize: 13),
+                  ),
+                  value: widget.appearance.trayEconomy,
+                  onChanged: _saving
+                      ? null
+                      : (value) async {
+                          setState(() {
+                            _saving = true;
+                            _error = null;
+                          });
+                          try {
+                            await widget.appearance.setTrayEconomy(value);
+                          } catch (_) {
+                            if (mounted) {
+                              setState(
+                                () => _error =
+                                    'Не удалось сохранить настройку на диске.',
+                              );
+                            }
+                          } finally {
+                            if (mounted) setState(() => _saving = false);
                           }
-                        } finally {
-                          if (mounted) setState(() => _saving = false);
-                        }
-                      },
+                        },
+                ),
               ),
-            ),
             const SizedBox(height: 8),
             item(
               LucideIcons.monitor,
@@ -314,11 +317,18 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
               'Инструменты для подписок',
               'В Dev Mode можно проверить узлы через Xray, посмотреть историю IP и сохранить чистый JSON.',
             ),
-            item(
-              LucideIcons.shieldCheck,
-              'Поддержка zapret 2.0',
-              'После полной проверки SVOI сам выбирает лучшую стратегию.',
-            ),
+            if (widget.platform == 'linux')
+              item(
+                LucideIcons.download,
+                'Обновления через svoi.space',
+                'Проверьте версию в настройках и скачайте пакет DEB или архив для Linux.',
+              )
+            else
+              item(
+                LucideIcons.shieldCheck,
+                'Поддержка zapret 2.0',
+                'После полной проверки SVOI сам выбирает лучшую стратегию.',
+              ),
             if (_error != null) Text(_error!, style: TextStyle(color: p.error)),
           ],
         ),
@@ -327,7 +337,9 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
         TextButton.icon(
           onPressed: _opening
               ? null
-              : () => _openLink(changelogUri(widget.version)),
+              : () => _openLink(
+                  changelogUri(widget.version, platform: widget.platform),
+                ),
           icon: const SvoiIcon(LucideIcons.externalLink, size: 16),
           label: const Text('Все изменения'),
         ),

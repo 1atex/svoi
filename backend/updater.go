@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -169,22 +168,8 @@ func (u *Updater) checkWithNotification(background bool) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, "GET", "https://api.github.com/repos/"+releaseRepository+"/releases?per_page=30", nil)
-	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "SVOI/"+appVersion)
-	resp, err := u.client.Do(req)
+	releases, err := u.publishedReleases(ctx)
 	if err != nil {
-		return fmt.Errorf("Не удалось проверить обновления: %w", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == 404 {
-		return fmt.Errorf("Релизы ещё не опубликованы")
-	}
-	if resp.StatusCode != 200 {
-		return fmt.Errorf("GitHub вернул HTTP %d; повторите проверку позже", resp.StatusCode)
-	}
-	var releases []githubRelease
-	if err = json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&releases); err != nil {
 		return err
 	}
 	current := appVersion

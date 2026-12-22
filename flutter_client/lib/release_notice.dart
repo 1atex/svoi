@@ -4,9 +4,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 Uri changelogUri(String version, {String platform = 'windows'}) {
-  if (platform == 'windows' && version == '0.7.1-rc.5') {
-    return Uri.https('github.com', '/1atex/svoi/releases/tag/v$version');
-  }
   return Uri.https('svoi.space', '/changelog/', {
     'platform': platform,
     'version': version,

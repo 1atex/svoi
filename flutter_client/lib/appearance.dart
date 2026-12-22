@@ -1,5 +1,7 @@
 part of 'main.dart';
 
+bool get defaultExpressive => Platform.isWindows || Platform.isLinux;
+
 enum AppAppearance {
   dark,
   light,
@@ -58,7 +60,7 @@ class AppearanceStore extends ValueNotifier<AppAppearance> {
     return _save();
   }
 
-  bool _expressive = Platform.isWindows;
+  bool _expressive = defaultExpressive;
   bool get expressive => _expressive;
   PanelFill _panelFill = PanelFill.mint;
   PanelFill get panelFill => _panelFill;
@@ -105,7 +107,7 @@ class AppearanceStore extends ValueNotifier<AppAppearance> {
     );
     _trayEconomy = data['trayEconomy'] == true;
     final style = data['expressive'];
-    _setExpressive(style is bool ? style : Platform.isWindows);
+    _setExpressive(style is bool ? style : defaultExpressive);
     icons.value =
         UiIconStyle.values
             .where((style) => style.name == data['icons'])
@@ -398,10 +400,10 @@ SvoiColors appColors(BuildContext context) =>
     Theme.of(context).extension<SvoiColors>() ?? SvoiColors.dark;
 
 bool isExpressive(BuildContext context) =>
-    AppearanceScope.of(context)?.expressive ?? Platform.isWindows;
+    AppearanceScope.of(context)?.expressive ?? defaultExpressive;
 
 ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark, bool? expressive}) {
-  final expressiveStyle = expressive ?? Platform.isWindows;
+  final expressiveStyle = expressive ?? defaultExpressive;
   final p = expressiveStyle && identical(palette, SvoiColors.dark)
       ? SvoiColors.expressiveDark
       : palette;

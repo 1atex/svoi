@@ -9,6 +9,20 @@ import 'package:svoi_flutter/controller.dart';
 import 'package:svoi_flutter/data_directory.dart';
 
 void main() {
+  test('Linux accepts fresh versions from the SVOI feed only', () {
+    const body =
+        '{"schema":1,"repository":"1atex/svoi","generatedAt":"2026-12-22T00:00:00Z","linux":{"version":"0.7.1-rc.5"}}';
+    final now = DateTime.utc(2026, 12, 22, 1);
+    expect(linuxReleaseVersion(body, now), '0.7.1-rc.5');
+    expect(
+      () => linuxReleaseVersion(body, now.add(const Duration(hours: 3))),
+      throwsFormatException,
+    );
+    expect(
+      () => linuxReleaseVersion(body.replaceFirst('1atex', 'example'), now),
+      throwsFormatException,
+    );
+  });
   test(
     'Linux stores data in XDG user data, never next to the executable',
     () async {
