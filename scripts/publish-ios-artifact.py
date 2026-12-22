@@ -65,6 +65,8 @@ if sys.argv[1] in ('--validate-only', '--await-checks'):
     sys.exit(0)
 
 directory = Path(sys.argv[1])
+if (directory / tag).is_dir():
+    directory = directory / tag
 files = {}
 for suffix in ['ios-arm64-unsigned.ipa', 'ios-source.zip']:
     package = directory / f'SVOI-{version}-{suffix}'
