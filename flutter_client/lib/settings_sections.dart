@@ -461,11 +461,7 @@ class _SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = appColors(context);
-    final color = switch (name) {
-      'Приложение' => p.accent,
-      'Сеть' => p.secondaryAccent,
-      _ => p.muted,
-    };
+    final color = p.ink;
     return LayoutBuilder(
       builder: (context, box) {
         final stacked =
@@ -574,16 +570,8 @@ class _SettingLinkState extends State<_SettingLink> {
     final vertical = place.vertical;
     final network = place.category == 'Сеть';
     final system = place.category == 'Система';
-    final ink = network
-        ? p.secondaryAccent
-        : system
-        ? p.ink
-        : p.accent;
-    final tonal = network
-        ? p.secondaryContainer
-        : system
-        ? p.raised
-        : p.selected;
+    final ink = p.accent;
+    final tonal = p.tonalSurface;
     final duration = connectionMotion(context);
     final height = vertical ? 102.0 : 82.0;
     final outer = Radius.circular(pressed ? 15 : 28);
@@ -623,7 +611,7 @@ class _SettingLinkState extends State<_SettingLink> {
                 width: vertical ? 46 : 38,
                 height: vertical ? 46 : 38,
                 decoration: BoxDecoration(
-                  color: prominent ? ink : tonal,
+                  color: prominent ? ink : p.raised,
                   borderRadius: BorderRadius.circular(
                     pressed
                         ? 10
@@ -640,7 +628,7 @@ class _SettingLinkState extends State<_SettingLink> {
                 child: SvoiIcon(
                   widget.icon,
                   size: vertical ? 23 : 20,
-                  color: prominent ? p.canvas : ink,
+                  color: prominent ? p.onAccent : p.muted,
                 ),
               ),
               SizedBox(width: vertical ? 14 : 10),

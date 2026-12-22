@@ -385,13 +385,8 @@ class _ExpressivePower extends StatelessWidget {
     final p = appColors(context);
     final enabled = dial.onPressed != null;
     final running = dial.running && !dial.busy;
-    final confirmed = running && dial.verified;
     final disabled = !enabled && !dial.busy && !running;
-    final accent = disabled
-        ? p.muted
-        : confirmed
-        ? p.connectionTone
-        : p.accent;
+    final accent = disabled || (running && !dial.verified) ? p.muted : p.accent;
     final contentColor = disabled
         ? p.muted
         : running

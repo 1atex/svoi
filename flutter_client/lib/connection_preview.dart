@@ -133,11 +133,6 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
     ) = widget;
     final p = appColors(context);
     final expressive = isExpressive(context);
-    final emphasis = view.verified ? p.connectionTone : p.accent;
-    final hero = Color.alphaBlend(
-      emphasis.withValues(alpha: p.brightness == Brightness.light ? .115 : .17),
-      p.surface,
-    );
     Widget block(
       Widget child, {
       bool first = false,
@@ -148,11 +143,11 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
       if (!expressive) return child;
       return Material(
         animationDuration: connectionMotion(context),
-        color: (first || summary) ? hero : p.surface,
+        color: p.surface,
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(
             first
-                ? 34
+                ? 26
                 : summary
                 ? 0
                 : 6,
@@ -369,16 +364,6 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
           if (!expressive) const Divider(height: 1),
           const SizedBox(height: 12),
           if (expressive) ...[
-            if (view.running)
-              TextButton.icon(
-                onPressed: c.busy.value || c.checking.value ? null : c.check,
-                icon: const SvoiIcon(LucideIcons.refreshCw, size: 16),
-                label: Text(
-                  c.checking.value
-                      ? 'Проверяем интернет…'
-                      : 'Проверить интернет',
-                ),
-              ),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -387,6 +372,7 @@ class _ConnectionPreviewPaneState extends State<ConnectionPreviewPane> {
               children: [
                 ScenarioLauncher(c: c),
                 TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: p.muted),
                   onPressed: () => showDiagnostics(context, c),
                   icon: const SvoiIcon(LucideIcons.activity, size: 16),
                   label: const Text('Диагностика'),

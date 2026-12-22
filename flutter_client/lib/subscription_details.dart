@@ -147,23 +147,30 @@ class SubscriptionHeader extends StatelessWidget {
       if (m['updateHours'] != null)
         'Интервал провайдера: ${m['updateHours']} ч',
     ].where((s) => s.isNotEmpty).join(' · ');
+    final inline =
+        expressive &&
+        !refreshing &&
+        MediaQuery.textScalerOf(context).scale(14) <= 18;
+    final announcement = m['announcement']?.toString().trim() ?? '';
     final counter = Tooltip(
       message: 'Серверов в списке: $count',
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        margin: const EdgeInsets.symmetric(horizontal: 4),
-        decoration: BoxDecoration(
-          color: expressive
-              ? p.secondaryContainer
-              : p.ink.withValues(alpha: .05),
-          borderRadius: BorderRadius.circular(expressive ? 16 : 8),
+        padding: EdgeInsets.symmetric(
+          horizontal: expressive ? 0 : 8,
+          vertical: 3,
         ),
+        margin: EdgeInsets.symmetric(horizontal: expressive ? 2 : 4),
+        decoration: expressive
+            ? null
+            : BoxDecoration(
+                color: p.ink.withValues(alpha: .05),
+                borderRadius: BorderRadius.circular(8),
+              ),
         child: Text(
-          '$count',
+          expressive ? '·  $count' : '$count',
           style: TextStyle(
-            fontSize: 12,
-            color: expressive ? p.secondaryAccent : p.muted,
-            fontWeight: expressive ? FontWeight.w600 : null,
+            fontSize: expressive ? 13 : 12,
+            color: p.muted,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -176,7 +183,7 @@ class SubscriptionHeader extends StatelessWidget {
       child: SvoiIcon(
         LucideIcons.chevronDown,
         size: expressive ? 17 : 15,
-        color: expressive ? p.ink : p.muted,
+        color: p.muted,
       ),
     );
     final title = InkWell(
@@ -187,21 +194,7 @@ class SubscriptionHeader extends StatelessWidget {
         child: Row(
           children: [
             ?reorderHandle,
-            if (expressive)
-              AnimatedContainer(
-                width: 28,
-                height: 28,
-                duration: connectionMotion(context),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(collapsed ? 14 : 9),
-                  color: collapsed ? p.raised : p.canvas,
-                ),
-                child: arrow,
-              )
-            else
-              arrow,
+            arrow,
             const SizedBox(width: 8),
             Expanded(
               child: Column(
@@ -211,7 +204,9 @@ class SubscriptionHeader extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Tooltip(
-                          message: name,
+                          message: inline && caption.isNotEmpty
+                              ? '$name\n$caption'
+                              : name,
                           excludeFromSemantics: true,
                           child: Text(
                             name,
@@ -225,9 +220,21 @@ class SubscriptionHeader extends StatelessWidget {
                         ),
                       ),
                       if (!tight) ...[const SizedBox(width: 4), counter],
+                      if (expressive && announcement.isNotEmpty)
+                        IconButton(
+                          tooltip: 'Сообщение провайдера: $announcement',
+                          onPressed: onDetails,
+                          icon: SvoiIcon(
+                            LucideIcons.messageSquare,
+                            size: 15,
+                            color: p.muted,
+                          ),
+                        ),
                     ],
                   ),
-                  if (caption.isNotEmpty && (!tight || refreshing))
+                  if (!inline &&
+                      caption.isNotEmpty &&
+                      ((!tight && !(collapsed && expressive)) || refreshing))
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
                       child: Tooltip(
@@ -287,16 +294,6 @@ class SubscriptionHeader extends StatelessWidget {
           ),
       ],
     );
-    final actions = expressive && source != null
-        ? Material(
-            color: p.canvas,
-            borderRadius: BorderRadius.circular(22),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
-              child: buttons,
-            ),
-          )
-        : buttons;
     return Theme(
       data: Theme.of(context).copyWith(
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -326,15 +323,15 @@ class SubscriptionHeader extends StatelessWidget {
           color: source == null
               ? Colors.transparent
               : isExpressive(context)
-              ? Color.lerp(p.surface, p.raised, collapsed ? .32 : .60)
+              ? p.surface
               : p.brightness == Brightness.light
               ? p.surface
               : Color.lerp(p.canvas, p.surface, .48),
           shape: RoundedRectangleBorder(
             borderRadius: isExpressive(context)
                 ? BorderRadius.vertical(
-                    top: const Radius.circular(24),
-                    bottom: Radius.circular(collapsed ? 24 : 5),
+                    top: const Radius.circular(18),
+                    bottom: Radius.circular(collapsed ? 18 : 5),
                   )
                 : BorderRadius.circular(12),
             side: source == null || isExpressive(context)
@@ -366,14 +363,32 @@ class SubscriptionHeader extends StatelessWidget {
                             title,
                             Align(
                               alignment: Alignment.centerRight,
-                              child: actions,
+                              child: buttons,
                             ),
                           ],
                         )
                       : Row(
                           children: [
                             Expanded(child: title),
-                            actions,
+                            if (inline &&
+                                updated.isNotEmpty &&
+                                !collapsed &&
+                                bounds.maxWidth >=
+                                    MediaQuery.textScalerOf(context).scale(540))
+                              Padding(
+                                padding: const EdgeInsets.only(right: 10),
+                                child: Tooltip(
+                                  message: caption,
+                                  child: Text(
+                                    updated,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: p.muted,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            buttons,
                           ],
                         ),
                 ),
@@ -469,11 +484,13 @@ class _QuotaProgress extends StatelessWidget {
         ? p.error
         : !expressive || usage >= .9
         ? p.accent
+        : compact
+        ? p.muted
         : p.secondaryAccent;
     Widget bar(double value) => LinearProgressIndicator(
       value: value,
-      minHeight: compact ? (expressive ? 6 : 3) : (expressive ? 10 : 5),
-      backgroundColor: expressive ? Color.lerp(p.edge, tone, .10) : p.edge,
+      minHeight: compact ? 3 : (expressive ? 8 : 5),
+      backgroundColor: p.edge,
       borderRadius: BorderRadius.circular(compact ? 3 : 6),
       color: tone,
     );
@@ -523,8 +540,8 @@ class SubscriptionTrafficBar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
-                  color: expressive ? p.ink : p.muted,
-                  fontWeight: expressive ? FontWeight.w500 : null,
+                  color: p.muted,
+                  fontWeight: FontWeight.w400,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               );
@@ -544,8 +561,8 @@ class SubscriptionTrafficBar extends StatelessWidget {
                       ? p.error
                       : used >= total * .9
                       ? p.accent
-                      : p.secondaryAccent,
-                  fontWeight: expressive ? FontWeight.w700 : null,
+                      : p.muted,
+                  fontWeight: expressive ? FontWeight.w500 : null,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               );
@@ -590,7 +607,9 @@ class SubscriptionSummary extends StatelessWidget {
     final m = subscriptionMetadata(source);
     final expiry = subscriptionExpiry(m);
     final hasTraffic = subscriptionTraffic(m).isNotEmpty;
-    final announcement = m['announcement']?.toString() ?? '';
+    final announcement = isExpressive(context)
+        ? ''
+        : m['announcement']?.toString() ?? '';
     if (!hasTraffic &&
         expiry.isEmpty &&
         announcement.isEmpty &&
@@ -607,7 +626,7 @@ class SubscriptionSummary extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.only(top: 5),
+      padding: EdgeInsets.only(top: isExpressive(context) ? 0 : 5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

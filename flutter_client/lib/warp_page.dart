@@ -286,9 +286,7 @@ class WarpPage extends StatelessWidget {
                                       curve: Curves.easeOutCubic,
                                       padding: const EdgeInsets.all(14),
                                       decoration: BoxDecoration(
-                                        color: state == 'connected'
-                                            ? p.secondaryContainer
-                                            : p.selected,
+                                        color: p.canvas,
                                         borderRadius: BorderRadius.only(
                                           topLeft: Radius.circular(
                                             state == 'connected' ? 34 : 118,

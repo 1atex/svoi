@@ -384,7 +384,7 @@ class _TopNavigation extends StatelessWidget {
         : List<double>.filled(tabs.length, narrow ? 42 : 54);
     final current = tabs.indexWhere((tab) => tab.$1 == selected);
     return Material(
-      color: p.surface,
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(26),
       child: Stack(
         children: [

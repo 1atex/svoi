@@ -144,47 +144,29 @@ class SvoiColors extends ThemeExtension<SvoiColors> {
   final Brightness brightness;
   final bool halloween;
 
-  Color get secondaryAccent {
-    if (brightness == Brightness.light) return const Color(0xff006857);
-    if (canvas == Colors.black) return const Color(0xffc7cfda);
-    if (accent == const Color(0xff62e4b5)) return const Color(0xffc8c0ff);
-    if (accent == const Color(0xffff9acb)) return const Color(0xffb5ccff);
-    if (halloween) return const Color(0xffd0baff);
-    return const Color(0xff88dfcc);
-  }
-
-  Color get secondaryContainer => Color.alphaBlend(
-    secondaryAccent.withValues(
-      alpha: brightness == Brightness.light ? .12 : .16,
-    ),
-    surface,
-  );
-  Color get connectionTone => brightness == Brightness.light
-      ? const Color(0xff006857)
-      : const Color(0xff91e5c4);
-  Color get onConnectionTone =>
-      brightness == Brightness.light ? Colors.white : const Color(0xff08261e);
+  Color get secondaryAccent => Color.lerp(accent, ink, .18)!;
+  Color get secondaryContainer => tonalSurface;
   Color get tonalSurface => Color.alphaBlend(
-    accent.withValues(alpha: brightness == Brightness.light ? .10 : .16),
+    accent.withValues(alpha: brightness == Brightness.light ? .07 : .105),
     surface,
   );
   static const expressiveDark = SvoiColors(
-    canvas: Color(0xff121211),
-    surface: Color(0xff1f1f1e),
-    raised: Color(0xff2e2d2b),
-    edge: Color(0xff41403c),
-    muted: Color(0xffbfbab2),
+    canvas: Color(0xff111113),
+    surface: Color(0xff1a1a1d),
+    raised: Color(0xff252529),
+    edge: Color(0xff353539),
+    muted: Color(0xffaaa9ae),
     accent: Color(0xffe7b96a),
-    ink: Color(0xfffaf4ec),
-    success: Color(0xff94dfbf),
+    ink: Color(0xfff5f4f1),
+    success: Color(0xffa2cbb7),
     error: Color(0xffffb4ae),
     onAccent: Color(0xff251a07),
-    titlebar: Color(0xff121211),
-    selected: Color(0xff493821),
+    titlebar: Color(0xff111113),
+    selected: Color(0xff353026),
     errorSurface: Color(0xff3d2423),
-    powerOff: Color(0xff42331e),
-    powerOn: Color(0xff183c34),
-    heroTint: Color(0xff393024),
+    powerOff: Color(0xff302a22),
+    powerOn: Color(0xff342e25),
+    heroTint: Color(0xff29251f),
     brightness: Brightness.dark,
   );
 
@@ -381,9 +363,7 @@ ThemeData svoiTheme({SvoiColors palette = SvoiColors.dark, bool? expressive}) {
         secondaryContainer: expressiveStyle ? p.secondaryContainer : p.selected,
         onSecondaryContainer: p.ink,
         secondary: expressiveStyle ? p.secondaryAccent : p.accent,
-        onSecondary: expressiveStyle && p.brightness == Brightness.dark
-            ? const Color(0xff101615)
-            : p.onAccent,
+        onSecondary: p.onAccent,
         surfaceTint: Colors.transparent,
         outline: p.edge,
         error: p.error,

@@ -188,7 +188,9 @@ class ScenarioLauncher extends StatelessWidget {
       ],
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: appColors(context).raised,
+          color: isExpressive(context)
+              ? Colors.transparent
+              : appColors(context).raised,
           borderRadius: BorderRadius.circular(isExpressive(context) ? 24 : 16),
           border: isExpressive(context)
               ? null
@@ -202,10 +204,20 @@ class ScenarioLauncher extends StatelessWidget {
               SvoiIcon(
                 LucideIcons.layers,
                 size: 15,
-                color: appColors(context).accent,
+                color: isExpressive(context)
+                    ? appColors(context).muted
+                    : appColors(context).accent,
               ),
               SizedBox(width: 7),
-              Text('Сценарии', style: TextStyle(fontSize: 12)),
+              Text(
+                'Сценарии',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: isExpressive(context)
+                      ? appColors(context).muted
+                      : null,
+                ),
+              ),
               SizedBox(width: 6),
               SvoiIcon(LucideIcons.chevronDown, size: 14),
             ],

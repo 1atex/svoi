@@ -192,11 +192,8 @@ class _ConnectionArrivalState extends State<ConnectionArrival>
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color:
-                      (isExpressive(context)
-                              ? appColors(context).connectionTone
-                              : appColors(context).accent)
-                          .withValues(alpha: (1 - t) * .75),
+                  color: appColors(context).accent
+                      .withValues(alpha: (1 - t) * .75),
                   width: 2 - t,
                 ),
               ),

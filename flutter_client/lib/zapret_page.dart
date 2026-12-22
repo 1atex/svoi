@@ -201,8 +201,8 @@ class _ZapretPageState extends State<ZapretPage> {
                   children: [
                     _columns(
                       _ToolSurface(
-                        color: running && !checking
-                            ? p.secondaryContainer
+                        color: expressive
+                            ? p.surface
                             : Color.alphaBlend(
                                 p.accent.withValues(alpha: .09),
                                 p.surface,

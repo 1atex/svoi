@@ -180,7 +180,7 @@ class _SubscriptionInfraState extends State<SubscriptionInfra>
     final label = TextStyle(color: p.muted, fontSize: 12);
     final colors = [
       p.accent,
-      expressive ? p.secondaryAccent : p.success,
+      expressive ? p.ink : p.success,
       Color.lerp(p.ink, p.muted, .4)!,
       p.muted,
     ];

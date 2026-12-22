@@ -100,4 +100,77 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await c.close();
   });
+
+  test('expressive controls keep contrast in each palette', () {
+    double contrast(Color a, Color b) {
+      final v = [a.computeLuminance(), b.computeLuminance()]..sort();
+      return (v.last + .05) / (v.first + .05);
+    }
+
+    for (final p in [
+      SvoiColors.expressiveDark,
+      ...AppAppearance.values.map(SvoiColors.forAppearance),
+    ]) {
+      for (final (fg, bg) in [
+        (p.muted, p.surface),
+        (p.ink, p.raised),
+        (p.secondaryAccent, p.secondaryContainer),
+        (p.onAccent, p.secondaryAccent),
+        (p.accent, p.tonalSurface),
+        (p.muted, Color.lerp(p.canvas, p.surface, .65)!),
+      ]) {
+        expect(
+          contrast(fg, bg),
+          greaterThanOrEqualTo(4.5),
+          reason: '$fg on $bg',
+        );
+      }
+    }
+  });
+
+  testWidgets(
+    'subscription details stay accessible without expanding the server list',
+    (tester) async {
+      var opens = 0, toggles = 0;
+      final store = AppearanceStore();
+      await store.selectExpressive(true);
+      addTearDown(store.dispose);
+      await tester.pumpWidget(
+        AppearanceScope(
+          store: store,
+          child: MaterialApp(
+            theme: svoiTheme(expressive: true),
+            home: Scaffold(
+              body: SubscriptionHeader(
+                name: 'Длинное имя подписки для проверки свёрнутого списка',
+                source: const {
+                  'id': 'example',
+                  'metadata': {
+                    'announcement': 'Плановые работы',
+                    'updateHours': 3,
+                    'download': 1024,
+                    'total': 0,
+                    'expire': 0,
+                  },
+                },
+                count: 5,
+                collapsed: true,
+                onToggle: () => toggles++,
+                onDetails: () => opens++,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1.0 КиБ / ∞'), findsOneWidget);
+      expect(find.text('Без даты окончания'), findsOneWidget);
+      expect(find.text('Плановые работы'), findsNothing);
+      await tester.tap(find.byTooltip('Сообщение провайдера: Плановые работы'));
+      await tester.pumpAndSettle();
+      expect(opens, 1);
+      expect(toggles, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

@@ -975,7 +975,7 @@ class _SpeedToolsState extends State<SpeedTools> {
                           ? p.ink
                           : switch (label) {
                               'Загрузка' => p.accent,
-                              'Отдача' => p.secondaryAccent,
+                              'Отдача' => p.muted,
                               _ => p.ink,
                             },
                       fontFeatures: const [FontFeature.tabularFigures()],

@@ -598,13 +598,7 @@ class _LatencyBars extends StatelessWidget {
               height: 2 + i * 4.0,
               margin: const EdgeInsets.symmetric(horizontal: 1),
               decoration: BoxDecoration(
-                color: i > strength
-                    ? p.muted.withValues(alpha: .28)
-                    : strength == 3
-                    ? p.success
-                    : strength == 2
-                    ? p.accent
-                    : p.muted,
+                color: i > strength ? p.muted.withValues(alpha: .28) : p.muted,
                 borderRadius: BorderRadius.circular(1.5),
               ),
             ),
