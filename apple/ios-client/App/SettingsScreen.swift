@@ -107,7 +107,9 @@ struct SettingsScreen: View {
               .font(.caption).foregroundStyle(SvoiPalette.muted)
           }
         }.padding(.vertical, 6)
-        Text("Тестовая версия. Установка обновлений выполняется вручную.").font(.footnote).foregroundStyle(SvoiPalette.muted)
+        IOSUpdateCheck()
+        Text("Удерживайте значок SVOI для управления VPN. Чтобы добавить виджет, выберите «Команды» и назначьте действие SVOI. При запуске откроется приложение.")
+          .font(.footnote).foregroundStyle(SvoiPalette.muted)
       }.listRowBackground(colors.surface)
     }.scrollContentBackground(.hidden).background(colors.canvas)
   }
@@ -176,5 +178,45 @@ struct ProfileScreen: View {
 func openTelegram(_ model: SvoiModel) {
   UIApplication.shared.open(URL(string: "tg://resolve?domain=SVOI_client")!) { opened in
     if !opened { model.error = "Telegram не установлен или не открылся. Наш канал: @SVOI_client" }
+  }
+}
+
+private struct IOSUpdateCheck: View {
+  @State private var checking = false
+  @State private var message = ""
+
+  var body: some View {
+    Button {
+      checking = true
+      Task {
+        defer { checking = false }
+        do {
+          let url = URL(string: "https://svoi.space/updates.json")!
+          let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+          let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
+          guard response.url == url, (response as? HTTPURLResponse)?.statusCode == 200, data.count <= 131072,
+                let feed = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                feed["schema"] as? Int == 1, feed["repository"] as? String == "1atex/svoi",
+                let date = ISO8601DateFormatter().date(from: feed["generatedAt"] as? String ?? ""),
+                (-7200...600).contains(date.timeIntervalSinceNow),
+                let version = (feed["ios"] as? [String: String])?["version"],
+                version.range(of: #"^\d+\.\d+\.\d+-preview\.\d+$"#, options: .regularExpression) != nil,
+                let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String,
+                let base = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String else { throw URLError(.badServerResponse) }
+          message = version.compare("\(base)-preview.\(build)", options: .numeric) == .orderedDescending
+            ? "Доступна \(version). Подпишите IPA и установите вручную." : "Установлена актуальная версия"
+        } catch { message = "Не удалось проверить версию. Откройте страницу загрузки." }
+      }
+    } label: {
+      HStack {
+        SvoiLabel("Проверить обновления", systemImage: "arrow.clockwise")
+        Spacer()
+        if checking { ProgressView() }
+      }.frame(minHeight: 36)
+    }.disabled(checking)
+    if !message.isEmpty {
+      Text(message).font(.footnote).foregroundStyle(SvoiPalette.muted)
+      Link("Загрузки SVOI", destination: URL(string: "https://svoi.space/#download")!)
+    }
   }
 }

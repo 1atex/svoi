@@ -3,13 +3,21 @@ import UIKit
 
 @main
 struct SvoiApp: App {
+  @UIApplicationDelegateAdaptor(QuickActionDelegate.self) private var delegate
   @StateObject private var model = SvoiModel()
   @Environment(\.scenePhase) private var scenePhase
   var body: some Scene {
     WindowGroup {
       SvoiRoot(model: model, vpn: model.vpn)
         .preferredColorScheme(.dark)
-        .task { await model.initialize() }
+        .task {
+          VPNShortcuts.shared.install()
+          #if SVOI_UI_PREVIEW
+          if let value = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--shortcut=") }),
+             let action = VPNAction(rawValue: String(value.dropFirst(11))) { VPNShortcuts.shared.enqueue(action) }
+          #endif
+          await model.initialize()
+        }
         .onChange(of: scenePhase) { phase in
           if phase != .active { model.cancelProbes(); SvoiCoreCancelSpeed() }
           if phase == .background { model.suspendForegroundWork() }
@@ -29,6 +37,9 @@ struct SvoiRoot: View {
   @AppStorage("colorScheme") private var colorScheme = "dark"
   @AppStorage("uiIconStyle") private var iconStyleName = "outline"
   private var iconStyle: SvoiIconStyle { SvoiIconStyle(rawValue: iconStyleName) ?? .outline }
+  @Environment(\.scenePhase) private var phase
+  @ObservedObject private var shortcuts = VPNShortcuts.shared
+  @State private var choosingServer = false
   @State private var tab = 0
   @State private var importing = false
   @State private var importProfile = false
@@ -64,10 +75,33 @@ struct SvoiRoot: View {
         }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity).background(colors.canvas)
       }
     }
+    .onChange(of: shortcuts.pending) { _ in handleShortcut() }
+    .onChange(of: model.ready) { _ in handleShortcut() }
+    .onChange(of: phase) { _ in handleShortcut() }
+    .onChange(of: importing) { _ in handleShortcut() }
+    .onChange(of: choosingServer) { _ in handleShortcut() }
+    .sheet(isPresented: $choosingServer) { QuickServerPicker(model: model, vpn: vpn) }
     .environment(\.svoiIconStyle, iconStyle).tint(accent).environment(\.svoiAccent, accent).environment(\.svoiColors, colors).background(colors.canvas)
     #if SVOI_UI_PREVIEW
     .environment(\.sizeCategory, ProcessInfo.processInfo.arguments.contains("--large-type") ? .accessibilityExtraExtraExtraLarge : .large)
     #endif
+  }
+
+  private func handleShortcut() {
+    guard model.ready, phase == .active, shortcuts.pending != nil else { return }
+    if importing { importing = false; return }
+    if choosingServer { choosingServer = false; return }
+    guard let action = shortcuts.take() else { return }
+    tab = 0
+    switch action {
+    case .servers:
+      if model.servers.isEmpty { openImport(false) } else { choosingServer = true }
+    case .connect:
+      if model.selected == nil && !vpn.active { openImport(false) }
+      else { Task { await model.connectFromShortcut(nil) } }
+    case .disconnect:
+      Task { await model.disconnectFromShortcut() }
+    }
   }
 
   private func openImport(_ profile: Bool) {

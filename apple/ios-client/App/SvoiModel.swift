@@ -159,8 +159,8 @@ final class SvoiModel: ObservableObject {
       let settings = try await api.request("settings", token: token)
       autoRefresh = settings["autoRefresh"] as? Bool ?? true
       try saveSession()
-      ready = true
       await vpn.initialize()
+      ready = true
       if autoRefresh && foreground { startupRefresh = Task { await refreshSubscriptions() } }
     } catch { self.error = error.localizedDescription }
     #endif
@@ -302,6 +302,40 @@ final class SvoiModel: ObservableObject {
       lastSpeedResults.removeAll { removedIDs.contains($0.serverId) }
       latencies = latencies.filter { !removedIDs.contains($0.key) }
     }
+  }
+
+  private var processingShortcut = false
+
+  func connectFromShortcut(_ id: String?) async {
+    guard !processingShortcut, !vpn.busy, !preparingVPN else { return }
+    processingShortcut = true
+    defer { processingShortcut = false }
+    #if !SVOI_UI_PREVIEW
+    await vpn.initialize()
+    #endif
+    guard !vpn.busy, !preparingVPN else { return }
+    if let id {
+      guard servers.contains(where: { $0.id == id }) else { error = "Сервер больше не доступен"; return }
+      selectedID = id
+    }
+    guard selected != nil, !vpn.active || (id != nil && vpn.serverID != selectedID) else { return }
+    await toggleVPN()
+  }
+
+  func disconnectFromShortcut() async {
+    guard !processingShortcut else { return }
+    processingShortcut = true
+    defer { processingShortcut = false }
+    #if SVOI_UI_PREVIEW
+    vpn.setInterfacePreview(connected: false, serverID: "")
+    #else
+    if preparingVPN { connectionAttempt += 1; preparingVPN = false }
+    if vpn.busy { vpn.cancelStart(); return }
+    await vpn.initialize()
+    if vpn.active {
+      do { try await vpn.disconnect() } catch { self.error = error.localizedDescription }
+    }
+    #endif
   }
 
   func toggleVPN() async {

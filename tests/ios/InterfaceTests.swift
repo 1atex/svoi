@@ -19,6 +19,23 @@ final class InterfaceTests: XCTestCase {
     add(attachment)
   }
 
+  func testQuickActions() {
+    let app = launch(["--shortcut=servers", "--connected"])
+    let server = app.buttons["quick-nl"]
+    XCTAssertTrue(server.waitForExistence(timeout: 8))
+    capture("quick-servers")
+    server.tap()
+    XCTAssertTrue(app.buttons["selected-server"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.buttons["selected-server"].label.contains("Автоматический"))
+    XCTAssertEqual(app.buttons["vpn-toggle"].label, "Отключить VPN")
+    app.terminate()
+    let off = launch(["--connected", "--shortcut=disconnect"])
+    XCTAssertEqual(off.buttons["vpn-toggle"].label, "Подключить VPN")
+    off.terminate()
+    let on = launch(["--shortcut=connect"])
+    XCTAssertEqual(on.buttons["vpn-toggle"].label, "Отключить VPN")
+  }
+
   func testConnectionAndServerSelection() {
     let app = launch()
     let power = app.buttons["vpn-toggle"]

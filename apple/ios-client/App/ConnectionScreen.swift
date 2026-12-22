@@ -64,7 +64,6 @@ struct ConnectionScreen: View {
       HStack(alignment: .center, spacing: 20) {
         if busy && !sizeCategory.isAccessibilityCategory {
           VStack(alignment: .leading, spacing: 8) {
-            SvoiSectionTitle(title: "Ваша сеть")
             Text(title).font(.title3.weight(.semibold)).foregroundStyle(SvoiPalette.text)
               .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("vpn-status")
             Text(switching ? "Выбран новый сервер" : busy ? "Нажмите, чтобы отменить" : vpn.connected ? "Все приложения · VPN" : "Нажмите, чтобы подключиться")
@@ -105,7 +104,8 @@ struct ConnectionScreen: View {
             }
           }
         }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
-          .background(colors.surface, in: RoundedRectangle(cornerRadius: 16))
+          .background(vpn.connected && !switching ? accent.opacity(0.11) : colors.surface, in: RoundedRectangle(cornerRadius: 16))
+          .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: vpn.connected)
       }.buttonStyle(SvoiPressStyle()).accessibilityIdentifier("selected-server")
       if sizeCategory.isAccessibilityCategory {
         VStack(alignment: .leading, spacing: 8) { coverage; connectionDetails }
@@ -146,11 +146,18 @@ struct ConnectionScreen: View {
         VStack(spacing: 8) {
           if busy { ProgressView().tint(vpn.connected ? colors.canvas : accent) }
           else { SvoiGlyph(switching ? "arrow.triangle.2.circlepath" : "power", size: 31) }
-          Text(busy ? "Отменить" : switching ? "Переключить" : vpn.active ? "Отключить" : "Подключить")
-            .font(.caption2.weight(.semibold)).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-            .lineLimit(1).minimumScaleFactor(0.75)
+          if busy || switching {
+            Text(busy ? "Отменить" : "Переключить").font(.caption.weight(.semibold))
+              .dynamicTypeSize(...DynamicTypeSize.xxxLarge).lineLimit(1).minimumScaleFactor(0.75)
+          } else if vpn.connected {
+            VStack(spacing: 2) {
+              Text("Подключён").font(.caption2.weight(.medium))
+              if let date = vpn.connectedSince { Text(date, style: .timer).font(.footnote.bold().monospacedDigit()).multilineTextAlignment(.center) }
+            }.lineLimit(1).minimumScaleFactor(0.7)
+          }
         }.foregroundStyle(vpn.connected ? colors.canvas : accent).frame(width: 106)
-      }.dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 140, height: 140).contentShape(Circle())
+      }.animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: vpn.connected)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 140, height: 140).contentShape(Circle())
     }.buttonStyle(SvoiPressStyle()).accessibilityIdentifier("vpn-toggle")
       .accessibilityLabel(busy ? "Отменить подключение" : switching ? "Переключить VPN на выбранный сервер" : vpn.active ? "Отключить VPN" : "Подключить VPN")
       .disabled(model.selected == nil && !vpn.active)

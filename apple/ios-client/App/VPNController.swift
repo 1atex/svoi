@@ -5,6 +5,7 @@ import NetworkExtension
 @MainActor
 final class VPNController: ObservableObject {
   @Published private(set) var status: NEVPNStatus = .invalid
+  @Published private(set) var connectedSince: Date?
   @Published private(set) var serverID = ""
   @Published private(set) var busy = false
   @Published var error = ""
@@ -28,6 +29,7 @@ final class VPNController: ObservableObject {
   #if SVOI_UI_PREVIEW
   func setInterfacePreview(connected: Bool, serverID: String) {
     status = connected ? .connected : .disconnected
+    connectedSince = connected ? Date() : nil
     self.serverID = serverID
   }
   #endif
@@ -70,6 +72,7 @@ final class VPNController: ObservableObject {
 
   private func refresh() {
     status = manager?.connection.status ?? .invalid
+    connectedSince = connected ? manager?.connection.connectedDate : nil
     serverID = (manager?.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration?["serverID"] as? String ?? ""
   }
 
