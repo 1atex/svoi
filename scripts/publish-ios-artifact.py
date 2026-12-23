@@ -49,7 +49,17 @@ require(re.fullmatch(r'\d+\.\d+\.\d+-preview\.\d+', version), 'Invalid version')
 tag = 'ios-v' + version
 notes = Path('docs/IOS-RELEASE-NOTES.md')
 require(notes.read_text(encoding='utf-8').splitlines()[0] == '# SVOI iOS ' + version, 'Check release notes')
-require(not api('git/matching-refs/tags/' + tag), 'Existing tag')
+
+
+def check_tag():
+    refs = [r['object'] for r in api('git/matching-refs/tags/' + tag) if r['ref'] == 'refs/tags/' + tag]
+    require(not refs or (len(refs) == 1 and refs[0]['type'] == 'commit' and refs[0]['sha'] == sha),
+            'Tag points to different build')
+    return bool(refs)
+
+
+tag_exists = check_tag()
+require(not any(r['tag_name'] == tag for r in api('releases?per_page=100')), 'Existing release or draft')
 print('Verified build', sha, version)
 if sys.argv[1] in ('--validate-only', '--await-checks'):
     sys.exit(0)
@@ -79,13 +89,14 @@ for suffix in ['ios-arm64-unsigned.ipa', 'ios-source.zip']:
 
 github('release', 'create', tag, '--target', sha, '--title', 'SVOI iOS ' + version,
        '--notes-file', str(notes), '--draft', '--prerelease', '--latest=false',
-       *(str(directory / name) for name in files))
+       *(['--verify-tag'] if tag_exists else []), *(str(directory / name) for name in files))
 drafts = [r for r in api('releases?per_page=100') if r['tag_name'] == tag]
 require(len(drafts) == 1 and drafts[0]['draft'] and drafts[0]['target_commitish'] == sha, 'Unexpected draft')
 endpoint = 'releases/' + str(drafts[0]['id'])
 assets = api(endpoint + '/assets')
 require({a['name']: a['digest'] for a in assets} == files, 'Asset mismatch')
 require(api('git/ref/heads/ios-preview')['object']['sha'] == sha, 'Source changed during upload')
+require(check_tag() or not tag_exists, 'Missing tag')
 release = json.loads(github('api', '--method', 'PATCH', 'repos/1atex/svoi/' + endpoint,
                             '-F', 'draft=false', '-F', 'prerelease=true', '-f', 'make_latest=false'))
 print(release['html_url'])
