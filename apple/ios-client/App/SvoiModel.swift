@@ -44,7 +44,28 @@ struct SvoiSource: Identifiable {
   let count: Int
   let remote: Bool
   let metadata: [String: Any]
-  let statusText: String
+  let refreshed: String?
+  let expires: String?
+  let traffic: String?
+  let usage: Double?
+  let announcement: String?
+
+  private static func stamp(_ date: Date, withTime: Bool = false) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "ru_RU")
+    formatter.dateFormat = withTime ? "dd.MM.yyyy · HH:mm" : "dd.MM.yyyy"
+    return formatter.string(from: date)
+  }
+
+  private static func bytes(_ value: Int64) -> String {
+    let units = ["Б", "КБ", "МБ", "ГБ", "ТБ", "ПБ", "ЭБ"]
+    var amount = Double(value)
+    var index = 0
+    while amount >= 1024 && index < units.count - 1 { amount /= 1024; index += 1 }
+    let formatted = amount.formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "ru_RU")))
+    return formatted + " " + units[index]
+  }
+
   init(_ value: [String: Any]) {
     id = value["id"] as? String ?? ""
     metadata = value["metadata"] as? [String: Any] ?? [:]
@@ -56,10 +77,24 @@ struct SvoiSource: Identifiable {
     let formatter = ISO8601DateFormatter()
     formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     let date = formatter.date(from: fetched) ?? ISO8601DateFormatter().date(from: fetched)
-    var parts: [String] = []
-    if let date = date { parts.append("Обновлено " + date.formatted(date: .numeric, time: .shortened)) }
-    if let hours = metadata["updateHours"] as? Int, hours > 0 { parts.append("Интервал провайдера: \(hours) ч") }
-    statusText = parts.joined(separator: " · ")
+    refreshed = date.map { Self.stamp($0, withTime: true) }
+    if let end = metadata["expire"] as? NSNumber, end.doubleValue > 0 {
+      expires = Self.stamp(Date(timeIntervalSince1970: end.doubleValue))
+    } else { expires = nil }
+    let download = metadata["download"] as? NSNumber
+    let upload = metadata["upload"] as? NSNumber
+    let total = (metadata["total"] as? NSNumber)?.int64Value ?? 0
+    if download != nil || upload != nil {
+      let sum = max(0, download?.int64Value ?? 0).addingReportingOverflow(max(0, upload?.int64Value ?? 0))
+      let used = sum.overflow ? Int64.max : sum.partialValue
+      traffic = Self.bytes(used) + " / " + (total > 0 ? Self.bytes(total) : "∞")
+      usage = total > 0 ? min(1, Double(used) / Double(total)) : nil
+    } else {
+      traffic = nil
+      usage = nil
+    }
+    let message = (metadata["announcement"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    announcement = message.isEmpty ? nil : message
   }
 }
 

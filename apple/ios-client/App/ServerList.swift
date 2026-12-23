@@ -26,6 +26,8 @@ struct ServerList: View {
   @State private var batchCount = 0
   @State private var batchGeneration = UUID()
   @State private var collapsed = Set<String>()
+  @State private var foldedResults = Set<String>()
+  @State private var inspecting: SvoiSource?
   @State private var removing: SvoiSource?
   @State private var confirmingRemoval = false
 
@@ -65,7 +67,7 @@ struct ServerList: View {
               let groups = Dictionary(grouping: filtered, by: \.subscriptionID)
               ForEach(model.sources) { source in
                 let servers = groups[source.id] ?? []
-                let expanded = !collapsed.contains(source.id) || !search.isEmpty
+                let expanded = !(search.isEmpty ? collapsed : foldedResults).contains(source.id)
                 if search.isEmpty || !servers.isEmpty {
                   sourceHeader(source, expanded: expanded && !servers.isEmpty).padding(.top, 4)
                     .onDrop(of: [UTType.text], delegate: SubscriptionOrderDrop(model: model, target: source.id, dragging: $draggingSource))
@@ -81,11 +83,14 @@ struct ServerList: View {
               }
             }
           }
-        }.padding(.horizontal, 16).padding(.bottom, 16).frame(maxWidth: 600).frame(maxWidth: .infinity)
+        }.padding(.horizontal, 14).padding(.bottom, 36).frame(maxWidth: 600).frame(maxWidth: .infinity)
       }.scrollDismissesKeyboard(.interactively)
         .refreshable { await model.refreshSubscriptions() }
       .background(colors.canvas)
       .safeAreaInset(edge: .bottom, spacing: 0) { if checkingAll { probeBar } }
+      .sheet(item: $inspecting) { source in
+        SubscriptionInfo(source: source)
+      }
       .sheet(isPresented: $showingConfig) {
         NavigationStack {
           ScrollView { Text(config ?? "Готовим конфигурацию…").font(.system(.footnote, design: .monospaced)).textSelection(.enabled).padding(20) }
@@ -96,10 +101,11 @@ struct ServerList: View {
       .onDisappear { cancelBatch() }
       .onChange(of: scenePhase) { if $0 != .active { cancelBatch() } }
       .onAppear { restoreCollapsed() }
+      .onChange(of: search) { _ in foldedResults.removeAll() }
       .onChange(of: collapsed) { value in
         UserDefaults.standard.set(value.sorted(), forKey: "collapsedSubscriptions:\(model.profileID)")
       }
-      .onChange(of: model.profileID) { _ in cancelBatch(); restoreCollapsed(); removing = nil; draggingSource = nil }
+      .onChange(of: model.profileID) { _ in cancelBatch(); restoreCollapsed(); inspecting = nil; removing = nil; draggingSource = nil }
       .onChange(of: vpn.active) { if $0 { cancelBatch() } }
       .onChange(of: model.preparingVPN) { if $0 { cancelBatch() } }
       .alert("Удалить подписку?", isPresented: $confirmingRemoval) {
@@ -145,10 +151,14 @@ struct ServerList: View {
       .accessibilityIdentifier("servers-probe")
     Menu {
       Button(byLatency ? "Порядок из подписки" : "Сортировать по задержке") { byLatency.toggle() }
-      Button(model.sources.allSatisfy { collapsed.contains($0.id) } ? "Развернуть все подписки" : "Свернуть все подписки") {
+      if !byLatency && !model.sources.isEmpty {
         let ids = Set(model.sources.map(\.id))
-        collapsed = ids.isSubset(of: collapsed) ? [] : ids
-      }.accessibilityIdentifier("subscriptions-collapse-all")
+        let allFolded = ids.isSubset(of: search.isEmpty ? collapsed : foldedResults)
+        Button(allFolded ? "Развернуть все подписки" : "Свернуть все подписки") {
+          if search.isEmpty { collapsed = allFolded ? [] : ids }
+          else { foldedResults = allFolded ? [] : ids }
+        }.accessibilityIdentifier("subscriptions-collapse-all")
+      }
     } label: {
       SvoiGlyph("ellipsis", size: 18).frame(width: 44, height: 44).contentShape(Rectangle())
     }.accessibilityLabel("Сортировка и подписки")
@@ -220,65 +230,85 @@ struct ServerList: View {
   }
 
   private func sourceHeader(_ source: SvoiSource, expanded: Bool) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
+    VStack(alignment: .leading, spacing: 0) {
       if sizeCategory.isAccessibilityCategory {
-        HStack(spacing: 0) { reorderHandle(source); sourceToggle(source) }
+        HStack(spacing: 0) { sourceToggle(source); reorderHandle(source) }
         sourceActions(source)
       } else {
         HStack(spacing: 0) {
-          reorderHandle(source)
-          sourceToggle(source).padding(.leading, model.sources.count > 1 ? 0 : 10)
-          sourceActions(source)
+          sourceToggle(source)
+          sourceActions(source).fixedSize(horizontal: true, vertical: false)
         }
       }
-      VStack(alignment: .leading, spacing: 6) {
-        if let download = source.metadata["download"] as? NSNumber {
-          let used = download.int64Value + ((source.metadata["upload"] as? NSNumber)?.int64Value ?? 0)
-          let total = (source.metadata["total"] as? NSNumber)?.int64Value ?? 0
-          let label = ByteCountFormatter.string(fromByteCount: used, countStyle: .binary)
-          let limit = total > 0 ? ByteCountFormatter.string(fromByteCount: total, countStyle: .binary) : "∞"
-          ViewThatFits(in: .horizontal) {
-            HStack { Text("\(label) / \(limit)").fixedSize(); Spacer(minLength: 6); expiration(source).fixedSize() }
-            VStack(alignment: .leading) { Text("\(label) / \(limit)"); expiration(source) }
-          }
-          if total > 0 { ProgressView(value: min(1, max(0, Double(used) / Double(total)))).tint(accent) }
-        } else { expiration(source) }
-        if !source.statusText.isEmpty { Text(source.statusText).font(.caption2) }
-        if let message = source.metadata["announcement"] as? String, !message.isEmpty {
-          Text(message).fixedSize(horizontal: false, vertical: true)
-        }
-      }.font(.caption).foregroundStyle(SvoiPalette.muted).padding(.horizontal, 10)
-    }.padding(.horizontal, 6).padding(.top, 4).padding(.bottom, 12)
+      if source.traffic != nil || source.expires != nil || source.announcement != nil {
+        Button { inspecting = source } label: {
+          VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+              SvoiGlyph("info.circle", size: 14).foregroundStyle(SvoiPalette.muted)
+              ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                  trafficText(source).fixedSize()
+                  Spacer(minLength: 0)
+                  expiration(source).fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                  trafficText(source)
+                  expiration(source)
+                }
+              }
+            }
+            if let progress = source.usage { ProgressView(value: progress).tint(accent) }
+          }.font(.caption.monospacedDigit()).foregroundStyle(SvoiPalette.muted)
+            .padding(.horizontal, 10).padding(.top, 1).padding(.bottom, 11)
+            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading).contentShape(Rectangle())
+        }.buttonStyle(SvoiPressStyle()).accessibilityIdentifier("subscription-info-\(source.id)")
+          .accessibilityHint("Сведения о подписке и сообщение провайдера")
+      }
+    }.padding(.horizontal, 6).padding(.top, 3)
       .background(colors.surface, in: SubscriptionCorners(top: true, bottom: !expanded))
   }
 
+  @ViewBuilder private func trafficText(_ source: SvoiSource) -> some View {
+    if let traffic = source.traffic { Text(traffic) }
+    else if source.announcement != nil { Text("Сообщение провайдера") }
+  }
+
   @ViewBuilder private func expiration(_ source: SvoiSource) -> some View {
-    if let expire = source.metadata["expire"] as? NSNumber, expire.doubleValue > 0 {
-      Text("До \(Date(timeIntervalSince1970: expire.doubleValue).formatted(date: .numeric, time: .omitted))")
-    }
+    if let expires = source.expires { Text("До \(expires)") }
   }
 
   private func sourceToggle(_ source: SvoiSource) -> some View {
-    Button {
-      if collapsed.contains(source.id) { collapsed.remove(source.id) }
-      else { collapsed.insert(source.id) }
+    let closed = (search.isEmpty ? collapsed : foldedResults).contains(source.id)
+    return Button {
+      if search.isEmpty {
+        if closed { collapsed.remove(source.id) }
+        else { collapsed.insert(source.id) }
+      } else {
+        if closed { foldedResults.remove(source.id) }
+        else { foldedResults.insert(source.id) }
+      }
     } label: {
       HStack(spacing: 6) {
-        SvoiGlyph("chevron.down", size: 12).rotationEffect(.degrees(collapsed.contains(source.id) ? -90 : 0))
+        SvoiGlyph("chevron.down", size: 12).rotationEffect(.degrees(closed ? -90 : 0)).foregroundStyle(SvoiPalette.muted)
         Text(source.name).font(.headline).lineLimit(sizeCategory.isAccessibilityCategory ? nil : 2).multilineTextAlignment(.leading).foregroundStyle(SvoiPalette.text)
         Text("\(source.count)").font(.caption.weight(.medium)).foregroundStyle(SvoiPalette.muted).padding(.horizontal, 6).padding(.vertical, 2).background(colors.inset, in: Capsule()).fixedSize()
         Spacer(minLength: 0)
-      }.frame(minHeight: 44).contentShape(Rectangle())
+      }.padding(.leading, 9).frame(minHeight: 44).contentShape(Rectangle())
     }.buttonStyle(SvoiPressStyle()).accessibilityIdentifier("subscription-toggle-\(source.id)")
-      .accessibilityLabel("\(collapsed.contains(source.id) ? "Развернуть" : "Свернуть") подписку \(source.name)")
-      .accessibilityValue(collapsed.contains(source.id) ? "Свёрнута" : "Развёрнута")
+      .accessibilityLabel("\(closed ? "Развернуть" : "Свернуть") подписку \(source.name)")
+      .accessibilityValue(closed ? "Свёрнута" : "Развёрнута")
+      .onDrag {
+        draggingSource = source.id
+        return NSItemProvider(object: source.name as NSString)
+      }
   }
 
   @ViewBuilder private func reorderHandle(_ source: SvoiSource) -> some View {
-    if model.sources.count > 1 { SvoiGlyph("arrow.up.arrow.down", size: 15).foregroundStyle(SvoiPalette.muted)
-      .frame(width: 44, height: 44).contentShape(Rectangle())
-      .onDrag { draggingSource = source.id; return NSItemProvider(object: source.id as NSString) }
-      .accessibilityLabel("Перетащить подписку \(source.name)")
+    if model.sources.count > 1 {
+      SvoiGlyph("arrow.up.arrow.down", size: 15).foregroundStyle(SvoiPalette.muted)
+        .frame(width: 44, height: 44).contentShape(Rectangle())
+        .onDrag { draggingSource = source.id; return NSItemProvider(object: source.name as NSString) }
+        .accessibilityLabel("Перетащить подписку \(source.name)")
     }
   }
 
@@ -299,7 +329,8 @@ struct ServerList: View {
         }.disabled(model.working)
       }
       Menu {
-        if let i = model.sources.firstIndex(where: { $0.id == source.id }) {
+        Button("О подписке") { inspecting = source }.accessibilityIdentifier("subscription-details-\(source.id)")
+        if model.sources.count > 1, let i = model.sources.firstIndex(where: { $0.id == source.id }) {
           Button("Выше") { model.moveSubscription(source.id, before: model.sources[i - 1].id) }.disabled(i == 0)
           Button("Ниже") { model.moveSubscription(source.id, before: model.sources[i + 1].id, after: true) }.disabled(i + 1 == model.sources.count)
         }
@@ -309,7 +340,7 @@ struct ServerList: View {
         Button("Удалить подписку", role: .destructive) { removing = source; confirmingRemoval = true }
           .disabled(model.working || vpn.busy || model.preparingVPN)
           .accessibilityIdentifier("subscription-delete-\(source.id)")
-      } label: { SvoiGlyph("ellipsis", size: 18).frame(width: 44, height: 44) }
+      } label: { SvoiGlyph("ellipsis", size: 18).frame(width: 44, height: 44).contentShape(Rectangle()) }
         .accessibilityLabel("Действия с подпиской \(source.name)")
         .accessibilityIdentifier("subscription-actions-\(source.id)")
     }
@@ -393,5 +424,43 @@ private struct SubscriptionCorners: Shape {
     if bottom { corners.formUnion([.bottomLeft, .bottomRight]) }
     return Path(UIBezierPath(roundedRect: rect, byRoundingCorners: corners,
                              cornerRadii: CGSize(width: 22, height: 22)).cgPath)
+  }
+}
+
+private struct SubscriptionInfo: View {
+  let source: SvoiSource
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.svoiColors) private var colors
+  @Environment(\.svoiAccent) private var accent
+
+  var body: some View {
+    NavigationStack {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 18) {
+          Text(source.name).font(.system(.title2, design: .rounded).bold()).textSelection(.enabled)
+          SvoiCard {
+            VStack(alignment: .leading, spacing: 12) {
+              LabeledContent("Серверы", value: String(source.count))
+              if let traffic = source.traffic { LabeledContent("Трафик", value: traffic) }
+              if let expires = source.expires { LabeledContent("Действует до", value: expires) }
+              if let date = source.refreshed { LabeledContent("Обновлено", value: date) }
+              if let hours = source.metadata["updateHours"] as? Int, hours > 0 {
+                LabeledContent("Интервал обновления", value: "\(hours) ч")
+              }
+            }.font(.subheadline)
+          }
+          if let message = source.announcement {
+            SvoiSectionTitle(title: "Сообщение провайдера")
+            Text(verbatim: message).font(.body).fixedSize(horizontal: false, vertical: true)
+              .textSelection(.enabled).accessibilityIdentifier("provider-announcement")
+          }
+          if let link = source.metadata["supportUrl"] as? String, let url = URL(string: link),
+             ["https", "tg"].contains(url.scheme?.lowercased() ?? "") {
+            Link("Поддержка провайдера", destination: url).foregroundStyle(accent).frame(minHeight: 44)
+          }
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(18)
+      }.background(colors.canvas).navigationTitle("О подписке").navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Готово") { dismiss() } } }
+    }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
   }
 }

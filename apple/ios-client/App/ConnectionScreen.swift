@@ -134,7 +134,7 @@ struct ConnectionScreen: View {
   }
 
   private var power: some View {
-    let diameter: CGFloat = compact ? 122 : 172
+    let diameter: CGFloat = compact ? 122 : 164
     return Button {
       UIImpactFeedbackGenerator(style: .light).impactOccurred()
       Task { await model.toggleVPN() }

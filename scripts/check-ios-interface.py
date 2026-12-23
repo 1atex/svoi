@@ -12,7 +12,7 @@ subscription_only = os.environ.get('SVOI_SUBSCRIPTION_CHECK') == '1'
 connection_only = os.environ.get('SVOI_CONNECTION_CHECK') == '1'
 selected_tests = []
 if subscription_only:
-    selected_tests = ['testSubscriptionCollapseAndRemoval']
+    selected_tests = ['testProviderDetailsStayOutOfServerList', 'testSubscriptionCollapseAndRemoval']
 elif connection_only:
     selected_tests = ['testQuickActions', 'testConnectionAndServerSelection', 'testConnectionDetailsAreOpenedOnDemand', 'testLargeTextAndLandscape']
 test_arguments = ['-only-testing:SVOIInterfaceTests/InterfaceTests/' + name for name in selected_tests]
@@ -54,7 +54,7 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
             subprocess.run(['xcrun', 'simctl', 'status_bar', udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100'], check=True)
             subprocess.run(['xcrun', 'simctl', 'install', udid, str(app)], check=True, timeout=60)
             for state, arguments in [
-                ('connection', []), ('connected', ['--connected']), ('first-run', ['--empty']),
+                ('connection', []), ('connected', ['--connected', '--many']), ('first-run', ['--empty']),
                 ('tools', ['--tools']), ('settings', ['--settings']), ('large-type', ['--large-type'])
             ]:
                 subprocess.run(['xcrun', 'simctl', 'launch', '--terminate-running-process', udid, 'dev.svoi.interfacepreview', *arguments], check=True, timeout=180)

@@ -1,6 +1,6 @@
 {
-  "version": "0.1.0-preview.9",
-  "build": 9,
+  "version": "0.1.0-preview.10",
+  "build": 10,
   "minimumIOS": "16.0",
   "goVersion": "1.27.3",
   "gomobileVersion": "v0.0.0-20261011034528-197770444867",

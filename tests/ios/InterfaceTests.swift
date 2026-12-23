@@ -80,6 +80,23 @@ final class InterfaceTests: XCTestCase {
     app.buttons["Тема SVOI"].tap()
   }
 
+  func testProviderDetailsStayOutOfServerList() {
+    let app = launch(["--reset-collapse"])
+    app.buttons["selected-server"].tap()
+    let info = app.buttons["subscription-info-demo"]
+    XCTAssertTrue(info.waitForExistence(timeout: 5))
+    XCTAssertFalse(app.staticTexts["provider-announcement"].exists)
+    app.buttons["subscription-toggle-demo"].tap()
+    XCTAssertFalse(app.staticTexts["provider-announcement"].exists)
+    XCTAssertTrue(info.isHittable)
+    info.tap()
+    XCTAssertTrue(app.staticTexts["provider-announcement"].waitForExistence(timeout: 5))
+    capture("provider-details")
+    app.buttons["Готово"].tap()
+    XCTAssertFalse(app.buttons["server-fi"].exists)
+    app.buttons["subscription-toggle-demo"].tap()
+  }
+
   func testSubscriptionCollapseAndRemoval() {
     let app = launch(["--connected", "--reset-collapse"])
     app.buttons["selected-server"].tap()
