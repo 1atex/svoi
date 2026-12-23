@@ -21,6 +21,14 @@ runtimes = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'runti
 target = os.environ.get('SVOI_TEST_RUNTIME', 'iOS')
 runtime = next(item['identifier'] for item in reversed(runtimes) if item.get('isAvailable') and item['name'].startswith(target))
 types = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devicetypes', '-j']))['devicetypes']
+
+
+def boot_device(udid):
+    subprocess.run(['xcrun', 'simctl', 'boot', udid], check=True)
+    subprocess.run(['xcrun', 'simctl', 'bootstatus', udid, '-b'], check=True, stdout=subprocess.DEVNULL, timeout=600)
+    subprocess.run(['xcrun', 'simctl', 'status_bar', udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100'], check=True)
+
+
 for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generation)']), ('pro', ['iPhone 17 Pro', 'iPhone 16 Pro'])]:
     if len(sys.argv) > 1 and name != sys.argv[1]:
         continue
@@ -31,26 +39,24 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
     result = output / f'{name}.xcresult'
     print(f'Checking {name}: {device["name"]} on {runtime}', flush=True)
     try:
-        subprocess.run(['xcrun', 'simctl', 'boot', udid], check=True)
-        subprocess.run(['xcrun', 'simctl', 'bootstatus', udid, '-b'], check=True, stdout=subprocess.DEVNULL, timeout=600)
-        subprocess.run(['xcrun', 'simctl', 'status_bar', udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100'], check=True)
         if '--snapshots' in sys.argv:
             with (output / f'{name}.log').open('w') as log:
                 build = subprocess.run(['xcodebuild', '-project', 'apple/ios-client/SVOI.xcodeproj', '-scheme', 'SVOIInterfacePreview',
-                    '-configuration', 'Release', '-sdk', 'iphonesimulator', '-destination', f'platform=iOS Simulator,id={udid}',
+                    '-configuration', 'Debug', '-sdk', 'iphonesimulator', '-destination', f'platform=iOS Simulator,id={udid}',
                     '-derivedDataPath', str(root / '.tools/ios-ui-build'), 'CODE_SIGNING_ALLOWED=NO', 'build'], cwd=root,
                     stdout=log, stderr=subprocess.STDOUT, timeout=600)
             if build.returncode:
                 print((output / f'{name}.log').read_text()[-20000:])
                 raise SystemExit(build.returncode)
-            app = root / '.tools/ios-ui-build/Build/Products/Release-iphonesimulator/SVOIInterfacePreview.app'
+            app = root / '.tools/ios-ui-build/Build/Products/Debug-iphonesimulator/SVOIInterfacePreview.app'
+            boot_device(udid)
             subprocess.run(['xcrun', 'simctl', 'install', udid, str(app)], check=True, timeout=60)
             for state, arguments in [
                 ('connection', []), ('connected', ['--connected']), ('first-run', ['--empty']),
                 ('tools', ['--tools']), ('settings', ['--settings']), ('large-type', ['--large-type'])
             ]:
                 subprocess.run(['xcrun', 'simctl', 'launch', '--terminate-running-process', udid, 'dev.svoi.interfacepreview', *arguments], check=True, timeout=60)
-                time.sleep(3)
+                time.sleep(5)
                 subprocess.run(['xcrun', 'simctl', 'io', udid, 'screenshot', str(output / f'{name}-{state}.png')], check=True, timeout=30)
                 small = output / 'review'
                 small.mkdir(exist_ok=True)
@@ -65,6 +71,7 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
         if build.returncode:
             print((output / f'{name}.log').read_text()[-20000:])
             raise SystemExit(build.returncode)
+        boot_device(udid)
         try:
             with (output / f'{name}.log').open('a') as log:
                 test = subprocess.run(['xcodebuild', '-project', 'apple/ios-client/SVOI.xcodeproj', '-scheme', 'SVOIInterfacePreview',

@@ -43,7 +43,7 @@ concurrency:
 jobs:
   visual:
     if: inputs.visual_smoke == true || (github.event_name == 'push' && github.ref_name == 'ios-home-ux')
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -66,8 +66,11 @@ jobs:
             .tools/ios-ui/*.log
   interface:
     if: inputs.package_only != true && inputs.visual_smoke != true
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      SVOI_TEST_RUNTIME: iOS 18.5
     strategy:
       fail-fast: false
       matrix:
@@ -93,7 +96,7 @@ jobs:
             .tools/ios-ui/*.log
   ios:
     if: inputs.interface_only != true && inputs.visual_smoke != true
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
