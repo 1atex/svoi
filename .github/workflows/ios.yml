@@ -38,7 +38,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: svoi-ios-checks-${{ github.ref_name }}-${{ inputs.package_only && 'package' || inputs.connection_only && 'connection' || 'preview' }}
+  group: svoi-ios-checks-${{ github.ref_name }}-${{ inputs.interface_only && 'interface' || inputs.visual_smoke && 'snapshots' || inputs.package_only && 'package' || inputs.connection_only && 'connection' || 'preview' }}
   cancel-in-progress: true
 jobs:
   visual:
@@ -66,7 +66,7 @@ jobs:
             .tools/ios-ui/*.log
   interface:
     if: inputs.package_only != true && inputs.visual_smoke != true
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 25
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
