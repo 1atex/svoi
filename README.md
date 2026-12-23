@@ -35,11 +35,11 @@
 | Android 8+ | [Preview 15](https://github.com/1atex/svoi/releases/tag/android-v0.1.0-preview.15) | [APK для телефонов ARM64](https://github.com/1atex/svoi/releases/download/android-v0.1.0-preview.15/SVOI-Android-0.1.0-preview.15-arm64.apk) · [APK x86_64](https://github.com/1atex/svoi/releases/download/android-v0.1.0-preview.15/SVOI-Android-0.1.0-preview.15-x64.apk) |
 | Linux · x64 | [0.7.1 RC5](https://github.com/1atex/svoi/releases/tag/linux-v0.7.1-rc.5) | [DEB](https://github.com/1atex/svoi/releases/download/linux-v0.7.1-rc.5/SVOI-0.7.1-rc.5-linux-amd64.deb) · [Архив tar.gz](https://github.com/1atex/svoi/releases/download/linux-v0.7.1-rc.5/SVOI-0.7.1-rc.5-linux-x64.tar.gz) |
 | macOS · Apple Silicon | [0.7.1 RC3](https://github.com/1atex/svoi/releases/tag/macos-v0.7.1-rc.3) | [DMG](https://github.com/1atex/svoi/releases/download/macos-v0.7.1-rc.3/SVOI-0.7.1-rc.3-macos-arm64.dmg) |
-| iOS 16+ · arm64 | [Preview 8](https://github.com/1atex/svoi/releases/tag/ios-v0.1.0-preview.8) | [IPA для самостоятельной подписи](https://github.com/1atex/svoi/releases/download/ios-v0.1.0-preview.8/SVOI-0.1.0-preview.8-ios-arm64-unsigned.ipa) · [Исходники для Mac](https://github.com/1atex/svoi/releases/download/ios-v0.1.0-preview.8/SVOI-0.1.0-preview.8-ios-source.zip) |
+| iOS 16+ · arm64 | [Preview 10](https://github.com/1atex/svoi/releases/tag/ios-v0.1.0-preview.10) | [IPA для самостоятельной подписи](https://github.com/1atex/svoi/releases/download/ios-v0.1.0-preview.10/SVOI-0.1.0-preview.10-ios-arm64-unsigned.ipa) · [Исходники для Mac](https://github.com/1atex/svoi/releases/download/ios-v0.1.0-preview.10/SVOI-0.1.0-preview.10-ios-source.zip) |
 
 **Android.** При первом подключении разрешите VPN и уведомления. Добавьте виджет «SVOI VPN» на рабочий стол или плитку в быстрые настройки. Нажатие на название сервера в виджете открывает список. В уведомлении видны активный сервер, таймер, кнопки «Сменить сервер» и «Отключить». [Инструкция для Android](https://github.com/1atex/svoi/blob/android-preview/docs/ANDROID.md)
 
-**iPhone · тестовая Preview 8.** Проверки переходов в настройки и удаления подписки не завершены. Перед установкой сохраните ссылки на подписки. [Предыдущая Preview 7](https://github.com/1atex/svoi/releases/tag/ios-v0.1.0-preview.7) остаётся доступной. Для установки подпишите приложение и расширение PacketTunnel совместимыми профилями с правом Network Extension. После первого запуска удерживайте значок SVOI, чтобы включить VPN, отключиться или выбрать сервер. Те же действия можно добавить в системный виджет «Команды». При выполнении откроется SVOI. [Сборка, подпись и проверка туннеля](https://github.com/1atex/svoi/blob/ios-v0.1.0-preview.8/docs/IOS.md)
+**iPhone.** Подпишите приложение и расширение PacketTunnel совместимыми профилями с правом Network Extension. При обновлении сохраните идентификаторы приложения и расширения. После первого запуска удерживайте значок SVOI, чтобы включить VPN, отключиться или выбрать сервер. Эти действия также доступны через системный виджет «Команды». [Сборка, подпись и проверка туннеля](https://github.com/1atex/svoi/blob/ios-v0.1.0-preview.10/docs/IOS.md)
 
 **Linux.** Установите DEB на Ubuntu 22.04+ или распакуйте архив целиком. Доступны TUN, локальный прокси и Dev Mode. Системный DNS остаётся под управлением Linux. [Установка и права для TUN](docs/LINUX.md)
 
@@ -49,7 +49,7 @@
 
 ## SVOI на телефоне
 
-| iOS · Preview 10 (в разработке) | Android · Preview 15 |
+| iOS · Preview 10 | Android · Preview 15 |
 | :---: | :---: |
 | <img src="docs/assets/ios10-connection.png" alt="iPhone с активным VPN, списком подписок и пингом серверов" width="270"> | <img src="docs/assets/android15-home.png" alt="Android с активным VPN и управлением подпиской" width="270"> |
 | [Инструменты на iPhone](docs/assets/ios10-tools.png) | [Выбор сервера на Android](docs/assets/android15-servers.png) |
@@ -104,7 +104,7 @@ Hysteria2: ссылки `hy2://` и `hysteria2://`, TLS, Salamander и пере�
 
 - **Windows RC5** проверяет версии через GitHub. Автоматическую загрузку можно включить в настройках. Перед установкой SVOI проверяет подпись и SHA-256, затем останавливает соединение и показывает ход установки. После перезапуска подключитесь заново.
 - **Android Preview 15** проверяет версию через [svoi.space](https://svoi.space/updates.json). Если сайт недоступен, приложение обращается к GitHub. APK загружается из GitHub Releases. Перед установкой проверяются размер, контрольная сумма и подпись. Preview 15 можно установить поверх Preview 14.
-- **Linux, iOS и macOS** обновляются вручную. В Linux RC5 и iOS Preview 8 проверить версию можно из настроек. При обновлении IPA сохраните идентификаторы приложения и расширения.
+- **Linux, iOS и macOS** обновляются вручную. В Linux RC5 проверка версии доступна в настройках. В iOS Preview 10 откройте «Настройки → О приложении → Проверить обновления».
 
 <details>
 <summary><b>Перенос с прежнего WebView-клиента</b></summary>
