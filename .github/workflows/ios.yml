@@ -1,7 +1,7 @@
 name: iOS client preview
 on:
   push:
-    branches: [ios-preview]
+    branches: [ios-preview, ios-home-ux]
   workflow_dispatch:
     inputs:
       subscription_only:
@@ -42,8 +42,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   visual:
-    if: inputs.visual_smoke == true
-    runs-on: macos-26-intel
+    if: inputs.visual_smoke == true || (github.event_name == 'push' && github.ref_name == 'ios-home-ux')
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -51,8 +51,12 @@ jobs:
         run: bash scripts/ci-xcodegen.sh
       - name: Prepare interface assets
         run: python3 scripts/prepare-ios-resources.py
-      - name: Check final typography
+      - name: Capture the iPhone interface
         run: python3 scripts/check-ios-interface.py pro --snapshots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iOS-review
+          path: .tools/ios-ui/review/*.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -61,7 +65,7 @@ jobs:
             .tools/ios-ui/**/*.png
             .tools/ios-ui/*.log
   interface:
-    if: inputs.package_only != true
+    if: inputs.package_only != true && inputs.visual_smoke != true
     runs-on: macos-26
     timeout-minutes: 25
     strategy:
@@ -88,8 +92,8 @@ jobs:
             .tools/ios-ui/**/*.json
             .tools/ios-ui/*.log
   ios:
-    if: inputs.interface_only != true
-    runs-on: macos-26-intel
+    if: inputs.interface_only != true && inputs.visual_smoke != true
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

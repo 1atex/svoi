@@ -40,7 +40,11 @@ struct SvoiRoot: View {
   @Environment(\.scenePhase) private var phase
   @ObservedObject private var shortcuts = VPNShortcuts.shared
   @State private var choosingServer = false
+  #if SVOI_UI_PREVIEW
+  @State private var tab = ProcessInfo.processInfo.arguments.contains("--tools") ? 4 : ProcessInfo.processInfo.arguments.contains("--settings") ? 3 : 0
+  #else
   @State private var tab = 0
+  #endif
   @State private var importing = false
   @State private var importProfile = false
   private var accent: Color { SvoiPalette.accent(appearance) }

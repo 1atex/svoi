@@ -69,7 +69,7 @@ final class InterfaceTests: XCTestCase {
     XCTAssertEqual(app.tabBars.buttons.count, 3)
     app.tabBars.buttons["Настройки"].tap()
     app.buttons["settings-profile"].tap()
-    XCTAssertTrue(app.staticTexts["Свои — рядом."].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["profile-transfer"].waitForExistence(timeout: 5))
     capture("04-profile")
     app.navigationBars.buttons.element(boundBy: 0).tap()
     app.buttons["settings-appearance"].tap()

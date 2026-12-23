@@ -45,10 +45,17 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
                 raise SystemExit(build.returncode)
             app = root / '.tools/ios-ui-build/Build/Products/Release-iphonesimulator/SVOIInterfacePreview.app'
             subprocess.run(['xcrun', 'simctl', 'install', udid, str(app)], check=True, timeout=60)
-            for state, arguments in [('connection', []), ('large-type', ['--large-type']), ('first-run', ['--empty'])]:
+            for state, arguments in [
+                ('connection', []), ('connected', ['--connected']), ('first-run', ['--empty']),
+                ('tools', ['--tools']), ('settings', ['--settings']), ('large-type', ['--large-type'])
+            ]:
                 subprocess.run(['xcrun', 'simctl', 'launch', '--terminate-running-process', udid, 'dev.svoi.interfacepreview', *arguments], check=True, timeout=60)
                 time.sleep(3)
                 subprocess.run(['xcrun', 'simctl', 'io', udid, 'screenshot', str(output / f'{name}-{state}.png')], check=True, timeout=30)
+                small = output / 'review'
+                small.mkdir(exist_ok=True)
+                subprocess.run(['sips', '-Z', '1000', str(output / f'{name}-{state}.png'), '--out',
+                                str(small / f'{name}-{state}.png')], check=True, stdout=subprocess.DEVNULL)
             continue
         with (output / f'{name}.log').open('w') as log:
             build = subprocess.run(['xcodebuild', '-project', 'apple/ios-client/SVOI.xcodeproj', '-scheme', 'SVOIInterfacePreview',

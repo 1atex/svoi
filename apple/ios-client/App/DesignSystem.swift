@@ -24,6 +24,7 @@ enum SvoiPalette {
   static let text = Color(red: 0.96, green: 0.95, blue: 0.93)
   static let muted = Color(red: 0.69, green: 0.69, blue: 0.72)
   static let line = Color.white.opacity(0.09)
+  static let mint = Color(red: 0.52, green: 0.89, blue: 0.77)
   static let gold = Color(red: 0.91, green: 0.73, blue: 0.42)
   static let success = Color(red: 0.59, green: 0.82, blue: 0.69)
   static let warning = Color(red: 1, green: 0.66, blue: 0.57)
@@ -120,6 +121,13 @@ struct SvoiNotice: View {
     }.foregroundStyle(warning ? SvoiPalette.warning : SvoiPalette.muted)
       .padding(14).frame(maxWidth: .infinity, alignment: .leading)
       .background((warning ? SvoiPalette.warning : SvoiPalette.muted).opacity(0.07), in: RoundedRectangle(cornerRadius: 16))
+  }
+}
+
+extension SvoiServer {
+  var routeLabel: String {
+    if detail.isEmpty || detail == "Маршрутизация из подписки" { return kind }
+    return kind + " · " + detail.uppercased()
   }
 }
 

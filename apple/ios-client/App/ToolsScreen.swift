@@ -9,35 +9,47 @@ struct ToolsScreen: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 16) {
-        Text("Понятные проверки вашей сети.").foregroundStyle(SvoiPalette.muted).padding(.bottom, 8)
+      VStack(alignment: .leading, spacing: 14) {
         NavigationLink { SpeedToolScreen(model: model, vpn: vpn) } label: {
-          tool("Интернетометр", detail: "Напрямую и через выбранные профили", symbol: "speedometer")
+          VStack(alignment: .leading, spacing: 10) {
+            HStack {
+              SvoiGlyph("speedometer", size: 28).foregroundStyle(colors.canvas)
+                .frame(width: 54, height: 54).background(accent, in: Circle())
+              Spacer()
+              SvoiGlyph("chevron.right", size: 16).foregroundStyle(accent)
+            }
+            Text("Интернетометр").font(.system(.title2, design: .rounded).bold()).foregroundStyle(SvoiPalette.text)
+            Text("Сравнить скорость напрямую и через серверы подписки").font(.subheadline).foregroundStyle(SvoiPalette.muted)
+          }.multilineTextAlignment(.leading).padding(20).frame(maxWidth: .infinity, alignment: .leading)
+            .background(accent.opacity(0.10)).background(colors.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
         }.accessibilityIdentifier("tool-speed")
-        NavigationLink { SiteToolScreen(vpn: vpn) } label: {
-          tool("Проверить сайт", detail: "Ответ сайта в текущем подключении", symbol: "globe")
-        }.accessibilityIdentifier("tool-site")
-        NavigationLink { DNSToolScreen(vpn: vpn) } label: {
-          tool("Сравнить DNS", detail: "12 адресов · отклик и стабильность", symbol: "point.3.connected.trianglepath.dotted")
-        }.accessibilityIdentifier("tool-dns")
-        SvoiNotice(text: "Проверки выполняются по запросу. Скорость измеряется до узла svoi.space; DNS-тест не меняет настройки устройства.", warning: false)
-      }.padding(20).frame(maxWidth: 560).frame(maxWidth: .infinity)
+        VStack(spacing: 0) {
+          NavigationLink { SiteToolScreen(vpn: vpn) } label: {
+            tool("Проверить сайт", detail: "Доступность и время ответа", symbol: "globe")
+          }.accessibilityIdentifier("tool-site")
+          Divider().overlay(colors.line).padding(.leading, 56)
+          NavigationLink { DNSToolScreen(vpn: vpn) } label: {
+            tool("Сравнить DNS", detail: "Отклик и стабильность", symbol: "point.3.connected.trianglepath.dotted")
+          }.accessibilityIdentifier("tool-dns")
+        }.padding(.horizontal, 16).background(colors.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        Text("Замеры запускаются вручную. DNS на iPhone не меняется.").font(.footnote)
+          .foregroundStyle(SvoiPalette.muted).padding(.horizontal, 8)
+      }.padding(16).frame(maxWidth: 560).frame(maxWidth: .infinity)
     }.background(colors.canvas)
   }
 
   private func tool(_ title: String, detail: String, symbol: String) -> some View {
-    SvoiCard {
-      HStack(spacing: 14) {
-        SvoiGlyph(symbol, size: 22).foregroundStyle(accent)
-          .frame(width: 48, height: 48).background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
-        VStack(alignment: .leading, spacing: 7) {
-          Text(title).font(.headline).foregroundStyle(SvoiPalette.text)
-          Text(detail).multilineTextAlignment(.leading).font(.footnote).foregroundStyle(SvoiPalette.muted)
-        }
-        Spacer(minLength: 0)
-        SvoiGlyph("chevron.right", size: 12).foregroundStyle(SvoiPalette.muted)
-      }
-    }
+    HStack(spacing: 14) {
+      SvoiGlyph(symbol, size: 21).foregroundStyle(accent).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .frame(width: 42, height: 42).background(accent.opacity(0.12), in: Circle())
+      VStack(alignment: .leading, spacing: 4) {
+        Text(title).font(.headline).foregroundStyle(SvoiPalette.text)
+        Text(detail).font(.footnote).foregroundStyle(SvoiPalette.muted)
+      }.multilineTextAlignment(.leading)
+      Spacer(minLength: 0)
+      SvoiGlyph("chevron.right", size: 12).foregroundStyle(SvoiPalette.muted)
+    }.padding(.vertical, 15).contentShape(Rectangle())
   }
 }
 

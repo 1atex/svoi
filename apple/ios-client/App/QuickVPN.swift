@@ -94,6 +94,7 @@ struct QuickServerPicker: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.svoiColors) private var colors
   @Environment(\.svoiAccent) private var accent
+  @AppStorage("mintConnection") private var mintConnection = true
   @State private var query = ""
 
   private var matches: [SvoiServer] {
@@ -125,7 +126,7 @@ struct QuickServerPicker: View {
               }
               Spacer(minLength: 4)
               if vpn.connected && vpn.serverID == server.id {
-                SvoiGlyph("checkmark.circle.fill", size: 21).foregroundStyle(accent)
+                SvoiGlyph("checkmark.circle.fill", size: 21).foregroundStyle(mintConnection ? SvoiPalette.mint : accent)
               } else if let latency = model.latencies[server.id], latency.contains("мс") {
                 Text(latency).font(.caption.monospacedDigit()).foregroundStyle(SvoiPalette.muted)
               }

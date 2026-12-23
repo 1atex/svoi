@@ -16,23 +16,20 @@ struct ImportSheet: View {
   var body: some View {
     NavigationStack {
       ScrollView {
-        VStack(alignment: .leading, spacing: 24) {
-          SvoiGlyph(mode == 1 ? "person.2" : "link", size: 28).foregroundStyle(accent)
-            .frame(width: 60, height: 60).background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 20))
+        VStack(alignment: .leading, spacing: 16) {
           Picker("Что добавить", selection: $mode) { Text("Подписка").tag(0); Text("Профиль SVOI").tag(1) }.pickerStyle(.segmented)
-          VStack(alignment: .leading, spacing: 10) {
-            Text(mode == 1 ? "Ваша сеть — по одному коду" : "Добавьте свою подписку").font(.title2.bold())
-            Text(mode == 1 ? "Вставьте код SVOI1 с другого устройства. Подписки и параметры профиля перенесутся вместе." : "Скопируйте ссылку у VPN-провайдера. Также можно вставить конфигурацию или выбрать файл.")
-              .font(.subheadline).foregroundStyle(SvoiPalette.muted).fixedSize(horizontal: false, vertical: true)
-          }
-          VStack(alignment: .leading, spacing: 10) {
-            Text(mode == 1 ? "Код профиля" : "Ссылка или конфигурация").font(.subheadline.weight(.semibold))
+          VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+              SvoiGlyph(mode == 1 ? "person.2" : "link", size: 18).foregroundStyle(accent)
+                .frame(width: 36, height: 36).background(accent.opacity(0.13), in: Circle())
+              Text(mode == 1 ? "Код профиля" : "Ссылка или конфигурация").font(.headline)
+            }
             ZStack(alignment: .topLeading) {
               if text.isEmpty {
                 Text(mode == 1 ? "SVOI1.…" : "https://…")
                   .foregroundStyle(SvoiPalette.muted).padding(.horizontal, 6).padding(.vertical, 12).allowsHitTesting(false)
               }
-              TextEditor(text: $text).scrollContentBackground(.hidden).frame(minHeight: 140)
+              TextEditor(text: $text).scrollContentBackground(.hidden).frame(minHeight: 106)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().focused($editing)
                 .accessibilityLabel(mode == 1 ? "Код профиля" : "Ссылка или конфигурация")
                 .accessibilityIdentifier("import-text")
@@ -48,11 +45,11 @@ struct ImportSheet: View {
               Spacer()
               Button { file = true } label: { SvoiLabel("Из файла", systemImage: "doc") }.frame(minHeight: 44)
             }
-          }
+          }.padding(16).background(colors.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
           if !model.error.isEmpty || !fileError.isEmpty {
             SvoiNotice(text: fileError.isEmpty ? model.error : fileError, symbol: "exclamationmark.circle")
           }
-          Text("VLESS · VMess · Trojan · Shadowsocks · Hysteria2 · JSON Xray")
+          Text(mode == 1 ? "Код SVOI1 переносит подписки и настройки с другого устройства." : "VLESS · VMess · Trojan · Shadowsocks · Hysteria2 · JSON Xray")
             .font(.caption).foregroundStyle(SvoiPalette.muted)
           Button {
             editing = false
@@ -61,7 +58,7 @@ struct ImportSheet: View {
             HStack(spacing: 10) { if model.working { ProgressView().tint(colors.canvas) }; Text(model.working ? "Импортируем…" : "Добавить в SVOI") }
           }.buttonStyle(SvoiPrimaryButton()).disabled(model.working || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .accessibilityIdentifier("confirm-import")
-        }.padding(24).frame(maxWidth: 560).frame(maxWidth: .infinity)
+        }.padding(16).frame(maxWidth: 560).frame(maxWidth: .infinity)
       }.scrollDismissesKeyboard(.interactively).background(colors.canvas)
       .navigationTitle("Добавить").navigationBarTitleDisplayMode(.inline)
       .toolbar {

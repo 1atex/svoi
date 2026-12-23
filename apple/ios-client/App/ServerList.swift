@@ -1,3 +1,4 @@
+import UIKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -11,6 +12,8 @@ struct ServerList: View {
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.svoiAccent) private var accent
   @Environment(\.sizeCategory) private var sizeCategory
+  @AppStorage("mintConnection") private var mintConnection = true
+  @FocusState private var searching: Bool
   @State private var search = ""
   @State private var draggingSource: String?
   @State private var batchSourceID: String?
@@ -27,7 +30,9 @@ struct ServerList: View {
   @State private var confirmingRemoval = false
 
   private var filtered: [SvoiServer] {
-    let result = model.servers.filter { search.isEmpty || "\($0.name) \($0.kind) \($0.detail)".localizedCaseInsensitiveContains(search) }
+    let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+    let matches = Set(model.sources.filter { !query.isEmpty && $0.name.localizedCaseInsensitiveContains(query) }.map(\.id))
+    let result = model.servers.filter { query.isEmpty || matches.contains($0.subscriptionID) || "\($0.name) \($0.kind) \($0.detail)".localizedCaseInsensitiveContains(query) }
     return byLatency ? result.sorted { latency($0) < latency($1) } : result
   }
 
@@ -38,13 +43,6 @@ struct ServerList: View {
           if !model.error.isEmpty { SvoiNotice(text: model.error, symbol: "exclamationmark.circle") }
           if !model.sources.isEmpty || !model.servers.isEmpty {
             subscriptionHeading.id("subscription-list")
-            HStack(spacing: 10) {
-              SvoiGlyph("magnifyingglass", size: 18).foregroundStyle(SvoiPalette.muted)
-              TextField("Сервер или протокол", text: $search).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .accessibilityIdentifier("server-search")
-              if !search.isEmpty { SvoiIconButton(symbol: "xmark.circle.fill", label: "Очистить поиск") { search = "" } }
-            }.padding(.horizontal, 12).frame(minHeight: 44)
-              .background(colors.surface, in: RoundedRectangle(cornerRadius: 12))
           }
           if model.servers.isEmpty && model.sources.isEmpty && header == nil {
             SvoiCard {
@@ -67,11 +65,12 @@ struct ServerList: View {
               let groups = Dictionary(grouping: filtered, by: \.subscriptionID)
               ForEach(model.sources) { source in
                 let servers = groups[source.id] ?? []
+                let expanded = !collapsed.contains(source.id) || !search.isEmpty
                 if search.isEmpty || !servers.isEmpty {
-                  sourceHeader(source).padding(.top, 6)
+                  sourceHeader(source, expanded: expanded && !servers.isEmpty).padding(.top, 4)
                     .onDrop(of: [UTType.text], delegate: SubscriptionOrderDrop(model: model, target: source.id, dragging: $draggingSource))
-                  if !collapsed.contains(source.id) || !search.isEmpty {
-                    ForEach(servers) { row($0) }
+                  if expanded {
+                    ForEach(servers) { row($0, grouped: true, last: $0.id == servers.last?.id).padding(.top, -4) }
                   }
                 }
               }
@@ -116,38 +115,43 @@ struct ServerList: View {
   }
 
   private var subscriptionHeading: some View {
-    Group {
-      if sizeCategory.isAccessibilityCategory {
-        VStack(alignment: .leading, spacing: 4) {
-          Text("Подписки").font(.title3.weight(.semibold)).foregroundStyle(SvoiPalette.text)
-          HStack { subscriptionControls; Spacer(minLength: 0) }
-        }
-      } else {
-        HStack {
-          Text("Подписки").font(.title3.weight(.semibold)).foregroundStyle(SvoiPalette.text)
-          Spacer(minLength: 8)
-          subscriptionControls
-        }
+    VStack(alignment: .leading, spacing: 4) {
+      if sizeCategory.isAccessibilityCategory { searchField }
+      HStack(spacing: 4) {
+        if sizeCategory.isAccessibilityCategory { Spacer(minLength: 0) }
+        else { searchField.padding(.trailing, 4) }
+        subscriptionControls
       }
     }
   }
 
+  private var searchField: some View {
+    HStack(spacing: 8) {
+      SvoiGlyph("magnifyingglass", size: 16).foregroundStyle(SvoiPalette.muted)
+      TextField("Поиск", text: $search).textInputAutocapitalization(.never).autocorrectionDisabled()
+        .focused($searching).submitLabel(.search).accessibilityLabel("Сервер, протокол или подписка")
+        .accessibilityIdentifier("server-search")
+      if !search.isEmpty { SvoiIconButton(symbol: "xmark.circle.fill", label: "Очистить поиск") { search = "" } }
+    }.padding(.leading, 14).padding(.trailing, search.isEmpty ? 12 : 0).frame(minHeight: 44)
+      .background(colors.surface, in: Capsule())
+  }
+
   @ViewBuilder private var subscriptionControls: some View {
-              Button { checkingAll ? cancelBatch() : startBatch() } label: {
-                SvoiLabel(checkingAll ? "Стоп" : "Пинг", systemImage: checkingAll ? "stop.circle" : "waveform.path.ecg")
-                  .font(.footnote.weight(.medium)).frame(minHeight: 44)
-              }.disabled(vpn.busy || vpn.active || model.preparingVPN || filtered.isEmpty)
-                .accessibilityLabel(checkingAll ? "Остановить проверку задержки" : "Проверить задержку серверов")
-                .accessibilityIdentifier("servers-probe")
-              Menu {
-                Button(byLatency ? "Порядок из подписки" : "Сортировать по задержке") { byLatency.toggle() }
-                Button(model.sources.allSatisfy { collapsed.contains($0.id) } ? "Развернуть все подписки" : "Свернуть все подписки") {
-                  let ids = Set(model.sources.map(\.id))
-                  collapsed = ids.isSubset(of: collapsed) ? [] : ids
-                }.accessibilityIdentifier("subscriptions-collapse-all")
-              } label: {
-                SvoiGlyph("ellipsis", size: 18).frame(width: 44, height: 44).contentShape(Rectangle())
-              }.accessibilityLabel("Сортировка и подписки")
+    Button { checkingAll ? cancelBatch() : startBatch() } label: {
+      SvoiLabel(checkingAll ? "Стоп" : "Пинг", systemImage: checkingAll ? "stop.circle" : "waveform.path.ecg")
+        .font(.footnote.weight(.medium)).frame(minHeight: 44)
+    }.disabled(vpn.busy || vpn.active || model.preparingVPN || filtered.isEmpty)
+      .accessibilityLabel(checkingAll ? "Остановить проверку задержки" : "Проверить задержку серверов")
+      .accessibilityIdentifier("servers-probe")
+    Menu {
+      Button(byLatency ? "Порядок из подписки" : "Сортировать по задержке") { byLatency.toggle() }
+      Button(model.sources.allSatisfy { collapsed.contains($0.id) } ? "Развернуть все подписки" : "Свернуть все подписки") {
+        let ids = Set(model.sources.map(\.id))
+        collapsed = ids.isSubset(of: collapsed) ? [] : ids
+      }.accessibilityIdentifier("subscriptions-collapse-all")
+    } label: {
+      SvoiGlyph("ellipsis", size: 18).frame(width: 44, height: 44).contentShape(Rectangle())
+    }.accessibilityLabel("Сортировка и подписки")
   }
 
   private var probeBar: some View {
@@ -166,10 +170,13 @@ struct ServerList: View {
       .overlay(alignment: .top) { Rectangle().fill(colors.line).frame(height: 1) }
   }
 
-  private func row(_ server: SvoiServer) -> some View {
+  private func row(_ server: SvoiServer, grouped: Bool = false, last: Bool = true) -> some View {
     let selected = server.id == model.selectedID
+    let active = vpn.connected && server.id == vpn.serverID
+    let tint = active && mintConnection ? SvoiPalette.mint : accent
     return HStack(spacing: 0) {
       Button {
+        searching = false
         model.selectedID = server.id
         onSelect()
       } label: {
@@ -177,16 +184,19 @@ struct ServerList: View {
           ServerFlag(name: server.name, size: 36)
           VStack(alignment: .leading, spacing: 4) {
             Text(displayServerName(server.name)).font(.subheadline.weight(.semibold))
-              .foregroundStyle(SvoiPalette.text).multilineTextAlignment(.leading)
+              .foregroundStyle(active || selected ? tint : SvoiPalette.text).multilineTextAlignment(.leading)
               .lineLimit(sizeCategory.isAccessibilityCategory ? nil : 2)
-            Text(([server.kind, server.detail].filter { !$0.isEmpty }).joined(separator: " · "))
+            Text(server.routeLabel)
               .font(.caption).foregroundStyle(SvoiPalette.muted)
               .multilineTextAlignment(.leading).lineLimit(sizeCategory.isAccessibilityCategory ? nil : 2)
           }.frame(maxWidth: .infinity, alignment: .leading)
-          if selected { SvoiGlyph("checkmark.circle.fill", size: 18).foregroundStyle(accent) }
-        }.padding(.leading, 12).padding(.vertical, 12).frame(minHeight: 66).contentShape(Rectangle())
+          if active || selected {
+            SvoiGlyph(active ? "power" : "checkmark.circle.fill", size: 17).foregroundStyle(tint)
+              .dynamicTypeSize(...DynamicTypeSize.xLarge)
+          }
+        }.padding(.leading, 12).padding(.vertical, 8).frame(minHeight: 60).contentShape(Rectangle())
       }.buttonStyle(SvoiPressStyle()).accessibilityIdentifier("server-\(server.id)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : []).accessibilityValue(active ? "Подключён" : "")
       Button { Task { await model.probe(server) } } label: {
         Group {
           if model.checking.contains(server.id) { ProgressView().controlSize(.small) }
@@ -204,37 +214,48 @@ struct ServerList: View {
       } label: {
         SvoiGlyph("ellipsis", size: 18).frame(width: 44, height: 54).contentShape(Rectangle()).foregroundStyle(SvoiPalette.muted)
       }.accessibilityLabel("Действия: \(displayServerName(server.name))")
-    }.background(selected ? accent.opacity(0.09) : colors.surface, in: RoundedRectangle(cornerRadius: 14))
-      .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? accent.opacity(0.55) : .clear))
+    }.background(tint.opacity(active ? 0.16 : selected ? 0.11 : 0))
+      .background(colors.surface.opacity(active || selected ? 1 : 0.74))
+      .clipShape(SubscriptionCorners(top: !grouped, bottom: last))
   }
 
-  private func sourceHeader(_ source: SvoiSource) -> some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Group {
-        if sizeCategory.isAccessibilityCategory {
-          VStack(alignment: .leading, spacing: 4) { HStack { reorderHandle(source); sourceToggle(source) }; sourceActions(source) }
-        } else {
-          VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) { reorderHandle(source); sourceToggle(source) }
-            HStack { Spacer(minLength: 0); sourceActions(source) }
-          }
+  private func sourceHeader(_ source: SvoiSource, expanded: Bool) -> some View {
+    VStack(alignment: .leading, spacing: 6) {
+      if sizeCategory.isAccessibilityCategory {
+        HStack(spacing: 0) { reorderHandle(source); sourceToggle(source) }
+        sourceActions(source)
+      } else {
+        HStack(spacing: 0) {
+          reorderHandle(source)
+          sourceToggle(source).padding(.leading, model.sources.count > 1 ? 0 : 10)
+          sourceActions(source)
         }
       }
-      if !source.statusText.isEmpty { Text(source.statusText).font(.caption2).foregroundStyle(SvoiPalette.muted) }
-      if let download = source.metadata["download"] as? NSNumber {
-        let used = download.int64Value + ((source.metadata["upload"] as? NSNumber)?.int64Value ?? 0)
-        let total = (source.metadata["total"] as? NSNumber)?.int64Value ?? 0
-        Text(total > 0 ? "\(ByteCountFormatter.string(fromByteCount: used, countStyle: .binary)) из \(ByteCountFormatter.string(fromByteCount: total, countStyle: .binary))" : "Использовано \(ByteCountFormatter.string(fromByteCount: used, countStyle: .binary)) · без лимита")
-          .font(.caption).foregroundStyle(SvoiPalette.muted)
-        if total > 0 { ProgressView(value: min(1, max(0, Double(used) / Double(total)))).tint(accent) }
-      }
-      if let expire = source.metadata["expire"] as? NSNumber, expire.doubleValue > 0 {
-        Text("До \(Date(timeIntervalSince1970: expire.doubleValue).formatted(date: .numeric, time: .omitted))").font(.caption).foregroundStyle(SvoiPalette.muted)
-      }
-      if let message = source.metadata["announcement"] as? String, !message.isEmpty {
-        Text(message).font(.caption).foregroundStyle(SvoiPalette.muted).fixedSize(horizontal: false, vertical: true)
-      }
-    }.padding(12).background(colors.surface, in: RoundedRectangle(cornerRadius: 16))
+      VStack(alignment: .leading, spacing: 6) {
+        if let download = source.metadata["download"] as? NSNumber {
+          let used = download.int64Value + ((source.metadata["upload"] as? NSNumber)?.int64Value ?? 0)
+          let total = (source.metadata["total"] as? NSNumber)?.int64Value ?? 0
+          let label = ByteCountFormatter.string(fromByteCount: used, countStyle: .binary)
+          let limit = total > 0 ? ByteCountFormatter.string(fromByteCount: total, countStyle: .binary) : "∞"
+          ViewThatFits(in: .horizontal) {
+            HStack { Text("\(label) / \(limit)").fixedSize(); Spacer(minLength: 6); expiration(source).fixedSize() }
+            VStack(alignment: .leading) { Text("\(label) / \(limit)"); expiration(source) }
+          }
+          if total > 0 { ProgressView(value: min(1, max(0, Double(used) / Double(total)))).tint(accent) }
+        } else { expiration(source) }
+        if !source.statusText.isEmpty { Text(source.statusText).font(.caption2) }
+        if let message = source.metadata["announcement"] as? String, !message.isEmpty {
+          Text(message).fixedSize(horizontal: false, vertical: true)
+        }
+      }.font(.caption).foregroundStyle(SvoiPalette.muted).padding(.horizontal, 10)
+    }.padding(.horizontal, 6).padding(.top, 4).padding(.bottom, 12)
+      .background(colors.surface, in: SubscriptionCorners(top: true, bottom: !expanded))
+  }
+
+  @ViewBuilder private func expiration(_ source: SvoiSource) -> some View {
+    if let expire = source.metadata["expire"] as? NSNumber, expire.doubleValue > 0 {
+      Text("До \(Date(timeIntervalSince1970: expire.doubleValue).formatted(date: .numeric, time: .omitted))")
+    }
   }
 
   private func sourceToggle(_ source: SvoiSource) -> some View {
@@ -242,10 +263,10 @@ struct ServerList: View {
       if collapsed.contains(source.id) { collapsed.remove(source.id) }
       else { collapsed.insert(source.id) }
     } label: {
-      HStack(spacing: 8) {
-        SvoiGlyph("chevron.down", size: 14).rotationEffect(.degrees(collapsed.contains(source.id) ? -90 : 0))
-        Text(source.name).font(.headline).multilineTextAlignment(.leading).foregroundStyle(SvoiPalette.text)
-        Text("\(source.count)").font(.caption).foregroundStyle(SvoiPalette.muted)
+      HStack(spacing: 6) {
+        SvoiGlyph("chevron.down", size: 12).rotationEffect(.degrees(collapsed.contains(source.id) ? -90 : 0))
+        Text(source.name).font(.headline).lineLimit(sizeCategory.isAccessibilityCategory ? nil : 2).multilineTextAlignment(.leading).foregroundStyle(SvoiPalette.text)
+        Text("\(source.count)").font(.caption.weight(.medium)).foregroundStyle(SvoiPalette.muted).padding(.horizontal, 6).padding(.vertical, 2).background(colors.inset, in: Capsule()).fixedSize()
         Spacer(minLength: 0)
       }.frame(minHeight: 44).contentShape(Rectangle())
     }.buttonStyle(SvoiPressStyle()).accessibilityIdentifier("subscription-toggle-\(source.id)")
@@ -253,11 +274,12 @@ struct ServerList: View {
       .accessibilityValue(collapsed.contains(source.id) ? "Свёрнута" : "Развёрнута")
   }
 
-  private func reorderHandle(_ source: SvoiSource) -> some View {
-    SvoiGlyph("arrow.up.arrow.down", size: 18).foregroundStyle(SvoiPalette.muted)
+  @ViewBuilder private func reorderHandle(_ source: SvoiSource) -> some View {
+    if model.sources.count > 1 { SvoiGlyph("arrow.up.arrow.down", size: 15).foregroundStyle(SvoiPalette.muted)
       .frame(width: 44, height: 44).contentShape(Rectangle())
       .onDrag { draggingSource = source.id; return NSItemProvider(object: source.id as NSString) }
       .accessibilityLabel("Перетащить подписку \(source.name)")
+    }
   }
 
   private func sourceActions(_ source: SvoiSource) -> some View {
@@ -266,8 +288,8 @@ struct ServerList: View {
         if checkingAll && batchSourceID == source.id { cancelBatch() }
         else { startBatch(sourceID: source.id) }
       } label: {
-        SvoiLabel(checkingAll && batchSourceID == source.id ? "Стоп" : "Пинг", systemImage: checkingAll && batchSourceID == source.id ? "stop.circle" : "waveform.path.ecg")
-          .font(.footnote).frame(minHeight: 44).padding(.horizontal, 8)
+        SvoiGlyph(checkingAll && batchSourceID == source.id ? "stop.circle" : "waveform.path.ecg", size: 18)
+          .frame(width: 44, height: 44).contentShape(Rectangle())
       }.disabled(vpn.busy || vpn.active || model.preparingVPN || (checkingAll && batchSourceID != source.id) || !model.servers.contains(where: { $0.subscriptionID == source.id }))
         .accessibilityLabel("Проверить задержку подписки \(source.name)")
         .accessibilityIdentifier("subscription-probe-\(source.id)")
@@ -358,5 +380,18 @@ private struct SubscriptionOrderDrop: DropDelegate {
     }
     dragging = nil
     return true
+  }
+}
+
+private struct SubscriptionCorners: Shape {
+  let top: Bool
+  let bottom: Bool
+
+  func path(in rect: CGRect) -> Path {
+    var corners: UIRectCorner = []
+    if top { corners.formUnion([.topLeft, .topRight]) }
+    if bottom { corners.formUnion([.bottomLeft, .bottomRight]) }
+    return Path(UIBezierPath(roundedRect: rect, byRoundingCorners: corners,
+                             cornerRadii: CGSize(width: 22, height: 22)).cgPath)
   }
 }

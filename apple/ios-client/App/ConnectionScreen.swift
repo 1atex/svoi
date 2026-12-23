@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import NetworkExtension
 
 struct ConnectionScreen: View {
   @Environment(\.svoiColors) private var colors
@@ -9,12 +10,21 @@ struct ConnectionScreen: View {
   @ObservedObject var model: SvoiModel
   @ObservedObject var vpn: VPNController
   let add: (Bool) -> Void
+  @Environment(\.verticalSizeClass) private var verticalSize
+  @AppStorage("mintConnection") private var mintConnection = true
   @State private var details = false
   @State private var focusServers = false
   @State private var focusConnection = false
   private var switching: Bool { vpn.connected && model.selected != nil && vpn.serverID != model.selectedID }
   private var busy: Bool { model.preparingVPN || vpn.busy }
-  private var title: String { model.preparingVPN ? "Готовим подключение…" : vpn.title }
+  private var online: Bool { vpn.connected && !switching && !busy }
+  private var tint: Color { online && mintConnection ? SvoiPalette.mint : accent }
+  private var compact: Bool { verticalSize == .compact }
+  private var transitionTitle: String {
+    if model.preparingVPN { return "Подготовка…" }
+    if vpn.status == .disconnecting { return "Отключение…" }
+    return "Подключение…"
+  }
 
   var body: some View {
     ScrollViewReader { proxy in
@@ -32,14 +42,20 @@ struct ConnectionScreen: View {
     }
     .background(colors.canvas).toolbar(.hidden, for: .navigationBar)
     .safeAreaInset(edge: .top, spacing: 0) {
-      HStack(spacing: 9) {
+      HStack(spacing: 8) {
         SvoiBrandMark(size: 32)
-        (Text("svoi").foregroundColor(SvoiPalette.text) + Text("·").foregroundColor(accent))
-          .font(.system(size: 25, weight: .bold, design: .rounded)).accessibilityLabel("SVOI")
+        Text("SVOI").font(.system(size: 20, weight: .bold, design: .rounded)).tracking(0.7)
+          .foregroundStyle(SvoiPalette.text)
         Spacer()
+        if !model.servers.isEmpty || vpn.active {
+          SvoiIconButton(symbol: "info.circle", label: "О соединении") { details = true }
+            .accessibilityIdentifier("connection-details")
+        }
         SvoiIconButton(symbol: "plus", label: "Добавить подписку") { add(false) }
+          .environment(\.svoiAccent, colors.canvas)
+          .background(accent, in: Circle().inset(by: 3))
           .accessibilityIdentifier("add-subscription").disabled(model.working)
-      }.padding(.horizontal, 20).padding(.vertical, 4).background(colors.canvas)
+      }.padding(.horizontal, 18).padding(.vertical, 4).background(colors.canvas)
     }
     .sheet(isPresented: $details) {
       NavigationStack {
@@ -60,120 +76,139 @@ struct ConnectionScreen: View {
   }
 
   private var connection: some View {
-    VStack(spacing: 12) {
-      HStack(alignment: .center, spacing: 20) {
-        if busy && !sizeCategory.isAccessibilityCategory {
-          VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.title3.weight(.semibold)).foregroundStyle(SvoiPalette.text)
-              .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("vpn-status")
-            Text(switching ? "Выбран новый сервер" : busy ? "Нажмите, чтобы отменить" : vpn.connected ? "Все приложения · VPN" : "Нажмите, чтобы подключиться")
-              .font(.footnote).foregroundStyle(SvoiPalette.muted).fixedSize(horizontal: false, vertical: true)
-          }.frame(maxWidth: .infinity, alignment: .leading)
+    VStack(spacing: 8) {
+      Group {
+        if compact && !sizeCategory.isAccessibilityCategory {
+          HStack(spacing: 16) { power; selectedServer }
+        } else {
+          VStack(spacing: 12) { power; selectedServer }
         }
-        power
-      }.frame(maxWidth: .infinity)
-      if busy && sizeCategory.isAccessibilityCategory {
-        Text(title).font(.title2.bold()).foregroundStyle(SvoiPalette.text)
-          .multilineTextAlignment(.center).accessibilityIdentifier("vpn-status")
       }
-      Button { focusServers.toggle() } label: {
-        Group {
-          if sizeCategory.isAccessibilityCategory {
-            VStack(alignment: .leading, spacing: 10) {
-              HStack {
-                ServerFlag(name: model.selected?.name ?? "", size: 40)
-                Text(model.selected?.kind ?? "VPN").font(.caption).foregroundStyle(SvoiPalette.muted)
-                  .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                Spacer(minLength: 4)
-                SvoiGlyph("chevron.down", size: 14).foregroundStyle(SvoiPalette.muted)
-                  .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-              }
-              Text(displayServerName(model.selected?.name ?? "Текущее соединение"))
-                .font(.headline).foregroundStyle(SvoiPalette.text).fixedSize(horizontal: false, vertical: true)
-            }
-          } else {
-            HStack(spacing: 12) {
-              ServerFlag(name: model.selected?.name ?? "", size: 40)
-              VStack(alignment: .leading, spacing: 4) {
-                Text(displayServerName(model.selected?.name ?? "Текущее соединение"))
-                  .font(.headline).foregroundStyle(SvoiPalette.text).lineLimit(2)
-                Text("\(model.selected?.kind ?? "VPN") · \(switching ? "Нажмите «Переключить»" : "Выбранный сервер")")
-                  .font(.caption).foregroundStyle(switching ? accent : SvoiPalette.muted)
-              }.frame(maxWidth: .infinity, alignment: .leading)
-              SvoiGlyph("chevron.down", size: 14).foregroundStyle(SvoiPalette.muted)
-            }
-          }
-        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
-          .background(vpn.connected && !switching ? accent.opacity(0.11) : colors.surface, in: RoundedRectangle(cornerRadius: 16))
-          .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: vpn.connected)
-      }.buttonStyle(SvoiPressStyle()).accessibilityIdentifier("selected-server")
-      if sizeCategory.isAccessibilityCategory {
-        VStack(alignment: .leading, spacing: 8) { coverage; connectionDetails }
+      .padding(10).padding(.top, compact ? 0 : 6)
+      .background {
+        ZStack {
+          colors.surface
+          tint.opacity(online ? 0.13 : 0.06)
+          RadialGradient(colors: [tint.opacity(0.14), .clear], center: compact ? .leading : .top,
+                         startRadius: 0, endRadius: 240)
+        }.clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+      }
+      .animation(reduceMotion ? nil : .easeInOut(duration: 0.32), value: online)
+      if switching && !busy {
+        Button {
+          Task { do { try await vpn.disconnect() } catch { model.error = error.localizedDescription } }
+        } label: {
+          let current = model.servers.first { $0.id == vpn.serverID }
+          Text(current.map { "Отключить VPN · " + displayServerName($0.name) } ?? "Отключить текущий VPN")
+            .font(.footnote.weight(.medium)).frame(minHeight: 44)
+        }
+      }
+      if !vpn.error.isEmpty && vpn.error != model.error { SvoiNotice(text: vpn.error, symbol: "exclamationmark.circle") }
+    }.padding(.top, 4).padding(.bottom, 6)
+  }
+
+  private var selectedServer: some View {
+    let server = model.selected
+    let name = displayServerName(server?.name ?? "Текущее соединение")
+    let subtitle = server?.routeLabel ?? "VPN"
+    return Button { focusServers.toggle() } label: {
+      HStack(spacing: 10) {
+        if !sizeCategory.isAccessibilityCategory { ServerFlag(name: server?.name ?? "", size: 38) }
+        VStack(alignment: .leading, spacing: 4) {
+          Text(name).font(.headline).foregroundStyle(SvoiPalette.text)
+          Text(subtitle).font(.caption).foregroundStyle(SvoiPalette.muted)
+        }.multilineTextAlignment(.leading).lineLimit(sizeCategory.isAccessibilityCategory ? nil : 2)
           .frame(maxWidth: .infinity, alignment: .leading)
-      } else {
-        HStack { coverage; Spacer(minLength: 8); connectionDetails }
-      }
-      if !vpn.error.isEmpty { SvoiNotice(text: vpn.error, symbol: "exclamationmark.circle") }
-    }.padding(.top, 4).padding(.bottom, 8)
-  }
-
-  @ViewBuilder private var coverage: some View {
-    if switching {
-      Button("Отключить текущий VPN") {
-        Task { do { try await vpn.disconnect() } catch { model.error = error.localizedDescription } }
-      }.font(.footnote).frame(minHeight: 44).disabled(busy)
-    } else {
-      SvoiLabel("Все приложения", systemImage: "shield.lefthalf.filled")
-        .font(.caption).foregroundStyle(SvoiPalette.muted)
-    }
-  }
-
-  private var connectionDetails: some View {
-    Button { details = true } label: {
-      SvoiLabel("Подробнее", systemImage: "info.circle").font(.footnote.weight(.medium)).frame(minHeight: 44)
-    }.accessibilityIdentifier("connection-details")
+        if let result = model.latencies[model.selectedID], result.contains("мс"), !sizeCategory.isAccessibilityCategory {
+          Text(result).font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(tint)
+            .padding(.horizontal, 9).padding(.vertical, 6).background(tint.opacity(0.11), in: Capsule())
+            .fixedSize()
+        }
+        SvoiGlyph("chevron.down", size: 14).foregroundStyle(SvoiPalette.muted)
+          .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+      }.padding(.horizontal, 14).padding(.vertical, 12).frame(minHeight: 64)
+        .background(colors.canvas.opacity(0.56), in: RoundedRectangle(cornerRadius: 23, style: .continuous))
+        .contentShape(Rectangle())
+    }.buttonStyle(SvoiPressStyle()).accessibilityIdentifier("selected-server")
+      .accessibilityLabel("\(name), \(subtitle)")
   }
 
   private var power: some View {
-    Button {
+    let diameter: CGFloat = compact ? 122 : 172
+    return Button {
       UIImpactFeedbackGenerator(style: .light).impactOccurred()
       Task { await model.toggleVPN() }
     } label: {
       ZStack {
-        Circle().stroke(accent.opacity(vpn.connected ? 0.5 : 0.16), lineWidth: 1)
-        Circle().fill(vpn.connected ? accent : accent.opacity(0.12)).padding(10)
-        Circle().stroke(accent.opacity(0.8), lineWidth: 1).padding(10)
-        VStack(spacing: 8) {
-          if busy { ProgressView().tint(vpn.connected ? colors.canvas : accent) }
-          else { SvoiGlyph(switching ? "arrow.triangle.2.circlepath" : "power", size: 31) }
-          if busy || switching {
-            Text(busy ? "Отменить" : "Переключить").font(.caption.weight(.semibold))
-              .dynamicTypeSize(...DynamicTypeSize.xxxLarge).lineLimit(1).minimumScaleFactor(0.75)
-          } else if vpn.connected {
-            VStack(spacing: 2) {
-              Text("Подключён").font(.caption2.weight(.medium))
-              if let date = vpn.connectedSince { Text(date, style: .timer).font(.footnote.bold().monospacedDigit()).multilineTextAlignment(.center) }
-            }.lineLimit(1).minimumScaleFactor(0.7)
+        ConnectionDial(color: tint, online: online, busy: busy)
+        VStack(spacing: compact ? 3 : 6) {
+          if busy {
+            ProgressView().tint(tint)
+            Text(compact ? "Отмена" : transitionTitle).font(.caption2.weight(.medium))
+            if !compact { Text("Отменить").font(.caption.weight(.semibold)) }
+          } else {
+            SvoiGlyph(switching ? "arrow.triangle.2.circlepath" : "power", size: online || switching ? (compact ? 20 : 25) : (compact ? 30 : 40))
+            if switching {
+              Text("Переключить").font(.caption.weight(.semibold))
+            } else if online {
+              if !compact { Text(vpn.status == .reasserting ? "Восстановление" : "Подключён")
+                .font(.caption.weight(.medium)).foregroundStyle(SvoiPalette.text) }
+              if let date = vpn.connectedSince {
+                Text(date, style: .timer).font(.system(compact ? .caption : .headline, design: .rounded).bold().monospacedDigit())
+                  .multilineTextAlignment(.center)
+              }
+            }
           }
-        }.foregroundStyle(vpn.connected ? colors.canvas : accent).frame(width: 106)
-      }.animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: vpn.connected)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge).frame(width: 140, height: 140).contentShape(Circle())
+        }.foregroundStyle(tint).frame(width: diameter * 0.68).lineLimit(1).minimumScaleFactor(0.65)
+      }.frame(width: diameter, height: diameter).contentShape(Circle())
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.83), value: online)
     }.buttonStyle(SvoiPressStyle()).accessibilityIdentifier("vpn-toggle")
       .accessibilityLabel(busy ? "Отменить подключение" : switching ? "Переключить VPN на выбранный сервер" : vpn.active ? "Отключить VPN" : "Подключить VPN")
+      .accessibilityValue(busy ? transitionTitle : vpn.title)
       .disabled(model.selected == nil && !vpn.active)
   }
 
   private var welcome: some View {
-    SvoiCard {
-      VStack(alignment: .leading, spacing: 20) {
-        Text("Ваша сеть.\nВ одном месте.").font(.system(.largeTitle, design: .rounded).weight(.bold)).foregroundStyle(SvoiPalette.text)
-        Text("Вставьте ссылку на подписку или перенесите профиль с другого устройства.")
-          .font(.body).foregroundStyle(SvoiPalette.muted).fixedSize(horizontal: false, vertical: true)
-        Button { add(false) } label: { SvoiLabel("Добавить подписку", systemImage: "plus") }
-          .buttonStyle(SvoiPrimaryButton()).accessibilityIdentifier("welcome-import")
-        Button { add(true) } label: { SvoiLabel("Вставить код SVOI", systemImage: "doc.on.clipboard") }
-          .font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 48)
+    VStack(alignment: .leading, spacing: 18) {
+      SvoiGlyph("square.stack.3d.up", size: 30).foregroundStyle(accent)
+        .frame(width: 62, height: 62).background(accent.opacity(0.13), in: Circle())
+      Text("Первая подписка").font(.system(.title, design: .rounded).bold())
+      Text("Добавьте ссылку от провайдера или выберите файл с настройками VPN.")
+        .foregroundStyle(SvoiPalette.muted).fixedSize(horizontal: false, vertical: true)
+      Button { add(false) } label: { SvoiLabel("Добавить подписку", systemImage: "plus") }
+        .buttonStyle(SvoiPrimaryButton()).accessibilityIdentifier("welcome-import")
+      Button { add(true) } label: { SvoiLabel("Вставить код SVOI", systemImage: "doc.on.clipboard") }
+        .font(.subheadline.weight(.medium)).frame(maxWidth: .infinity, minHeight: 44)
+    }.padding(22).background(colors.surface, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+      .padding(.vertical, 12)
+  }
+}
+
+struct ConnectionDial: View {
+  let color: Color
+  let online: Bool
+  let busy: Bool
+  @Environment(\.svoiColors) private var colors
+
+  var body: some View {
+    ZStack {
+      Canvas { context, size in
+        let radius = min(size.width, size.height) / 2
+        context.translateBy(x: size.width / 2, y: size.height / 2)
+        for i in 0..<60 {
+          let major = i.isMultiple(of: 5)
+          var tick = Path()
+          tick.move(to: CGPoint(x: 0, y: -radius))
+          tick.addLine(to: CGPoint(x: 0, y: -radius * (major ? 0.91 : 0.956)))
+          context.stroke(tick, with: .color(color.opacity(major ? 0.74 : 0.28)), lineWidth: major ? 1.7 : 1)
+          context.rotate(by: .degrees(6))
+        }
       }
-    }.padding(.vertical, 20)
+      Circle().fill(colors.canvas.opacity(0.68))
+        .overlay(Circle().fill(LinearGradient(colors: [color.opacity(0.12), .clear], startPoint: .top, endPoint: .bottom)))
+        .overlay(Circle().strokeBorder(color.opacity(busy ? 0.36 : 0.94), lineWidth: online ? 3 : 1.7))
+        .padding(online ? 10 : 13)
+    }.accessibilityHidden(true)
   }
 }
