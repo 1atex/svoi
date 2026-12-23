@@ -43,8 +43,11 @@ concurrency:
 jobs:
   visual:
     if: inputs.visual_smoke == true || (github.event_name == 'push' && github.ref_name == 'ios-home-ux')
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      SVOI_TEST_RUNTIME: iOS 18.5
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen
@@ -54,6 +57,7 @@ jobs:
       - name: Capture the iPhone interface
         run: python3 scripts/check-ios-interface.py pro --snapshots
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: iOS-review
           path: .tools/ios-ui/review/*.png

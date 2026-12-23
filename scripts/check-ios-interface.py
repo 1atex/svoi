@@ -40,6 +40,7 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
     print(f'Checking {name}: {device["name"]} on {runtime}', flush=True)
     try:
         if '--snapshots' in sys.argv:
+            subprocess.run(['xcrun', 'simctl', 'boot', udid], check=True)
             with (output / f'{name}.log').open('w') as log:
                 build = subprocess.run(['xcodebuild', '-project', 'apple/ios-client/SVOI.xcodeproj', '-scheme', 'SVOIInterfacePreview',
                     '-configuration', 'Debug', '-sdk', 'iphonesimulator', '-destination', f'platform=iOS Simulator,id={udid}',
@@ -49,14 +50,15 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
                 print((output / f'{name}.log').read_text()[-20000:])
                 raise SystemExit(build.returncode)
             app = root / '.tools/ios-ui-build/Build/Products/Debug-iphonesimulator/SVOIInterfacePreview.app'
-            boot_device(udid)
+            subprocess.run(['xcrun', 'simctl', 'bootstatus', udid, '-b'], check=True, stdout=subprocess.DEVNULL, timeout=480)
+            subprocess.run(['xcrun', 'simctl', 'status_bar', udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100'], check=True)
             subprocess.run(['xcrun', 'simctl', 'install', udid, str(app)], check=True, timeout=60)
             for state, arguments in [
                 ('connection', []), ('connected', ['--connected']), ('first-run', ['--empty']),
                 ('tools', ['--tools']), ('settings', ['--settings']), ('large-type', ['--large-type'])
             ]:
-                subprocess.run(['xcrun', 'simctl', 'launch', '--terminate-running-process', udid, 'dev.svoi.interfacepreview', *arguments], check=True, timeout=60)
-                time.sleep(5)
+                subprocess.run(['xcrun', 'simctl', 'launch', '--terminate-running-process', udid, 'dev.svoi.interfacepreview', *arguments], check=True, timeout=180)
+                time.sleep(10 if not arguments else 6)
                 subprocess.run(['xcrun', 'simctl', 'io', udid, 'screenshot', str(output / f'{name}-{state}.png')], check=True, timeout=30)
                 small = output / 'review'
                 small.mkdir(exist_ok=True)
@@ -103,6 +105,7 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
             subprocess.run(['xcrun', 'simctl', 'shutdown', udid], check=False, timeout=90)
         except subprocess.TimeoutExpired:
             print('Simulator shutdown timed out', flush=True)
-print('PASS: subscription collapse, cancellation and removal' if subscription_only else
+print('PASS: simulator screenshots' if '--snapshots' in sys.argv else
+      'PASS: subscription collapse, cancellation and removal' if subscription_only else
       'PASS: connection, switching servers, IP details, Dynamic Type and landscape' if connection_only else
       'PASS: native iPhone UI, connection controls, import, profiles, themes, Dynamic Type, landscape')
