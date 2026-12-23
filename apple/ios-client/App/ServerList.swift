@@ -382,15 +382,18 @@ struct ServerList: View {
   }
 
   private func restoreCollapsed() {
-    collapsed = Set(UserDefaults.standard.stringArray(forKey: "collapsedSubscriptions:\(model.profileID)") ?? [])
+    let saved = Set(UserDefaults.standard.stringArray(forKey: "collapsedSubscriptions:\(model.profileID)") ?? [])
+    if saved != collapsed { collapsed = saved }
   }
 
   private func cancelBatch() {
-    batchGeneration = UUID()
-    batch?.cancel()
-    batch = nil
-    checkingAll = false
-    batchSourceID = nil
+    if let current = batch {
+      batchGeneration = UUID()
+      current.cancel()
+      batch = nil
+      checkingAll = false
+      batchSourceID = nil
+    }
     model.cancelProbes()
   }
 }

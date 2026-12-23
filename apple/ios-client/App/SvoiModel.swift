@@ -427,9 +427,10 @@ final class SvoiModel: ObservableObject {
   }
 
   func cancelProbes() {
+    guard !probeIDs.isEmpty || !checking.isEmpty else { return }
     for id in probeIDs.values { SvoiCoreCancelProbe(id) }
     probeIDs.removeAll()
-    checking.removeAll()
+    if !checking.isEmpty { checking.removeAll() }
   }
 
   func suspendForegroundWork() {
