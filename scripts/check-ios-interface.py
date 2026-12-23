@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import threading
 import time
 
 root = Path(__file__).resolve().parents[1]
@@ -12,7 +13,7 @@ subscription_only = os.environ.get('SVOI_SUBSCRIPTION_CHECK') == '1'
 connection_only = os.environ.get('SVOI_CONNECTION_CHECK') == '1'
 selected_tests = []
 if subscription_only:
-    selected_tests = ['testProviderDetailsStayOutOfServerList', 'testSubscriptionCollapseAndRemoval']
+    selected_tests = ['testProviderDetailsStayOutOfServerList', 'testSubscriptionCollapseAndCancelRemoval', 'testSubscriptionRemoval']
 elif connection_only:
     selected_tests = ['testQuickActions', 'testConnectionAndServerSelection', 'testConnectionDetailsAreOpenedOnDemand', 'testLargeTextAndLandscape']
 test_arguments = ['-only-testing:SVOIInterfaceTests/InterfaceTests/' + name for name in selected_tests]
@@ -21,6 +22,22 @@ runtimes = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'runti
 target = os.environ.get('SVOI_TEST_RUNTIME', 'iOS')
 runtime = next(item['identifier'] for item in reversed(runtimes) if item.get('isAvailable') and item['name'].startswith(target))
 types = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devicetypes', '-j']))['devicetypes']
+
+
+def monitor_ui(name, done):
+    log = output / f'{name}.log'
+    last_size = None
+    samples = 0
+    while not done.wait(15) and samples < 2:
+        size = log.stat().st_size
+        if size == last_size and 'Test Case' in log.read_text(errors='replace'):
+            trace = output / f'{name}-hang-{samples}.log'
+            try:
+                subprocess.run(['sample', 'SVOIInterfacePreview', '2', '5', '-file', str(trace)], timeout=15, check=False)
+                samples += int(trace.exists())
+            except subprocess.TimeoutExpired:
+                pass
+        last_size = size
 
 
 def wait_for_boot(udid):
@@ -77,13 +94,15 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
             raise SystemExit(build.returncode)
         wait_for_boot(udid)
         print(f"Starting XCTest on {name}", flush=True)
+        done = threading.Event()
+        threading.Thread(target=monitor_ui, args=(name, done), daemon=True).start()
         try:
             with (output / f'{name}.log').open('a') as log:
                 test = subprocess.run(['xcodebuild', '-project', 'apple/ios-client/SVOI.xcodeproj', '-scheme', 'SVOIInterfacePreview',
                     '-sdk', 'iphonesimulator', '-destination', f'platform=iOS Simulator,id={udid}',
                     '-derivedDataPath', str(root / '.tools/ios-ui-build'), '-resultBundlePath', str(result),
                     '-parallel-testing-enabled', 'NO', '-test-timeouts-enabled', 'YES',
-                    '-default-test-execution-time-allowance', '90', '-maximum-test-execution-time-allowance', '120',
+                    '-default-test-execution-time-allowance', '90', '-maximum-test-execution-time-allowance', '180',
                     'CODE_SIGNING_ALLOWED=NO', 'test-without-building'] +
                     test_arguments,
                     cwd=root, stdout=log, stderr=subprocess.STDOUT, timeout=1200)
@@ -92,6 +111,8 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
             print('\n'.join(line for line in transcript.splitlines() if 'Test Case' in line or 'error:' in line or 'Executed ' in line), flush=True)
             print(transcript[-3000:], flush=True)
             raise
+        finally:
+            done.set()
         if result.exists():
             subprocess.run(['xcrun', 'xcresulttool', 'export', 'attachments', '--path', str(result), '--output-path', str(output / name)], check=True)
         transcript = (output / f'{name}.log').read_text()

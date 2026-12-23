@@ -8,21 +8,23 @@ struct SettingsScreen: View {
   let onImport: () -> Void
   @Environment(\.svoiAccent) private var accent
 
+  private enum Route: Hashable { case profile, appearance, about }
+
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         VStack(spacing: 0) {
-          NavigationLink {
-            ProfileScreen(model: model, vpn: vpn, onImport: onImport).navigationTitle("Общий профиль")
-          } label: {
+          NavigationLink(value: Route.profile) {
             destination("Общий профиль", detail: model.group["name"] as? String ?? "Перенос между устройствами", icon: "person.2")
-          }.accessibilityIdentifier("settings-profile")
+          }.accessibilityLabel("Общий профиль").accessibilityIdentifier("settings-profile")
           Divider().overlay(colors.line)
-          NavigationLink {
-            AppearanceSettings()
-          } label: {
+          NavigationLink(value: Route.appearance) {
             destination("Оформление", detail: "Тема, цвет VPN и иконки", icon: "paintpalette")
-          }.accessibilityIdentifier("settings-appearance")
+          }.accessibilityLabel("Оформление").accessibilityIdentifier("settings-appearance")
+          Divider().overlay(colors.line)
+          NavigationLink(value: Route.about) {
+            destination("О приложении", detail: "Версия, обновления и ссылки", icon: "info.circle")
+          }.accessibilityLabel("О приложении").accessibilityIdentifier("settings-about")
         }.padding(.horizontal, 16)
           .background(colors.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         SvoiSectionTitle(title: "Подписки")
@@ -42,28 +44,18 @@ struct SettingsScreen: View {
           }
         }
         if !model.error.isEmpty { SvoiNotice(text: model.error) }
-        SvoiSectionTitle(title: "О приложении")
-        SvoiCard {
-          VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 14) {
-              SvoiBrandMark(size: 48)
-              VStack(alignment: .leading, spacing: 5) {
-                Text("SVOI для iPhone").font(.headline)
-                Text("Версия \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0") · сборка \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—")")
-                  .font(.caption).foregroundStyle(SvoiPalette.muted)
-              }
-            }
-            IOSUpdateCheck()
-            Text("Удерживайте значок SVOI для управления VPN. Чтобы добавить виджет, выберите «Команды» и назначьте действие SVOI. При запуске откроется приложение.")
-              .font(.footnote).foregroundStyle(SvoiPalette.muted)
-            Divider().overlay(colors.line)
-            Button { openTelegram(model) } label: { SvoiLabel("Новости и обсуждения", systemImage: "paperplane") }.frame(minHeight: 44)
-            Link(destination: URL(string: "https://svoi.space/")!) { SvoiLabel("Сайт SVOI", systemImage: "globe") }.frame(minHeight: 44)
-            Link(destination: URL(string: "https://github.com/1atex/svoi")!) { SvoiLabel("Исходный код", systemImage: "chevron.left.forwardslash.chevron.right") }.frame(minHeight: 44)
-          }
-        }
       }.padding(20).frame(maxWidth: 560).frame(maxWidth: .infinity)
     }.background(colors.canvas)
+      .navigationDestination(for: Route.self) { route in
+        switch route {
+        case .profile:
+          ProfileScreen(model: model, vpn: vpn, onImport: onImport).navigationTitle("Общий профиль")
+        case .appearance:
+          AppearanceSettings()
+        case .about:
+          AboutScreen(model: model)
+        }
+      }
   }
 
   private func destination(_ title: String, detail: String, icon: String) -> some View {
@@ -77,6 +69,36 @@ struct SettingsScreen: View {
       Spacer(minLength: 0)
       SvoiGlyph("chevron.right", size: 12).foregroundStyle(SvoiPalette.muted)
     }.padding(.vertical, 15).frame(minHeight: 64).contentShape(Rectangle())
+  }
+}
+
+private struct AboutScreen: View {
+  @Environment(\.svoiColors) private var colors
+  @ObservedObject var model: SvoiModel
+
+  var body: some View {
+    ScrollView {
+      SvoiCard {
+        VStack(alignment: .leading, spacing: 12) {
+          HStack(spacing: 14) {
+            SvoiBrandMark(size: 48)
+            VStack(alignment: .leading, spacing: 5) {
+              Text("SVOI для iPhone").font(.headline)
+              Text("Версия \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0") · сборка \(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—")")
+                .font(.caption).foregroundStyle(SvoiPalette.muted)
+            }
+          }
+          IOSUpdateCheck()
+          Text("Удерживайте значок SVOI для управления VPN. Чтобы добавить виджет, выберите «Команды» и назначьте действие SVOI. При запуске откроется приложение.")
+            .font(.footnote).foregroundStyle(SvoiPalette.muted)
+          Divider().overlay(colors.line)
+          Button { openTelegram(model) } label: { SvoiLabel("Новости и обсуждения", systemImage: "paperplane") }.frame(minHeight: 44)
+          Link(destination: URL(string: "https://svoi.space/")!) { SvoiLabel("Сайт SVOI", systemImage: "globe") }.frame(minHeight: 44)
+          Link(destination: URL(string: "https://github.com/1atex/svoi")!) { SvoiLabel("Исходный код", systemImage: "chevron.left.forwardslash.chevron.right") }.frame(minHeight: 44)
+        }
+      }
+      .padding(20).frame(maxWidth: 560).frame(maxWidth: .infinity)
+    }.background(colors.canvas).navigationTitle("О приложении").navigationBarTitleDisplayMode(.inline)
   }
 }
 
@@ -247,7 +269,7 @@ private struct IOSUpdateCheck: View {
         Spacer()
         if checking { ProgressView() }
       }.frame(minHeight: 36)
-    }.disabled(checking)
+    }.disabled(checking).accessibilityIdentifier("check-update")
     if !message.isEmpty {
       Text(message).font(.footnote).foregroundStyle(SvoiPalette.muted)
       Link("Загрузки SVOI", destination: URL(string: "https://svoi.space/#download")!)

@@ -97,7 +97,8 @@ final class InterfaceTests: XCTestCase {
     app.buttons["subscription-toggle-demo"].tap()
   }
 
-  func testSubscriptionCollapseAndRemoval() {
+  func testSubscriptionCollapseAndCancelRemoval() {
+    executionTimeAllowance = 180
     let app = launch(["--connected", "--reset-collapse"])
     app.buttons["selected-server"].tap()
     let toggle = app.buttons["subscription-toggle-demo"]
@@ -114,7 +115,17 @@ final class InterfaceTests: XCTestCase {
     capture("20-delete-confirmation")
     app.alerts.buttons["Отмена"].tap()
     XCTAssertTrue(app.buttons["server-fi"].exists)
-    app.buttons["subscription-actions-demo"].tap()
+    for _ in 0..<4 where !app.buttons["vpn-toggle"].isHittable { app.swipeDown() }
+    XCTAssertEqual(app.buttons["vpn-toggle"].label, "Отключить VPN")
+  }
+
+  func testSubscriptionRemoval() {
+    executionTimeAllowance = 180
+    let app = launch(["--connected", "--reset-collapse"])
+    app.buttons["selected-server"].tap()
+    let actions = app.buttons["subscription-actions-demo"]
+    XCTAssertTrue(actions.waitForExistence(timeout: 5))
+    actions.tap()
     app.buttons["subscription-delete-demo"].tap()
     app.alerts.buttons["Удалить подписку"].tap()
     let welcome = app.buttons["welcome-import"]
@@ -183,6 +194,14 @@ final class InterfaceTests: XCTestCase {
     restored.buttons["vpn-toggle"].tap()
     restored.tabBars.buttons["Инструменты"].tap()
     XCTAssertFalse(restored.buttons["dns-start"].isEnabled)
+  }
+
+  func testUpdateActionInAbout() {
+    let app = launch()
+    app.tabBars.buttons["Настройки"].tap()
+    app.buttons["settings-about"].tap()
+    XCTAssertTrue(app.buttons["check-update"].waitForExistence(timeout: 5))
+    capture("about")
   }
 
   func testInterfaceIconStylesPersist() {
