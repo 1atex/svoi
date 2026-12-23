@@ -23,8 +23,7 @@ runtime = next(item['identifier'] for item in reversed(runtimes) if item.get('is
 types = json.loads(subprocess.check_output(['xcrun', 'simctl', 'list', 'devicetypes', '-j']))['devicetypes']
 
 
-def boot_device(udid):
-    subprocess.run(['xcrun', 'simctl', 'boot', udid], check=True)
+def wait_for_boot(udid):
     subprocess.run(['xcrun', 'simctl', 'bootstatus', udid, '-b'], check=True, stdout=subprocess.DEVNULL, timeout=600)
     subprocess.run(['xcrun', 'simctl', 'status_bar', udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100'], check=True)
 
@@ -39,8 +38,8 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
     result = output / f'{name}.xcresult'
     print(f'Checking {name}: {device["name"]} on {runtime}', flush=True)
     try:
+        subprocess.run(['xcrun', 'simctl', 'boot', udid], check=True)
         if '--snapshots' in sys.argv:
-            subprocess.run(['xcrun', 'simctl', 'boot', udid], check=True)
             with (output / f'{name}.log').open('w') as log:
                 build = subprocess.run(['xcodebuild', '-project', 'apple/ios-client/SVOI.xcodeproj', '-scheme', 'SVOIInterfacePreview',
                     '-configuration', 'Debug', '-sdk', 'iphonesimulator', '-destination', f'platform=iOS Simulator,id={udid}',
@@ -73,7 +72,8 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
         if build.returncode:
             print((output / f'{name}.log').read_text()[-20000:])
             raise SystemExit(build.returncode)
-        boot_device(udid)
+        wait_for_boot(udid)
+        print(f"Starting XCTest on {name}", flush=True)
         try:
             with (output / f'{name}.log').open('a') as log:
                 test = subprocess.run(['xcodebuild', '-project', 'apple/ios-client/SVOI.xcodeproj', '-scheme', 'SVOIInterfacePreview',
