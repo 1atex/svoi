@@ -56,8 +56,11 @@ for name, preferred in [('compact', ['iPhone 13 mini', 'iPhone SE (3rd generatio
                 ('connection', []), ('connected', ['--connected', '--many']), ('first-run', ['--empty']),
                 ('tools', ['--tools']), ('settings', ['--settings']), ('large-type', ['--large-type'])
             ]:
-                subprocess.run(['xcrun', 'simctl', 'launch', '--terminate-running-process', udid, 'dev.svoi.interfacepreview', *arguments], check=True, timeout=180)
+                launch = subprocess.check_output(['xcrun', 'simctl', 'launch', '--terminate-running-process', udid, 'dev.svoi.interfacepreview', *arguments], text=True, timeout=180)
                 time.sleep(10 if not arguments else 6)
+                if state == 'settings':
+                    pid = int(launch.rsplit(':', 1)[1])
+                    subprocess.run(['sample', str(pid), '2', '5', '-file', str(output / 'settings-sample.log')], check=False, timeout=45)
                 subprocess.run(['xcrun', 'simctl', 'io', udid, 'screenshot', str(output / f'{name}-{state}.png')], check=True, timeout=30)
                 small = output / 'review'
                 small.mkdir(exist_ok=True)

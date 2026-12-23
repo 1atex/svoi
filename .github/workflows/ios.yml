@@ -43,7 +43,7 @@ concurrency:
 jobs:
   visual:
     if: inputs.visual_smoke == true || (github.event_name == 'push' && github.ref_name == 'ios-home-ux')
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 20
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
