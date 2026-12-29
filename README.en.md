@@ -2,7 +2,9 @@
 
 <p align="center">
   <picture>
+    <source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme/mobile-en-still.svg">
     <source media="(max-width: 600px)" srcset="docs/assets/readme/mobile-en.svg">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/hero-en-still.svg">
     <img src="docs/assets/readme/hero-en.svg" width="97%" alt="SVOI — On your own terms.">
   </picture><br>
   <a href="https://svoi.space/en/?utm_source=github&utm_medium=readme&utm_campaign=cores_family#download"><picture><source media="(max-width: 600px)" srcset="docs/assets/readme/download-en-sm.svg"><img src="docs/assets/readme/download-en.svg" width="38%" alt="Download SVOI"></picture></a>
@@ -43,7 +45,10 @@
 
 A provider may return an Xray profile, sing-box JSON or Mihomo YAML for the same subscription URL. Those responses can have different server lists and routing rules. SVOI requests the variants during refresh and keeps them separate. You can change cores without pasting the link again.
 
-![One subscription link in SVOI with three possible Windows cores](docs/assets/readme/cores-en.svg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/cores-en-still.svg">
+  <img src="docs/assets/readme/cores-en.svg" alt="One subscription link in SVOI with three possible Windows cores" width="100%">
+</picture>
 
 1. Select **Добавить подписку** (Add subscription) and paste your link.
 2. Open **Параметры подключения** (Connection settings) → **Ядро подключения** (Core) and choose Xray, sing-box or Mihomo.

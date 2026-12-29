@@ -2,7 +2,9 @@
 
 <p align="center">
   <picture>
+    <source media="(max-width: 600px) and (prefers-reduced-motion: reduce)" srcset="docs/assets/readme/mobile-ru-still.svg">
     <source media="(max-width: 600px)" srcset="docs/assets/readme/mobile-ru.svg">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/hero-ru-still.svg">
     <img src="docs/assets/readme/hero-ru.svg" width="97%" alt="SVOI — На своих условиях.">
   </picture><br>
   <a href="https://svoi.space/#download"><picture><source media="(max-width: 600px)" srcset="docs/assets/readme/download-ru-sm.svg"><img src="docs/assets/readme/download-ru.svg" width="38%" alt="Скачать SVOI"></picture></a>
@@ -59,7 +61,10 @@
 
 В Windows можно переключаться между Xray, sing-box и Mihomo без повторного ввода ссылки. При обновлении SVOI запрашивает у провайдера варианты подписки для каждого ядра и хранит ответы отдельно.
 
-![Одна ссылка подписки в SVOI и три возможных варианта подключения в Windows](docs/assets/readme/cores-ru.svg)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/cores-ru-still.svg">
+  <img src="docs/assets/readme/cores-ru.svg" alt="Одна ссылка подписки в SVOI и три возможных варианта подключения в Windows" width="100%">
+</picture>
 
 Откройте **Параметры подключения → Ядро подключения** и выберите нужное ядро. Список серверов и правила маршрутизации могут отличаться. Если провайдер отдаёт только один формат, часть вариантов будет недоступна.
 
