@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="452" viewBox="0 0 1440 452" lang="ru">
+  <title>SVOI — На своих условиях.</title>
+  <defs>
+  <linearGradient id="gold" x1="0" y1="0" x2=".85" y2="1">
+    <stop stop-color="#ffe7ab"/><stop offset=".48" stop-color="#e7b96a"/><stop offset="1" stop-color="#bf843a"/>
+  </linearGradient>
+  <radialGradient id="sky">
+    <stop stop-color="#392915"/><stop offset=".55" stop-color="#221c16"/><stop offset="1" stop-color="#101013"/>
+  </radialGradient>
+  <linearGradient id="fade">
+    <stop stop-color="#101013"/><stop offset=".68" stop-color="#101013" stop-opacity=".94"/><stop offset="1" stop-color="#101013" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="ring" x2=".4" y2="1">
+    <stop stop-color="#ffe5aa"/><stop offset=".44" stop-color="#bc7f37"/><stop offset=".8" stop-color="#d7984a"/><stop offset="1" stop-color="#ffdf94"/>
+  </linearGradient>
+  <path id="loop" pathLength="1200" d="M0 -166 C28 -166 47 -153 67 -148 C107 -140 135 -115 143 -75 C148 -50 166 -34 166 0 C166 31 151 49 145 70 C136 107 109 137 70 145 C45 150 32 166 0 166 C-31 166 -49 151 -70 145 C-107 136 -137 109 -145 70 C-150 45 -166 32 -166 0 C-166 -31 -151 -49 -145 -70 C-136 -107 -109 -137 -70 -145 C-45 -150 -32 -166 0 -166 Z"/>
+ </defs>
+ <style>
+  @keyframes revolve { to { transform: rotate(360deg) } }
+  @keyframes drift { from { stroke-dashoffset: 0 } to { stroke-dashoffset: -1200 } }
+  @keyframes pulse { 0%,100% {opacity:.38} 50% {opacity:1} }
+  .spin { animation: revolve 42s linear infinite }
+  .trace { animation: drift 17s linear infinite }
+  .pulse { animation: pulse 5s ease-in-out infinite }
+  @media (prefers-reduced-motion: reduce) { .spin,.trace,.pulse { animation:none } }
+ </style>
+ <rect width="100%" height="100%" fill="#101013"/>
+ <ellipse cx="1096" cy="226" rx="580" ry="454" fill="url(#sky)"/>
+ <g transform="translate(1096 226) scale(1)">
+  <g fill="none" stroke="url(#ring)" stroke-width="1.25">
+   <use href="#loop" transform="rotate(-8.00) scale(1.0000 1.0000)" opacity="0.520"/>
+   <use href="#loop" transform="rotate(-4.65) scale(1.0809 1.0546)" opacity="0.507"/>
+   <use href="#loop" transform="rotate(-1.30) scale(1.1650 1.1105)" opacity="0.495"/>
+   <use href="#loop" transform="rotate(2.05) scale(1.2516 1.1677)" opacity="0.482"/>
+   <use href="#loop" transform="rotate(5.40) scale(1.3398 1.2261)" opacity="0.469"/>
+   <use href="#loop" transform="rotate(8.75) scale(1.4285 1.2857)" opacity="0.457"/>
+   <use href="#loop" transform="rotate(12.10) scale(1.5167 1.3467)" opacity="0.444"/>
+   <use href="#loop" transform="rotate(15.45) scale(1.6032 1.4089)" opacity="0.431"/>
+   <use href="#loop" transform="rotate(18.80) scale(1.6870 1.4723)" opacity="0.418"/>
+   <use href="#loop" transform="rotate(22.15) scale(1.7670 1.5370)" opacity="0.406"/>
+   <use href="#loop" transform="rotate(25.50) scale(1.8423 1.6030)" opacity="0.393"/>
+   <use href="#loop" transform="rotate(28.85) scale(1.9122 1.6702)" opacity="0.380"/>
+   <use href="#loop" transform="rotate(32.20) scale(1.9759 1.7387)" opacity="0.368"/>
+   <use href="#loop" transform="rotate(35.55) scale(2.0330 1.8085)" opacity="0.355"/>
+   <use href="#loop" transform="rotate(38.90) scale(2.0833 1.8795)" opacity="0.342"/>
+   <use href="#loop" transform="rotate(42.25) scale(2.1270 1.9518)" opacity="0.330"/>
+   <use href="#loop" transform="rotate(45.60) scale(2.1642 2.0253)" opacity="0.317"/>
+   <use href="#loop" transform="rotate(48.95) scale(2.1956 2.1001)" opacity="0.304"/>
+   <use href="#loop" transform="rotate(52.30) scale(2.2222 2.1761)" opacity="0.291"/>
+   <use href="#loop" transform="rotate(55.65) scale(2.2450 2.2534)" opacity="0.279"/>
+   <use href="#loop" transform="rotate(59.00) scale(2.2653 2.3320)" opacity="0.266"/>
+   <use href="#loop" transform="rotate(62.35) scale(2.2849 2.4118)" opacity="0.253"/>
+   <use href="#loop" transform="rotate(65.70) scale(2.3055 2.4929)" opacity="0.241"/>
+   <use href="#loop" transform="rotate(69.05) scale(2.3289 2.5753)" opacity="0.228"/>
+   <use href="#loop" transform="rotate(72.40) scale(2.3570 2.6589)" opacity="0.215"/>
+   <use href="#loop" transform="rotate(75.75) scale(2.3920 2.7437)" opacity="0.203"/>
+   <use href="#loop" transform="rotate(79.10) scale(2.4355 2.8299)" opacity="0.190"/>
+   <use href="#loop" transform="rotate(82.45) scale(2.4895 2.9173)" opacity="0.177"/>
+   <use href="#loop" transform="rotate(85.80) scale(2.5555 3.0059)" opacity="0.164"/>
+   <use href="#loop" transform="rotate(89.15) scale(2.6348 3.0958)" opacity="0.152"/>
+   <use href="#loop" transform="rotate(92.50) scale(2.7286 3.1870)" opacity="0.139"/>
+   <use href="#loop" transform="rotate(95.85) scale(2.8374 3.2794)" opacity="0.126"/>
+   <use href="#loop" transform="rotate(99.20) scale(2.9616 3.3731)" opacity="0.114"/>
+   <use href="#loop" transform="rotate(102.55) scale(3.1010 3.4681)" opacity="0.101"/>
+   <use href="#loop" transform="rotate(105.90) scale(3.2552 3.5643)" opacity="0.088"/>
+   <use href="#loop" transform="rotate(109.25) scale(3.4229 3.6617)" opacity="0.076"/>
+   <use href="#loop" transform="rotate(112.60) scale(3.6029 3.7605)" opacity="0.063"/>
+   <use href="#loop" transform="rotate(115.95) scale(3.7932 3.8605)" opacity="0.050"/>
+   <use href="#loop" transform="rotate(119.30) scale(3.9915 3.9617)" opacity="0.037"/>
+   <use href="#loop" transform="rotate(122.65) scale(4.1954 4.0642)" opacity="0.025"/>
+  </g>
+  <g fill="none" stroke="#ffe0a2">
+   <g class="spin">
+    <circle r="149" stroke-dasharray="2 13.604" stroke-width="4" opacity=".54"/>
+    <circle r="149" stroke-width="4" stroke-dasharray="2 76.017" opacity=".95"/>
+    <circle r="179" stroke-width="2.5" stroke-dasharray="86 259 22 357 50 350.69" opacity=".75"/>
+    <circle class="pulse" cx="179" r="13" fill="#ffd381" fill-opacity=".26" stroke="none"/>
+    <circle cx="179" r="5" fill="#ffedc1" stroke="none"/>
+    <circle cx="-108" cy="142.8" r="4.5" fill="#ffde97" stroke="none"/>
+   </g>
+   <use href="#loop" class="trace" transform="scale(1.37)" stroke-width="1.9" stroke-dasharray="68 280 28 824" opacity=".95"/>
+   <use href="#loop" class="trace" transform="scale(2.07) rotate(37)" stroke-dasharray="12 260 30 898" opacity=".65"/>
+   <circle r="130" stroke-width="1.35" opacity=".4"/>
+  </g>
+  <circle r="129" fill="#151416"/><path fill="url(#gold)" transform="translate(0 0) scale(0.253776) translate(-502 -483)" d="M455 152C350 152 270 205 235 286C204 357 218 410 275 453C309 479 353 493 417 510L595 555C643 567 668 592 668 625C668 651 652 666 624 666H211C194 666 190 676 200 690L271 785C288 807 302 814 330 814H563C670 814 750 759 783 674C817 582 794 515 724 472C692 453 654 440 600 426L420 380C380 370 356 353 356 329C356 301 374 283 410 283H790C808 283 813 271 802 257L737 176C724 159 713 152 692 152Z"/>
+ </g>
+ <rect width="980" height="100%" fill="url(#fade)"/>
+<path fill="#f7f5ef" transform="translate(80.00 211) scale(0.1075 -0.1075)" d="M562 -30Q358 -30 232.5 62.5Q107 155 80 324L358 366Q375 290 433.5 247.0Q492 204 582 204Q656 204 696.0 232.5Q736 261 736 312Q736 344 720.0 363.5Q704 383 648.5 402.0Q593 421 476 452Q344 486 265.0 528.0Q186 570 151.0 628.5Q116 687 116 770Q116 874 169.0 950.5Q222 1027 318.5 1068.5Q415 1110 546 1110Q673 1110 771.0 1071.0Q869 1032 929.5 960.0Q990 888 1004 790L726 740Q719 800 674.0 835.0Q629 870 552 876Q477 881 431.5 856.0Q386 831 386 784Q386 756 405.5 737.0Q425 718 486.5 698.0Q548 678 674 646Q797 614 871.5 571.5Q946 529 980.0 469.5Q1014 410 1014 326Q1014 160 894.0 65.0Q774 -30 562 -30Z"/>
+<path fill="#f7f5ef" transform="translate(187.93 211) scale(0.1075 -0.1075)" d="M432 0 40 1080H312L568 332L824 1080H1096L704 0Z"/>
+<path fill="#f7f5ef" transform="translate(300.38 211) scale(0.1075 -0.1075)" d="M626 -30Q463 -30 340.0 43.0Q217 116 148.5 244.5Q80 373 80 540Q80 709 150.0 837.5Q220 966 343.0 1038.0Q466 1110 626 1110Q789 1110 912.5 1037.0Q1036 964 1105.0 835.5Q1174 707 1174 540Q1174 372 1104.5 243.5Q1035 115 911.5 42.5Q788 -30 626 -30ZM626 224Q757 224 821.5 312.5Q886 401 886 540Q886 684 820.5 770.0Q755 856 626 856Q537 856 480.0 816.0Q423 776 395.5 705.0Q368 634 368 540Q368 395 433.5 309.5Q499 224 626 224Z"/>
+<circle cx="457.32" cy="65.34" r="15.59" fill="#f7f5ef"/><rect x="442.70" y="94.90" width="29.24" height="116.10" fill="#f7f5ef"/>
+<circle cx="513.44" cy="196.38" r="16.66" fill="#edc178"/><text x="84" y="310" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="64" letter-spacing="-1.85" fill="#f7f5ef">На своих условиях.</text><text x="85" y="381" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-weight="500" font-size="33" letter-spacing="0.4" fill="#d4c9b9">Windows   ·   Android   ·   Linux   ·   macOS   ·   iOS</text>
+</svg>
