@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="304" viewBox="0 0 1260 304" lang="en">
+  <title>Provider URL · Xray, sing-box, Mihomo</title>
+  <defs><linearGradient id="gold" x1="0" y1="0" x2=".85" y2="1">
+    <stop stop-color="#ffe7ab"/><stop offset=".48" stop-color="#e7b96a"/><stop offset="1" stop-color="#bf843a"/>
+  </linearGradient></defs>
+ <style>
+  @keyframes transfer {to {stroke-dashoffset:-600}}
+  .flow {animation:transfer 5s linear infinite}
+  @media (prefers-reduced-motion: reduce) {.flow {animation:none}}
+ </style>
+ <rect width="1260" height="304" rx="36" fill="#121215"/>
+ <g stroke-width="3" fill="none" stroke-linecap="round"><path stroke="#574833" d="M381 152H480"/><path class="flow" stroke="#f6c477" stroke-dasharray="27 173" d="M381 152H480"/>
+  <path stroke="#574833" d="M613 152 H640 C723 152 701 63 791 63 H861"/>
+  <path stroke="#f6c477" stroke-dasharray="27 273" class="flow" style="animation-delay:-0.0s" d="M613 152 H640 C723 152 701 63 791 63 H861"/>
+  <path stroke="#574833" d="M613 152H861"/>
+  <path stroke="#f6c477" stroke-dasharray="27 273" class="flow" style="animation-delay:-1.666s" d="M613 152H861"/>
+  <path stroke="#574833" d="M613 152 H640 C723 152 701 241 791 241 H861"/>
+  <path stroke="#f6c477" stroke-dasharray="27 273" class="flow" style="animation-delay:-3.332s" d="M613 152 H640 C723 152 701 241 791 241 H861"/>
+ </g>
+ <rect x="34" y="98" width="348" height="108" rx="54" fill="#30291f"/>
+ <g transform="translate(95 153) rotate(-70) scale(1.7)" fill="none" stroke="#f6ce8b" stroke-width="2.7" stroke-linecap="round">
+  <path d="M-2 -5L2 -9A7 7 0 0 1 12 1L7 6A7 7 0 0 1 -3 6 M2 5L-2 9A7 7 0 0 1 -12 -1L-7 -6A7 7 0 0 1 3 -6"/>
+ </g>
+ <circle cx="547" cy="152" r="68" fill="#221e1b" stroke="#92713d" stroke-width="2"/>
+ <path fill="url(#gold)" transform="translate(547 152) scale(0.110272) translate(-502 -483)" d="M455 152C350 152 270 205 235 286C204 357 218 410 275 453C309 479 353 493 417 510L595 555C643 567 668 592 668 625C668 651 652 666 624 666H211C194 666 190 676 200 690L271 785C288 807 302 814 330 814H563C670 814 750 759 783 674C817 582 794 515 724 472C692 453 654 440 600 426L420 380C380 370 356 353 356 329C356 301 374 283 410 283H790C808 283 813 271 802 257L737 176C724 159 713 152 692 152Z"/><text x="242" y="165" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="650" font-size="39" letter-spacing="-0.8" fill="#ffdea6">Subscription</text>
+ <rect x="858" y="27" width="363" height="72" rx="36" fill="#242427"/><circle cx="906" cy="63" r="6" fill="#e7b96a"/><text x="1049" y="76" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="600" font-size="38" letter-spacing="0" fill="#f3efe7">Xray</text>
+ <rect x="858" y="116" width="363" height="72" rx="36" fill="#242427"/><circle cx="906" cy="152" r="6" fill="#e7b96a"/><text x="1049" y="165" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="600" font-size="38" letter-spacing="0" fill="#f3efe7">sing-box</text>
+ <rect x="858" y="205" width="363" height="72" rx="36" fill="#242427"/><circle cx="906" cy="241" r="6" fill="#e7b96a"/><text x="1049" y="254" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="600" font-size="38" letter-spacing="0" fill="#f3efe7">Mihomo</text>
+</svg>
