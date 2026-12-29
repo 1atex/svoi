@@ -18,6 +18,12 @@ A provider may return an Xray profile, sing-box JSON or Mihomo YAML for the same
 
 If a provider only offers one format, some choices may be unavailable. To investigate a discrepancy, use Dev Mode to test the list through Xray, inspect the connection JSON or compare a host’s address history. [See how the client handles different responses](backend/subscription_variants_test.go).
 
+## [Windows 0.7.1 RC6](https://github.com/1atex/svoi/releases/tag/v0.7.1-rc.6)
+
+Download the [x64 installer](https://github.com/1atex/svoi/releases/download/v0.7.1-rc.6/SVOI-0.7.1-rc.6-windows-x64-setup.exe) or [portable ZIP](https://github.com/1atex/svoi/releases/download/v0.7.1-rc.6/SVOI-0.7.1-rc.6-windows-x64.zip). SVOI accepts Mihomo YAML files, WireGuard links and AnyTLS links. For AnyTLS, select sing-box or Mihomo. Large link lists keep the first 5,000 unique servers.
+
+Select **Проверить задержку** to test the list. SVOI sends up to two GET requests through each profile, keeps the faster successful result and retries unresponsive servers once. Hover over a result to see the individual timings. The list sorts by latency after a batch check. Choose **Только с ответом** to hide servers without a result. The separate TCP test measures endpoint reachability only.
+
 ## Set up a family computer
 
 If your provider allows sharing, you can move a configured profile between Windows devices with **Профили и перенос** (Profiles and transfer).

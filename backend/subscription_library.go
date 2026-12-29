@@ -44,6 +44,10 @@ func cleanXrayNodes(servers []ServerConfig, id string) cleanList {
 		}
 		for i, raw := range outbounds {
 			out := obj(raw)
+			if out["protocol"] == "anytls" {
+				list.Skipped++
+				continue
+			}
 			if serviceOutbound(str(out["protocol"])) {
 				continue
 			}
@@ -61,6 +65,9 @@ func cleanXrayNodes(servers []ServerConfig, id string) cleanList {
 				continue
 			}
 			minimal := minimalOutbound(out)
+			if out["protocol"] == "wireguard" {
+				minimal = out
+			}
 			if obj(minimal["settings"])["address"] == nil {
 				list.Skipped++
 				continue
@@ -166,8 +173,8 @@ func (a *App) libraryAPI(w http.ResponseWriter, r *http.Request) error {
 	}
 	list := sub.clean
 	a.mu.Unlock()
-	if len(list.Nodes) > 2000 {
-		return fail(413, "В подписке больше 2000 отдельных узлов")
+	if len(list.Nodes) > subscriptionNodeLimit {
+		return fail(413, fmt.Sprintf("В подписке больше %d отдельных узлов", subscriptionNodeLimit))
 	}
 	if r.URL.Path == "/api/library/xray" && r.Method == "GET" {
 		writeJSON(w, 200, list)
@@ -178,7 +185,7 @@ func (a *App) libraryAPI(w http.ResponseWriter, r *http.Request) error {
 	}
 	if r.URL.Path == "/api/library/export" && (r.Method == "POST" || r.Method == "GET") {
 		var options exportOptions
-		if r.Method == "POST" && json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10)).Decode(&options) != nil {
+		if r.Method == "POST" && json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&options) != nil {
 			return fail(400, "Проверьте параметры экспорта")
 		}
 		data, err := list.render(options)
@@ -215,7 +222,7 @@ func (a *App) libraryAPI(w http.ResponseWriter, r *http.Request) error {
 		if !base.status.Available {
 			return fail(503, "Ядро Xray недоступно")
 		}
-		latency, err := probeServer(r.Context(), base, node, settings)
+		timings, err := probeServer(r.Context(), base, node, settings)
 		if err != nil {
 			if ae, ok := err.(apiError); ok {
 				if ae.status == 503 {
@@ -225,7 +232,7 @@ func (a *App) libraryAPI(w http.ResponseWriter, r *http.Request) error {
 			}
 			return fail(502, "Нет ответа через Xray")
 		}
-		writeJSON(w, 200, object{"latency": latency})
+		writeJSON(w, 200, timings)
 		return nil
 	}
 	return fail(404, "Узел не найден")

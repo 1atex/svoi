@@ -85,8 +85,8 @@ func TestProviderProbeAndConnectionUseSameURL(t *testing.T) {
 	}
 	expect(t, localProbeCall(a, "POST", "/api/connection/start", token, map[string]string{"serverId": "provider-node", "mode": "local"}), 200)
 	expect(t, localProbeCall(a, "POST", "/api/connection/check", token, nil), 200)
-	if hits.Load() != 2 {
-		t.Fatalf("got %d requests, expected probe and connection check", hits.Load())
+	if hits.Load() != 3 {
+		t.Fatalf("got %d requests, expected paired probe and single connection check", hits.Load())
 	}
 	if a.localSettings().Probe.URL != defaultProbeURL {
 		t.Fatal("provider overwrote saved settings")

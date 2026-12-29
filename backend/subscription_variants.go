@@ -155,10 +155,25 @@ func fetchSubscriptionVariantsWithin(parent context.Context, client *http.Client
 				return nil, parent.Err()
 			}
 			finishSubscriptionVariantTimeout(results, completed)
+			reuseNativeResponse(results)
 			return results, nil
 		}
 	}
+	reuseNativeResponse(results)
 	return results, nil
+}
+
+func reuseNativeResponse(results map[string]subscriptionVariantResult) {
+	auto := results["xray"]
+	if !auto.Unavailable || len(auto.Parsed.Servers) != 1 || auto.Report == nil {
+		return
+	}
+	core := auto.Parsed.Servers[0].SourceProfileCore
+	if (core != "mihomo" && core != "sing-box") || results[core].Err == nil {
+		return
+	}
+	auto.Core, auto.Err, auto.Unavailable = core, nil, false
+	results[core] = validateSubscriptionVariant(auto)
 }
 
 func finishSubscriptionVariantTimeout(results map[string]subscriptionVariantResult, completed <-chan subscriptionVariantResult) {

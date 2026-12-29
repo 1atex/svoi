@@ -2,11 +2,14 @@ part of 'main.dart';
 
 const clientVersion = String.fromEnvironment(
   'SVOI_VERSION',
-  defaultValue: '0.7.1-rc.5',
+  defaultValue: '0.7.1-rc.6',
 );
 
-String get clientDisplayVersion =>
-    clientVersion == '0.7.1-rc.5' ? '0.7.1 Release Candidate 5' : clientVersion;
+String get clientDisplayVersion => switch (clientVersion) {
+  '0.7.1-rc.6' => '0.7.1 Release Candidate 6',
+  '0.7.1-rc.5' => '0.7.1 Release Candidate 5',
+  _ => clientVersion,
+};
 
 class ConfigPane extends StatefulWidget {
   const ConfigPane({

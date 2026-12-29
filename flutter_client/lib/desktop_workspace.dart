@@ -111,11 +111,29 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
   final collapsed = <String>{};
   final _filteredCollapsed = <String>{};
   String query = '';
-  bool favoritesOnly = false, byLatency = false;
+  bool favoritesOnly = false, byLatency = false, responsiveOnly = false;
   String? protocol;
   List<String> protocols = const [];
 
+  Future<void> runBatch(List<ServerEntry> list, {bool tcp = false}) async {
+    final c = widget.c;
+    await c.probe(list, tcp: tcp);
+    if (!mounted || list.length < 2 || widget.c != c || c.probing.value) return;
+    if (list.any((s) => c.probes[s.id]?.value.latency != null)) {
+      setState(() => byLatency = true);
+    }
+  }
+
   void _updateProtocols() {
+    if (responsiveOnly &&
+        !widget.c.servers.value.any(
+          (s) =>
+              s.availableForCore &&
+              widget.c.probes[s.id]?.value.latency != null,
+        )) {
+      responsiveOnly = false;
+      _filteredCollapsed.clear();
+    }
     protocols =
         widget.c.servers.value.expand((s) => s.protocolNames).toSet().toList()
           ..sort();
@@ -173,12 +191,19 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
             (s) =>
                 s.search.contains(query) &&
                 (protocol == null || s.protocolNames.contains(protocol)) &&
-                (!favoritesOnly || c.favorites.value.contains(s.id)),
+                (!favoritesOnly || c.favorites.value.contains(s.id)) &&
+                (!responsiveOnly ||
+                    s.availableForCore &&
+                        c.probes[s.id]?.value.latency != null &&
+                        c.probes[s.id]?.value.error == null),
           ),
           latency: byLatency,
         );
         final showMatches =
-            query.isNotEmpty || favoritesOnly || protocol != null;
+            query.isNotEmpty ||
+            favoritesOnly ||
+            protocol != null ||
+            responsiveOnly;
         final onlyStars = favoritesOnly && query.isEmpty && protocol == null;
         final folded = showMatches ? _filteredCollapsed : collapsed;
         final bySource = <String, List<ServerEntry>>{
@@ -365,6 +390,28 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                           selected: byLatency,
                           onSelected: (v) => setState(() => byLatency = v),
                         ),
+                        if (responsiveOnly ||
+                            c.probes.values.any(
+                              (p) =>
+                                  p.value.latency != null &&
+                                  p.value.error == null,
+                            ))
+                          IconButton(
+                            tooltip: responsiveOnly
+                                ? 'Показать все серверы'
+                                : 'Только с ответом',
+                            isSelected: responsiveOnly,
+                            color: responsiveOnly ? p.accent : p.muted,
+                            icon: const SvoiIcon(
+                              LucideIcons.listFilter,
+                              size: 17,
+                            ),
+                            onPressed: () => setState(() {
+                              responsiveOnly = !responsiveOnly;
+                              if (responsiveOnly) byLatency = true;
+                              _filteredCollapsed.clear();
+                            }),
+                          ),
                         if (protocols.length > 1 || protocol != null)
                           Expanded(
                             child: Padding(
@@ -471,6 +518,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                                     protocol = null;
                                     _filteredCollapsed.clear();
                                     byLatency = false;
+                                    responsiveOnly = false;
                                   });
                                 },
                                 child: const Text('Сбросить фильтры'),
@@ -548,7 +596,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                                     group.$3.any((s) => s.availableForCore) &&
                                         !c.probing.value &&
                                         c.connection.value['available'] == true
-                                    ? () => c.probe(
+                                    ? () => runBatch(
                                         c.servers.value
                                             .where(
                                               (s) =>
@@ -607,7 +655,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                                 final (done, total) = c.probeCounts.value;
                                 final progress = c.probing.value && total > 0;
                                 final status = progress
-                                    ? 'Проверено $done из $total'
+                                    ? '${c.retryingProbes ? 'Повтор' : 'Проверено'} $done из $total'
                                     : c.refreshingSources.value.isNotEmpty &&
                                           c.refreshProgress.value.isNotEmpty
                                     ? c.refreshProgress.value
@@ -690,7 +738,7 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                                 ? c.cancelProbes
                                 : c.connection.value['available'] == true &&
                                       filtered.any((s) => s.availableForCore)
-                                ? () => c.probe(filtered)
+                                ? () => runBatch(filtered)
                                 : null,
                             icon: SvoiIcon(
                               c.probing.value
@@ -704,6 +752,36 @@ class _DesktopLibraryState extends State<DesktopLibrary> {
                                   : 'Проверить задержку',
                             ),
                           ),
+                          if (!c.probing.value)
+                            PopupMenuButton<String>(
+                              tooltip: 'Способ проверки задержки',
+                              icon: const SvoiIcon(
+                                LucideIcons.chevronDown,
+                                size: 16,
+                              ),
+                              onSelected: (method) =>
+                                  runBatch(filtered, tcp: method == 'tcp'),
+                              itemBuilder: (_) => [
+                                PopupMenuItem(
+                                  value: 'get',
+                                  enabled:
+                                      c.connection.value['available'] == true &&
+                                      filtered.any((s) => s.availableForCore),
+                                  child: const Text('GET через профиль'),
+                                ),
+                                PopupMenuItem(
+                                  value: 'tcp',
+                                  enabled: filtered.any(
+                                    (s) =>
+                                        s.availableForCore &&
+                                        s.supportsTcpCheck,
+                                  ),
+                                  child: const Text(
+                                    'TCP до узлов · без проверки VPN',
+                                  ),
+                                ),
+                              ],
+                            ),
                         ],
                       ),
                     ),
@@ -1035,8 +1113,7 @@ class DesktopServerRow extends StatelessWidget {
                               'Создать отдельные узлы',
                             ),
                           ),
-                        if (server.json['fullProfile'] != true &&
-                            !server.usesQuic)
+                        if (server.supportsTcpCheck)
                           const PopupMenuItem(
                             value: 'tcp',
                             child: MenuLabel(
@@ -1574,14 +1651,17 @@ class _ConnectionProtocol extends StatelessWidget {
             Flexible(child: protocol),
             const SizedBox(width: 10),
             Tooltip(
-              message: 'Задержка · ${clockLabel(result.checkedAt)}',
+              message: [
+                'Задержка · ${clockLabel(result.checkedAt)}',
+                ...result.timingDetails,
+              ].join('\n'),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SvoiIcon(LucideIcons.activity, size: 14, color: p.ink),
                   const SizedBox(width: 5),
                   Text(
-                    '$ms мс',
+                    result.tcp ? 'TCP $ms мс' : '$ms мс',
                     style: TextStyle(
                       color: p.ink,
                       fontSize: 12,

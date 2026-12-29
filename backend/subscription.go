@@ -12,7 +12,10 @@ import (
 	"strings"
 )
 
+const subscriptionNodeLimit = 5000
+
 type ServerInfo struct {
+	CompatibleCores   []string `json:"compatibleCores,omitempty"`
 	ProfileNode       bool     `json:"profileNode,omitempty"`
 	SubscriptionCore  string   `json:"subscriptionCore,omitempty"`
 	SourceProfileCore string   `json:"sourceProfileCore,omitempty"`
@@ -30,6 +33,7 @@ type ServerInfo struct {
 }
 type ServerConfig struct {
 	ServerInfo
+	nodeIndex            *providerNodeIndex
 	NativeTarget         string          `json:"-"`
 	RuntimeFallbackCore  string          `json:"-"`
 	RuntimeApps          *AppRouting     `json:"-"`
@@ -70,8 +74,13 @@ func parseSubscription(data []byte) (ParsedSubscription, error) {
 		p.Format = "Base64"
 	}
 	seen := map[string]bool{}
+	truncated := false
 	add := func(server ServerConfig) {
 		if !seen[server.ID] {
+			if len(p.Servers) == subscriptionNodeLimit {
+				truncated = true
+				return
+			}
 			seen[server.ID] = true
 			p.Servers = append(p.Servers, server)
 		}
@@ -87,6 +96,9 @@ func parseSubscription(data []byte) (ParsedSubscription, error) {
 			configs = []any{raw}
 		}
 		for ci, c := range configs {
+			if truncated {
+				break
+			}
 			m, ok := c.(map[string]any)
 			if !ok {
 				p.Warnings = append(p.Warnings, fmt.Sprintf("Конфигурация %d: ожидается объект", ci+1))
@@ -108,6 +120,9 @@ func parseSubscription(data []byte) (ParsedSubscription, error) {
 				}
 			}
 			for oi, ob := range outbounds {
+				if truncated {
+					break
+				}
 				out, ok := ob.(map[string]any)
 				if !ok {
 					continue
@@ -133,6 +148,9 @@ func parseSubscription(data []byte) (ParsedSubscription, error) {
 		}
 	} else {
 		for i, line := range strings.Split(s, "\n") {
+			if truncated {
+				break
+			}
 			line = strings.TrimSpace(line)
 			if line == "" || strings.HasPrefix(line, "#") {
 				continue
@@ -152,8 +170,8 @@ func parseSubscription(data []byte) (ParsedSubscription, error) {
 		}
 		return p, fail(422, msg)
 	}
-	if len(p.Servers) > 2000 {
-		return p, fail(413, "В подписке больше 2000 серверов")
+	if truncated {
+		p.Warnings = append([]string{fmt.Sprintf("Импортированы первые %d уникальных серверов. Остальные пропущены из-за лимита.", subscriptionNodeLimit)}, p.Warnings...)
 	}
 	if len(p.Warnings) > 30 {
 		p.Warnings = append(p.Warnings[:30], "Остальные ошибки скрыты")
@@ -192,6 +210,8 @@ func firstObject(v any) object {
 func serverFromOutbound(name string, out object) (ServerConfig, error) {
 	protocol := str(out["protocol"])
 	switch protocol {
+	case "anytls", "wireguard":
+		return specialServer(name, out)
 	case "vless", "vmess", "trojan", "shadowsocks", "socks", "http", "hysteria":
 	default:
 		return ServerConfig{}, errors.New("протокол не поддерживается: " + protocol)
@@ -269,6 +289,8 @@ func parseServerURI(raw string) (ServerConfig, error) {
 	settings := object{}
 	protocol := u.Scheme
 	switch protocol {
+	case "anytls", "wg", "wireguard":
+		return parseSpecialURI(u, port)
 	case "vless":
 		if credential == "" {
 			return ServerConfig{}, errors.New("пустой VLESS ID")
@@ -296,7 +318,14 @@ func parseServerURI(raw string) (ServerConfig, error) {
 		}
 		endpoint := object{"address": u.Hostname(), "port": port}
 		if credential != "" {
-			password, _ := u.User.Password()
+			password, explicit := u.User.Password()
+			if !explicit && protocol == "socks" {
+				if decoded, err := decodeBase64(credential); err == nil {
+					if user, pass, ok := strings.Cut(string(decoded), ":"); ok && user != "" {
+						credential, password = user, pass
+					}
+				}
+			}
 			endpoint["users"] = []any{object{"user": credential, "pass": password}}
 		}
 		settings["servers"] = []any{endpoint}
@@ -459,7 +488,47 @@ func parseShadowsocks(raw string) (ServerConfig, error) {
 	return serverFromOutbound(u.Fragment, object{"protocol": "shadowsocks", "settings": object{"servers": []any{object{"address": u.Hostname(), "port": port, "method": method, "password": password}}}})
 }
 
+func applyVMessWebSocketSNI(out object) {
+	if str(out["protocol"]) != "vmess" {
+		return
+	}
+	stream := obj(out["streamSettings"])
+	if str(stream["network"]) != "ws" || str(stream["security"]) != "tls" {
+		return
+	}
+	tls, ok := stream["tlsSettings"].(map[string]any)
+	if !ok || str(tls["serverName"]) != "" {
+		return
+	}
+	ws := obj(stream["wsSettings"])
+	host := str(ws["host"])
+	if host == "" {
+		for k, v := range obj(ws["headers"]) {
+			if strings.EqualFold(k, "Host") {
+				host = str(v)
+				break
+			}
+		}
+	}
+	if h, p, err := net.SplitHostPort(host); err == nil {
+		port, err := strconv.Atoi(p)
+		if err != nil || port < 1 || port > 65535 {
+			return
+		}
+		host = h
+	}
+	if strings.ContainsAny(host, "* \t\n\r") {
+		return
+	}
+	if domains, err := normalizeDirectDomains([]string{host}); err == nil && len(domains) == 1 {
+		tls["serverName"] = domains[0]
+	}
+}
+
 func buildBaseXrayConfig(server ServerConfig, socksPort, httpPort int, mode string) ([]byte, error) {
+	if server.Protocol == "anytls" && !server.FullProfile {
+		return nil, fail(422, "Для AnyTLS выберите sing-box или Mihomo")
+	}
 	if len(server.Profile) > 0 {
 		return buildProfileConfig(server.Profile, socksPort, httpPort, mode)
 	}
@@ -467,6 +536,7 @@ func buildBaseXrayConfig(server ServerConfig, socksPort, httpPort int, mode stri
 	if err := json.Unmarshal(server.Outbound, &outbound); err != nil {
 		return nil, err
 	}
+	applyVMessWebSocketSNI(outbound)
 	inbounds := []any{object{"tag": "socks-in", "listen": "127.0.0.1", "port": socksPort, "protocol": "socks", "settings": object{"auth": "noauth", "udp": true}}, object{"tag": "http-in", "listen": "127.0.0.1", "port": httpPort, "protocol": "http", "settings": object{}}}
 	if mode == "tun" {
 		inbounds = append(inbounds, tunInbound("tun-in"))

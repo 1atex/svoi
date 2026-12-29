@@ -15,6 +15,10 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+class LocalTransportException extends ApiException {
+  LocalTransportException() : super('Нет ответа от локального сервиса.');
+}
+
 class RequestCancellation {
   bool cancelled = false;
   HttpClientRequest? request;
@@ -214,8 +218,12 @@ class NativeBackend extends Backend {
       return json;
     } on ApiException {
       rethrow;
-    } catch (_) {
+    } catch (error) {
       request?.abort();
+      if (cancellation?.cancelled != true &&
+          (error is SocketException || error is HttpException)) {
+        throw LocalTransportException();
+      }
       throw ApiException(
         cancellation?.cancelled == true
             ? 'Запрос отменён.'

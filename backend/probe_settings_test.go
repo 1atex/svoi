@@ -81,7 +81,7 @@ func TestProbeSlotsRespectConfiguredLimitAndShrink(t *testing.T) {
 }
 
 func TestProbeAPIUsesSavedURLAndGET(t *testing.T) {
-	methods := make(chan string, 1)
+	methods := make(chan string, 2)
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { methods <- r.Method; w.WriteHeader(204) }))
 	defer target.Close()
 	a := newTestApp(t)
@@ -95,8 +95,8 @@ func TestProbeAPIUsesSavedURLAndGET(t *testing.T) {
 	if result["url"] != target.URL || result["method"] != "GET" {
 		t.Fatal(result)
 	}
-	if method := <-methods; method != "GET" {
-		t.Fatal(method)
+	if len(methods) != 2 || <-methods != "GET" || <-methods != "GET" || result["firstLatency"] == nil || result["secondLatency"] == nil {
+		t.Fatal(result)
 	}
 	if len(a.probeSlots) != 0 {
 		t.Fatal("probe slot leaked")

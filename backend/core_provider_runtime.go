@@ -31,6 +31,19 @@ func buildProviderNativeConfig(id string, server ServerConfig, sp, hp int, mode 
 	if json.Unmarshal(server.Profile, &profile) != nil || profile == nil {
 		return nil, providerUnsupported("неверный JSON")
 	}
+	if id == "mihomo" {
+		standalone := server.NativeTarget != "" && independentMihomoList(profile)
+		completeMihomoList(profile)
+		if standalone {
+			for _, raw := range profile["proxies"].([]any) {
+				if str(obj(raw)["name"]) == server.NativeTarget {
+					profile = object{"proxies": []any{raw}}
+					completeMihomoList(profile)
+					break
+				}
+			}
+		}
+	}
 	if err := applyProviderNodeSelection(id, profile, server.NativeTarget); err != nil {
 		return nil, err
 	}
@@ -164,7 +177,9 @@ func providerSingBox(p object, sp, hp int) error {
 	if err := providerKeys(p, "log", "dns", "inbounds", "outbounds", "route", "experimental"); err != nil {
 		return err
 	}
-	if err := normalizeProviderSingBoxCompatibility(p); err != nil { return err }
+	if err := normalizeProviderSingBoxCompatibility(p); err != nil {
+		return err
+	}
 	inbounds, err := providerObjects(p["inbounds"], "inbounds", false)
 	if err != nil {
 		return err
@@ -190,7 +205,7 @@ func providerSingBox(p object, sp, hp int) error {
 	}
 	for _, outbound := range outbounds {
 		switch outbound["type"] {
-		case "vless", "vmess", "trojan", "shadowsocks", "hysteria2", "socks", "http", "direct", "block", "dns", "selector", "urltest":
+		case "vless", "vmess", "trojan", "shadowsocks", "hysteria2", "anytls", "socks", "http", "direct", "block", "dns", "selector", "urltest":
 		default:
 			return providerUnsupported("тип sing-box outbound")
 		}
@@ -356,11 +371,35 @@ func providerMihomo(p object, sp, hp int) error {
 	}
 	for _, proxy := range proxies {
 		switch proxy["type"] {
-		case "vless", "vmess", "trojan", "ss", "hysteria2", "socks5", "http", "direct", "reject":
+		case "hy2":
+			proxy["type"] = "hysteria2"
+		case "socks":
+			proxy["type"] = "socks5"
+		case "shadowsocks":
+			proxy["type"] = "ss"
+		}
+		switch proxy["type"] {
+		case "vless", "vmess", "trojan", "ss", "hysteria2", "anytls", "wireguard", "socks5", "http", "direct", "reject":
 		default:
 			return providerUnsupported("тип Mihomo proxy")
 		}
-		if err := providerKeys(proxy, "name", "type", "server", "port", "uuid", "alterId", "cipher", "password", "username", "udp", "tls", "servername", "sni", "skip-cert-verify", "fingerprint", "client-fingerprint", "alpn", "network", "ws-opts", "grpc-opts", "http-opts", "h2-opts", "reality-opts", "flow", "packet-encoding", "smux", "dialer-proxy", "ip-version", "udp-over-tcp", "udp-over-tcp-version", "up", "down", "obfs", "obfs-password", "ports", "hop-interval", "fast-open", "disable-mtu-discovery"); err != nil {
+		if proxy["type"] == "wireguard" {
+			if err := providerKeys(proxy, "name", "type", "server", "port", "ip", "ipv6", "private-key", "public-key", "pre-shared-key", "mtu", "reserved", "udp", "dns", "remote-dns-resolve", "persistent-keepalive", "dialer-proxy", "ip-version"); err != nil {
+				return err
+			}
+			if !validWGKey(str(proxy["private-key"])) || !validWGKey(str(proxy["public-key"])) || (proxy["pre-shared-key"] != nil && !validWGKey(str(proxy["pre-shared-key"]))) {
+				return providerUnsupported("ключ WireGuard")
+			}
+			for k, v := range proxy {
+				if k != "private-key" {
+					if err := providerAssets(v); err != nil {
+						return err
+					}
+				}
+			}
+			continue
+		}
+		if err := providerKeys(proxy, "name", "type", "server", "port", "uuid", "alterId", "cipher", "password", "username", "udp", "tls", "servername", "sni", "skip-cert-verify", "fingerprint", "client-fingerprint", "alpn", "network", "ws-opts", "grpc-opts", "http-opts", "h2-opts", "reality-opts", "flow", "packet-encoding", "smux", "dialer-proxy", "ip-version", "udp-over-tcp", "udp-over-tcp-version", "up", "down", "obfs", "obfs-password", "ports", "hop-interval", "fast-open", "disable-mtu-discovery", "idle-session-check-interval", "idle-session-timeout", "min-idle-session"); err != nil {
 			return err
 		}
 		if err := providerAssets(proxy); err != nil {

@@ -63,6 +63,17 @@ func nodeURI(node ServerConfig, name bool) string {
 	}
 	var link string
 	switch node.Protocol {
+	case "wireguard":
+		u.User = url.User(str(settings["secretKey"]))
+		peer := firstObject(settings["peers"])
+		add("publickey", peer["publicKey"])
+		add("presharedkey", peer["preSharedKey"])
+		add("mtu", settings["mtu"])
+		addresses, _ := nativeProfileStrings(settings["address"], "address")
+		add("address", strings.Join(addresses, ","))
+		if reserved, ok := settings["reserved"].([]any); ok && len(reserved) == 3 {
+			add("reserved", str(reserved[0])+","+str(reserved[1])+","+str(reserved[2]))
+		}
 	case "vless":
 		u.User = url.User(str(settings["id"]))
 		add("flow", settings["flow"])
@@ -112,7 +123,13 @@ func nodeURI(node ServerConfig, name bool) string {
 	if json.Unmarshal(parsed.Outbound, &back) != nil {
 		return ""
 	}
-	canonical, _ := json.Marshal(minimalOutbound(back))
+	var canonical []byte
+	if node.Protocol == "wireguard" {
+		delete(back, "tag")
+		canonical, _ = json.Marshal(back)
+	} else {
+		canonical, _ = json.Marshal(minimalOutbound(back))
+	}
 	if !bytes.Equal(canonical, node.Outbound) {
 		return ""
 	}
@@ -189,7 +206,17 @@ func customizeImport(p *ParsedSubscription, opt importOptions) error {
 		return nil
 	}
 	if opt.Clean || opt.Protocols != nil {
-		list := cleanXrayNodes(p.Servers, "")
+		candidates := make([]ServerConfig, 0, len(p.Servers))
+		for _, server := range p.Servers {
+			if server.Protocol == "anytls" && !server.FullProfile && server.SourceProfileCore == "" {
+				continue
+			}
+			candidates = append(candidates, server)
+		}
+		if len(candidates) < len(p.Servers) {
+			p.Warnings = append(p.Warnings, "В режиме очистки для Xray пропущены узлы AnyTLS. Для них импортируйте исходную подписку и выберите sing-box или Mihomo.")
+		}
+		list := cleanXrayNodes(candidates, "")
 		if list.Skipped > 0 {
 			return fail(422, "Есть зависимые или неподдерживаемые узлы. Импортируйте исходный профиль целиком")
 		}

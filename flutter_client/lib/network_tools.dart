@@ -83,6 +83,8 @@ class _DnsToolsState extends State<DnsTools> {
     for (final adapter in adapters)
       for (final address in adapter['servers'] as List? ?? [])
         address.toString(): 'Текущий · ${adapter['name']}',
+    for (final candidate in data['doh'] as List? ?? [])
+      candidate['address'].toString(): candidate['name'].toString(),
     for (final candidate in data['candidates'] as List? ?? [])
       candidate['address'].toString(): candidate['name'].toString(),
   };
@@ -283,8 +285,7 @@ class _DnsToolsState extends State<DnsTools> {
       children: [
         const WorkspaceTitle(
           'Подобрать DNS',
-          subtitle:
-              'Сравним время ответа DNS по шести запросам к трём доменам.',
+          subtitle: 'DNS и DNS over HTTPS · по шесть запросов к трём доменам. DoH доступен только для сравнения.',
         ),
         if (vpnRunning || !expressive) ...[
           const SizedBox(height: 14),

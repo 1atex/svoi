@@ -113,14 +113,14 @@ func (a *App) dnsRoute() string {
 
 func (a *App) dnsAPI(w http.ResponseWriter, r *http.Request) error {
 	if r.Method == "GET" && r.URL.Path == "/api/dns/catalog" {
-		writeJSON(w, 200, map[string]any{"candidates": publicDNS})
+		writeJSON(w, 200, map[string]any{"candidates": publicDNS, "doh": dohCandidates})
 		return nil
 	}
 	if r.Method == "POST" && r.URL.Path == "/api/dns/benchmark" {
 		var in struct {
 			Address string `json:"address"`
 		}
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in) != nil || net.ParseIP(in.Address) == nil {
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in) != nil || (net.ParseIP(in.Address) == nil && !isDoH(in.Address)) {
 			return fail(400, "Некорректный адрес DNS")
 		}
 		select {
@@ -136,13 +136,20 @@ func (a *App) dnsAPI(w http.ResponseWriter, r *http.Request) error {
 		resolver := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
 			return (&net.Dialer{}).DialContext(ctx, network, net.JoinHostPort(in.Address, "53"))
 		}}
-		result, err := measureDNS(ctx, in.Address, route, func(ctx context.Context, name string) error {
+		lookup := func(ctx context.Context, name string) error {
 			ips, err := resolver.LookupIP(ctx, "ip4", name)
 			if err == nil && len(ips) == 0 {
 				return fmt.Errorf("Пустой ответ DNS")
 			}
 			return err
-		})
+		}
+		if isDoH(in.Address) {
+			transport := &http.Transport{ForceAttemptHTTP2: true}
+			defer transport.CloseIdleConnections()
+			client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+			lookup = func(ctx context.Context, name string) error { return dohLookup(ctx, client, in.Address, name) }
+		}
+		result, err := measureDNS(ctx, in.Address, route, lookup)
 		if err != nil {
 			return err
 		}
@@ -176,7 +183,7 @@ func (a *App) dnsAPI(w http.ResponseWriter, r *http.Request) error {
 		return e
 	}
 	if r.Method == "GET" && r.URL.Path == "/api/dns" {
-		writeJSON(w, 200, map[string]any{"adapters": adapters, "candidates": publicDNS, "backup": backup, "route": a.dnsRoute(), "elevated": host.elevated()})
+		writeJSON(w, 200, map[string]any{"adapters": adapters, "candidates": publicDNS, "doh": dohCandidates, "backup": backup, "route": a.dnsRoute(), "elevated": host.elevated()})
 		return nil
 	}
 	if r.Method != "POST" || (r.URL.Path != "/api/dns/apply" && r.URL.Path != "/api/dns/restore") {

@@ -35,7 +35,7 @@ void main() {
         );
         api.token = created['token'];
         final content = List.generate(
-          1200,
+          2501,
           (i) =>
               'vless://00000000-0000-4000-8000-000000000001@127.0.0.1:${10000 + i}?type=tcp&security=none#Server-$i',
         ).join('\n');
@@ -48,10 +48,10 @@ void main() {
           utf8.encode(jsonEncode(imported)).length,
           greaterThan(128 * 1024),
         );
-        expect(imported['servers'], hasLength(1200));
+        expect(imported['servers'], hasLength(2501));
         final restored = await api.request('me');
-        expect(restored['servers'].last['name'], 'Server-1199');
-        expect(restored['subscriptions'].single['count'], 1200);
+        expect(restored['servers'].last['name'], 'Server-2500');
+        expect(restored['subscriptions'].single['count'], 2501);
       } finally {
         await api?.close();
         await data.delete(recursive: true);
@@ -59,6 +59,164 @@ void main() {
     },
     skip: Platform.environment['SVOI_BACKEND'] == null,
     timeout: const Timeout(Duration(seconds: 30)),
+  );
+
+  test(
+    'desktop controller repeats loopback probes across all installed cores',
+    () async {
+      final data = await Directory.systemTemp.createTemp('svoi-probe-');
+      final target = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final port = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final proxyPort = port.port;
+      await port.close();
+      var hits = 0;
+      target.listen((r) async {
+        hits++;
+        r.response.statusCode = 204;
+        await r.response.close();
+      });
+      final uuids = List.generate(
+        4,
+        (i) => '00000000-0000-4000-8000-00000000000$i',
+      );
+      final file = File('${data.path}/fixture.json');
+      await file.writeAsString(
+        jsonEncode({
+          'log': {'loglevel': 'none'},
+          'inbounds': [
+            {
+              'listen': '127.0.0.1',
+              'port': proxyPort,
+              'protocol': 'vless',
+              'settings': {
+                'clients': [
+                  for (final uuid in uuids) {'id': uuid},
+                ],
+                'decryption': 'none',
+              },
+            },
+          ],
+          'outbounds': [
+            {
+              'protocol': 'freedom',
+              'settings': {
+                'finalRules': [
+                  {
+                    'action': 'allow',
+                    'ip': ['127.0.0.1'],
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      );
+      final backend = File(Platform.environment['SVOI_BACKEND']!);
+      final binary = File('${backend.parent.path}/core/xray.exe');
+      Process? local;
+      SvoiController? c;
+      try {
+        local = await Process.start(binary.path, [
+          'run',
+          '-c',
+          file.path,
+        ], workingDirectory: data.path);
+        local.stdout.drain<void>();
+        local.stderr.drain<void>();
+        for (var i = 0; i < 80; i++) {
+          try {
+            final client = await Socket.connect(
+              '127.0.0.1',
+              proxyPort,
+              timeout: const Duration(milliseconds: 100),
+            );
+            client.destroy();
+            break;
+          } on SocketException {
+            if (i == 79) rethrow;
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          }
+        }
+        await File('${data.path}/groups.json.settings.json').writeAsString(
+          jsonEncode({
+            'autoRefresh': false,
+            'autoUpdate': false,
+            'autoDownload': false,
+            'zapretAutoUpdate': false,
+            'routing': {'mode': 'all', 'processes': []},
+          }),
+        );
+        final api = await NativeBackend.launch(data);
+        c = SvoiController(api);
+        await c.initialize();
+        await c.settings({
+          'probe': {
+            'url': 'http://127.0.0.1:${target.port}/',
+            'urlSource': 'custom',
+            'timeoutSeconds': 4,
+            'parallel': 4,
+          },
+        });
+        await c.importText(
+          List.generate(
+            4,
+            (i) =>
+                'vless://${uuids[i]}@127.0.0.1:$proxyPort?type=tcp&encryption=none&security=none#Local-$i',
+          ).join('\n'),
+        );
+        expect(c.servers.value, isNotEmpty);
+        final entries = List.generate(
+          4,
+          (i) =>
+              '- {name: Local-$i, type: vless, server: 127.0.0.1, port: $proxyPort, uuid: ${uuids[i]}}',
+        ).join('\n');
+        await c.importText('proxies:\n$entries');
+        for (final core in ['xray', 'sing-box', 'mihomo']) {
+          c.connection.value = await api.request(
+            'connection/core',
+            method: 'POST',
+            body: {'core': core},
+          );
+          await c.clearProbeHistory();
+          final rows = c.servers.value
+              .where(
+                (v) =>
+                    v.availableForCore &&
+                    (core == 'mihomo'
+                        ? v.json['profileNode'] == true
+                        : v.json['fullProfile'] != true),
+              )
+              .toList();
+          expect(rows, hasLength(4));
+          for (var round = 0; round < 3; round++) {
+            final before = hits;
+            await c.probe(rows);
+            for (final row in rows) {
+              final result = c.probes[row.id]!.value;
+              expect(result.error, isNull, reason: '$core round $round');
+              expect(result.firstLatency, isNotNull);
+              expect(result.secondLatency, isNotNull);
+              expect(result.latency, lessThanOrEqualTo(result.firstLatency!));
+              expect(result.latency, lessThanOrEqualTo(result.secondLatency!));
+            }
+            expect(hits - before, 2 * rows.length);
+          }
+        }
+      } finally {
+        await c?.close();
+        local?.kill();
+        await local?.exitCode;
+        await target.close(force: true);
+        await data.delete(recursive: true);
+      }
+    },
+    skip:
+        !Platform.isWindows ||
+        Platform.environment['SVOI_BACKEND'] == null ||
+        !File(
+          '${File(Platform.environment["SVOI_BACKEND"]!).parent.path}/core/xray.exe',
+        ).existsSync(),
+    timeout: const Timeout(Duration(seconds: 120)),
   );
 
   test(

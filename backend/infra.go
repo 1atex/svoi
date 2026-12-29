@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"net"
 	"net/netip"
 	"sort"
 	"strings"
@@ -81,7 +82,7 @@ func infraRows(servers []ServerConfig, id string) []infraRow {
 				}
 				ep.Network = infraTransport(transport, ep.Protocol)
 				ep.Security = "none"
-				if out["tls"] == true || tls["enabled"] == true || ep.Protocol == "trojan" || ep.Protocol == "hysteria2" || ep.Protocol == "tuic" {
+				if out["tls"] == true || tls["enabled"] == true || ep.Protocol == "anytls" || ep.Protocol == "trojan" || ep.Protocol == "hysteria2" || ep.Protocol == "tuic" {
 					ep.Security = "tls"
 				}
 				if obj(tls["reality"])["enabled"] == true || len(obj(out["reality-opts"])) > 0 {
@@ -107,6 +108,17 @@ func infraRows(servers []ServerConfig, id string) []infraRow {
 			ep.Network = infraTransport(defaultString(str(stream["method"]), str(stream["network"])), ep.Protocol)
 			ep.Security = nativeProviderProtocol(defaultString(str(stream["security"]), "none"))
 			ep.SNI = infraHost(str(obj(stream[ep.Security+"Settings"])["serverName"]))
+			if ep.Protocol == "wireguard" {
+				ep.Security = "wireguard"
+				if host, port, err := net.SplitHostPort(str(firstObject(settings["peers"])["endpoint"])); err == nil {
+					add(host, port)
+				}
+				continue
+			}
+			if ep.Protocol == "anytls" {
+				ep.Security = "tls"
+				ep.SNI = infraHost(str(settings["sni"]))
+			}
 			add(settings["address"], settings["port"])
 			for _, key := range []string{"servers", "vnext"} {
 				endpoints, _ := settings[key].([]any)

@@ -116,6 +116,7 @@ func buildNativeNodeConfig(id string, server ServerConfig, sp, hp int, mode stri
 	if err := json.Unmarshal(server.Outbound, &out); err != nil {
 		return nil, nativeUnsupported("неверный JSON")
 	}
+	applyVMessWebSocketSNI(out)
 	if err := nativeKeys(out, "protocol", "tag", "settings", "streamSettings", "mux"); err != nil {
 		return nil, err
 	}
@@ -131,6 +132,9 @@ func buildNativeNodeConfig(id string, server ServerConfig, sp, hp int, mode stri
 		}
 	}
 	protocol := str(out["protocol"])
+	if protocol == "anytls" || protocol == "wireguard" {
+		return nativeSpecialConfig(id, out, sp, hp)
+	}
 	if protocol == "hysteria" {
 		return nativeHysteriaConfig(id, out, sp, hp)
 	}

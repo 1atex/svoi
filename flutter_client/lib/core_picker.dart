@@ -152,8 +152,8 @@ class CorePicker extends StatelessWidget {
               locked
                   ? 'Чтобы сменить ядро, сначала отключите VPN.'
                   : current == 'xray'
-                  ? 'Xray: полный профиль, TUN и прокси.'
-                  : 'Используется профиль провайдера для ${coreLabel(current)}. ${Platform.isWindows ? 'Доступны TUN и прокси.' : 'TUN на этой платформе пока доступен с Xray.'}',
+                  ? 'Профили Xray и ссылки. Для AnyTLS выберите sing-box или Mihomo.'
+                  : 'Ссылки и профили ${coreLabel(current)}. ${Platform.isWindows ? 'Доступны TUN и прокси.' : 'TUN на этой платформе пока доступен с Xray.'}',
               style: TextStyle(
                 fontSize: 12,
                 color: appColors(context).muted,

@@ -221,6 +221,25 @@ func bindSubscriptionFallback(g *Group, core string, server ServerConfig) Server
 	return server
 }
 
+func publicServerInfo(g *Group, server ServerConfig) ServerInfo {
+	info := server.ServerInfo
+	if server.FullProfile || len(server.Profile) > 0 || server.SourceProfileCore != "" {
+		return info
+	}
+	if server.Protocol != "anytls" {
+		info.CompatibleCores = []string{"xray"}
+	}
+	for _, id := range []string{"sing-box", "mihomo"} {
+		if server.SubscriptionCore != "" && bindSubscriptionFallback(g, id, server).RuntimeFallbackCore != id {
+			continue
+		}
+		if _, err := buildNativeNodeConfig(id, server, 10808, 10809, "local"); err == nil {
+			info.CompatibleCores = append(info.CompatibleCores, id)
+		}
+	}
+	return info
+}
+
 func buildCoreConfig(id string, server ServerConfig, sp, hp int, mode string) ([]byte, error) {
 	if mode == "tun" && (id == "sing-box" || id == "mihomo") {
 		if runtime.GOOS != "windows" {

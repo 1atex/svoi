@@ -416,6 +416,7 @@ class _SubscriptionImportDialogState extends State<SubscriptionImportDialog> {
                               'trojan',
                               'shadowsocks',
                               'hysteria2',
+                              'wireguard',
                               'socks',
                               'http',
                             ])

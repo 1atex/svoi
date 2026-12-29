@@ -202,8 +202,9 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
 
   bool get _hasReleaseSummary =>
       !widget.firstInstall &&
-      (widget.platform == 'windows' || widget.platform == 'linux') &&
-      widget.version == '0.7.1-rc.5';
+      ((widget.platform == 'windows' && widget.version == '0.7.1-rc.6') ||
+          ((widget.platform == 'windows' || widget.platform == 'linux') &&
+              widget.version == '0.7.1-rc.5'));
 
   void _close(bool completed) =>
       Navigator.of(context).pop(completed || _hasReleaseSummary);
@@ -252,6 +253,8 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
               LucideIcons.layers,
               subtitle: widget.platform == 'linux'
                   ? 'SVOI 0.7.1 RC5  ·  Linux'
+                  : widget.version == '0.7.1-rc.6'
+                  ? 'SVOI 0.7.1 RC6  ·  Windows'
                   : 'SVOI 0.7.1 RC5  ·  Windows',
             ),
           ),
@@ -264,71 +267,88 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.platform == 'windows')
-              Material(
-                color: p.selected,
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: SwitchListTile(
-                  contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
-                  title: Text(
-                    'Экономичный режим в трее',
-                    style: TextStyle(
-                      color: p.ink,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'Через 30 секунд SVOI выгрузит интерфейс. VPN останется подключённым. Окно откроется чуть медленнее.',
-                    style: TextStyle(color: p.ink, height: 1.4, fontSize: 13),
-                  ),
-                  value: widget.appearance.trayEconomy,
-                  onChanged: _saving
-                      ? null
-                      : (value) async {
-                          setState(() {
-                            _saving = true;
-                            _error = null;
-                          });
-                          try {
-                            await widget.appearance.setTrayEconomy(value);
-                          } catch (_) {
-                            if (mounted) {
-                              setState(
-                                () => _error =
-                                    'Не удалось сохранить настройку на диске.',
-                              );
-                            }
-                          } finally {
-                            if (mounted) setState(() => _saving = false);
-                          }
-                        },
-                ),
-              ),
-            const SizedBox(height: 8),
-            item(
-              LucideIcons.monitor,
-              'Обновлённый интерфейс',
-              'Выберите оформление и цвет панели подключения в настройках.',
-            ),
-            item(
-              LucideIcons.fileCode,
-              'Инструменты для подписок',
-              'В Dev Mode можно проверить узлы через Xray, посмотреть историю IP и сохранить чистый JSON.',
-            ),
-            if (widget.platform == 'linux')
+            if (widget.version == '0.7.1-rc.6') ...[
               item(
-                LucideIcons.download,
-                'Обновления через svoi.space',
-                'Проверьте версию в настройках и скачайте пакет DEB или архив для Linux.',
-              )
-            else
+                LucideIcons.monitor,
+                'Точнее измеряем задержку',
+                'Наведите курсор на результат, чтобы сравнить первый и второй запросы. Серверы без ответа проверим ещё раз.',
+              ),
+              item(
+                LucideIcons.fileCode,
+                'До 5 000 серверов в подписке',
+                'Добавьте файл YAML для Mihomo. После проверки включите фильтр «Только с ответом».',
+              ),
               item(
                 LucideIcons.shieldCheck,
-                'Поддержка zapret 2.0',
-                'После полной проверки SVOI сам выбирает лучшую стратегию.',
+                'AnyTLS и WireGuard',
+                'Для AnyTLS выберите sing-box или Mihomo. В тесте DNS теперь доступны серверы DoH.',
               ),
+            ] else ...[
+              if (widget.platform == 'windows')
+                Material(
+                  color: p.selected,
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: SwitchListTile(
+                    contentPadding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+                    title: Text(
+                      'Экономичный режим в трее',
+                      style: TextStyle(
+                        color: p.ink,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 16,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Через 30 секунд SVOI выгрузит интерфейс. VPN останется подключённым. Окно откроется чуть медленнее.',
+                      style: TextStyle(color: p.ink, height: 1.4, fontSize: 13),
+                    ),
+                    value: widget.appearance.trayEconomy,
+                    onChanged: _saving
+                        ? null
+                        : (value) async {
+                            setState(() {
+                              _saving = true;
+                              _error = null;
+                            });
+                            try {
+                              await widget.appearance.setTrayEconomy(value);
+                            } catch (_) {
+                              if (mounted) {
+                                setState(
+                                  () => _error = 'Не удалось сохранить настройку на диске.',
+                                );
+                              }
+                            } finally {
+                              if (mounted) setState(() => _saving = false);
+                            }
+                          },
+                  ),
+                ),
+              const SizedBox(height: 8),
+              item(
+                LucideIcons.monitor,
+                'Обновлённый интерфейс',
+                'Выберите оформление и цвет панели подключения в настройках.',
+              ),
+              item(
+                LucideIcons.fileCode,
+                'Инструменты для подписок',
+                'В Dev Mode можно проверить узлы через Xray, посмотреть историю IP и сохранить чистый JSON.',
+              ),
+              if (widget.platform == 'linux')
+                item(
+                  LucideIcons.download,
+                  'Обновления через svoi.space',
+                  'Проверьте версию в настройках и скачайте пакет DEB или архив для Linux.',
+                )
+              else
+                item(
+                  LucideIcons.shieldCheck,
+                  'Поддержка zapret 2.0',
+                  'После полной проверки SVOI сам выбирает лучшую стратегию.',
+                ),
+            ],
             if (_error != null) Text(_error!, style: TextStyle(color: p.error)),
           ],
         ),

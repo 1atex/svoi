@@ -393,7 +393,7 @@ bool FlutterWindow::StartInterface() {
       dialog.hwndOwner = GetHandle();
       dialog.lpstrFile = path;
       dialog.nMaxFile = 32768;
-      dialog.lpstrFilter = call.method_name() == "openExe" ? L"Приложения (*.exe)\0*.exe\0\0" : L"Профили и конфигурации\0*.svoi;*.json;*.txt\0Все файлы\0*.*\0\0";
+      dialog.lpstrFilter = call.method_name() == "openExe" ? L"Приложения (*.exe)\0*.exe\0\0" : L"Профили и конфигурации\0*.svoi;*.json;*.yaml;*.yml;*.txt\0Все файлы\0*.*\0\0";
       dialog.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
       if (save ? GetSaveFileNameW(&dialog) : GetOpenFileNameW(&dialog)) {
         result->Success(flutter::EncodableValue(Utf8FromUtf16(path)));

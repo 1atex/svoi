@@ -92,6 +92,49 @@ DemoBackend variantsBackend([DemoBackend? instance]) {
 }
 
 void main() {
+  test(
+    'only validated links are available on a core without a native variant',
+    () async {
+      final backend = variantsBackend();
+      backend.group['servers'] = [
+        {
+          'id': 'ordinary',
+          'name': 'Link',
+          'subscriptionId': 'source',
+          'subscriptionCore': 'xray',
+          'protocol': 'vless',
+          'compatibleCores': ['xray', 'sing-box'],
+        },
+        {
+          'id': 'tls',
+          'name': 'TLS',
+          'subscriptionId': 'source',
+          'subscriptionCore': 'xray',
+          'protocol': 'anytls',
+          'compatibleCores': ['sing-box', 'mihomo'],
+        },
+      ];
+      final source = (backend.group['subscriptions'] as List).single as Map;
+      source['variants'] = {
+        for (final core in ['sing-box', 'mihomo'])
+          core: {'state': 'unavailable', 'count': 0},
+      };
+      final c = SvoiController(backend);
+      await c.initialize();
+      expect(c.servers.value.last.availableForCore, isFalse);
+      expect(c.servers.value.last.protocol, 'AnyTLS');
+      expect(c.selected.value, 'ordinary');
+      c.connection.value = {'core': 'mihomo', 'state': 'stopped'};
+      expect(c.selected.value, 'tls');
+      expect(c.servers.value.single.name, 'TLS');
+      expect(c.subscriptions.value.single['usingLinks'], isTrue);
+      c.connection.value = {'core': 'sing-box', 'state': 'stopped'};
+      expect(c.servers.value.length, 2);
+      expect(c.servers.value.every((s) => s.availableForCore), isTrue);
+      await c.close();
+    },
+  );
+
   test('native node choices show their own protocol and endpoint', () {
     final server = ServerEntry({
       'id': 'source-mihomo-node~stable',

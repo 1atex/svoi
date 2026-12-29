@@ -460,12 +460,13 @@ class ServerPingButton extends StatelessWidget {
       builder: (context, _) {
         final result = probe.value;
         final available = c.connection.value['available'] == true;
+        final prefix = result.tcp ? 'TCP ' : '';
         final label = result.busy
             ? 'Проверка…'
             : result.error != null
-            ? 'n/a'
+            ? '${prefix}n/a'
             : result.latency != null
-            ? '${result.latency} мс'
+            ? '$prefix${result.latency} мс'
             : available
             ? 'Проверить пинг'
             : 'Ядро недоступно';
@@ -476,7 +477,9 @@ class ServerPingButton extends StatelessWidget {
             : measured
             ? (isExpressive(context) ? p.ink : p.success)
             : p.accent;
-        final routeDescription = server.json['profileNode'] == true
+        final routeDescription = result.tcp
+            ? 'TCP до адреса сервера · без проверки туннеля'
+            : server.json['profileNode'] == true
             ? 'HTTP GET через выбранный узел · не ICMP'
             : server.json['fullProfile'] == true
             ? 'Проверка по маршрутам профиля · возможен прямой маршрут'
@@ -491,6 +494,7 @@ class ServerPingButton extends StatelessWidget {
               '${result.failureLabel} · подробнее'
             else
               'Проверить пинг',
+            if (!result.busy) ...result.timingDetails,
             routeDescription,
             if (result.error != null)
               result.error!
@@ -530,7 +534,7 @@ class ServerPingButton extends StatelessWidget {
                           TextButton(
                             onPressed: () {
                               Navigator.pop(dialog);
-                              c.probe([server]);
+                              c.probe([server], tcp: result.tcp);
                             },
                             child: const Text('Проверить ещё раз'),
                           ),

@@ -30,6 +30,11 @@ class ServerEntry {
   bool get availableForCore => json['coreUnavailable'] != true;
   bool get isHysteria =>
       json['protocol'] == 'hysteria' || json['protocol'] == 'hysteria2';
+  bool get supportsTcpCheck =>
+      (json['fullProfile'] != true || json['profileNode'] == true) &&
+      !usesQuic &&
+      json['protocol'] != 'wireguard' &&
+      json['network'] != 'udp';
   bool get usesQuic => isHysteria || json['network'] == 'hysteria';
   String get details =>
       json['fullProfile'] == true && json['profileNode'] != true
@@ -42,6 +47,7 @@ class ServerEntry {
         'shadowsocks' || 'ss' => 'Shadowsocks',
         'trojan' => 'Trojan',
         'wireguard' => 'WireGuard',
+        'anytls' => 'AnyTLS',
         '' => 'Протокол не указан',
         final name => name.toUpperCase(),
       };
@@ -85,7 +91,13 @@ class ServerEntry {
 class ProbeState {
   const ProbeState({
     this.busy = false,
+    this.tcp = false,
     this.latency,
+    this.firstLatency,
+    this.secondLatency,
+    this.connectLatency,
+    this.reused = false,
+    this.retried = false,
     this.error,
     this.checkedAt,
     this.url,
@@ -93,22 +105,61 @@ class ProbeState {
     this.failureKind,
   });
   final bool busy;
+  final bool tcp;
   final bool setupError;
   final String? failureKind;
   String get failureLabel => switch (failureKind) {
     'unsupported' => 'Несовместимо',
     'timeout' => 'Нет ответа',
+    'startupTimeout' => 'Тайм-аут запуска ядра',
     'busy' => 'Проверка занята',
     _ => setupError ? 'Ошибка ядра' : 'Ошибка проверки',
   };
   final int? latency;
+  final int? firstLatency, secondLatency, connectLatency;
+  final bool reused, retried;
+
+  factory ProbeState.measured(
+    Map response, {
+    bool tcp = false,
+    bool retried = false,
+    String? url,
+  }) {
+    if (response['latency'] is! int) throw ApiException('Нет замера задержки.');
+    return ProbeState(
+      latency: response['latency'],
+      firstLatency: response['firstLatency'] as int?,
+      secondLatency: response['secondLatency'] as int?,
+      connectLatency: response['connectLatency'] as int?,
+      reused: response['reused'] == true,
+      retried: retried,
+      tcp: tcp,
+      checkedAt: DateTime.now(),
+      url: response['url'] as String? ?? url,
+    );
+  }
+
+  List<String> get timingDetails => [
+    if (connectLatency != null)
+      'Установка соединения с TLS · $connectLatency мс',
+    if (firstLatency != null) 'Первый GET · $firstLatency мс',
+    if (secondLatency != null)
+      'Второй GET · $secondLatency мс${reused ? ' · то же соединение' : ''}',
+    if (retried) 'Повторная проверка',
+  ];
   final String? error;
   final String? url;
   final DateTime? checkedAt;
 
   ProbeState withBusy(bool value) => ProbeState(
     busy: value,
+    tcp: tcp,
     latency: latency,
+    retried: retried,
+    reused: reused,
+    secondLatency: secondLatency,
+    firstLatency: firstLatency,
+    connectLatency: connectLatency,
     error: error,
     checkedAt: checkedAt,
     url: url,
@@ -117,6 +168,12 @@ class ProbeState {
   );
   Map<String, dynamic> toJson() => {
     'latency': latency,
+    if (retried) 'retried': retried,
+    if (reused) 'reused': reused,
+    if (secondLatency != null) 'secondLatency': secondLatency,
+    if (firstLatency != null) 'firstLatency': firstLatency,
+    if (connectLatency != null) 'connectLatency': connectLatency,
+    'tcp': tcp,
     'error': error,
     'checkedAt': checkedAt?.toIso8601String(),
     'url': url,
@@ -125,6 +182,12 @@ class ProbeState {
   };
   static ProbeState fromJson(Map value) => ProbeState(
     latency: value['latency'] as int?,
+    retried: value['retried'] == true,
+    reused: value['reused'] == true,
+    secondLatency: value['secondLatency'] as int?,
+    firstLatency: value['firstLatency'] as int?,
+    connectLatency: value['connectLatency'] as int?,
+    tcp: value['tcp'] == true,
     error: value['error'] as String?,
     checkedAt: DateTime.tryParse(value['checkedAt']?.toString() ?? ''),
     url: value['url'] as String?,
@@ -132,6 +195,40 @@ class ProbeState {
     failureKind: value['failureKind'] as String?,
   );
 }
+
+Future<void> runProbeBatch<T>({
+  required List<T> items,
+  required int parallel,
+  required bool Function() active,
+  required Future<bool> Function(T item, bool retry) check,
+  required void Function(int done, int total, bool retry) progress,
+}) async {
+  final pending = <T>[];
+  Future<void> run(List<T> queue, bool retry) async {
+    var next = 0, done = 0;
+    progress(0, queue.length, retry);
+    Future<void> worker() async {
+      while (active() && next < queue.length) {
+        final item = queue[next++];
+        final again = await check(item, retry);
+        if (!active()) return;
+        if (again && !retry) pending.add(item);
+        progress(++done, queue.length, retry);
+      }
+    }
+
+    await Future.wait([
+      for (var i = 0; i < parallel && i < queue.length; i++) worker(),
+    ]);
+  }
+
+  await run(items, false);
+  if (pending.isNotEmpty && active()) await run(pending, true);
+}
+
+bool retryableProbeError(Object e) =>
+    e is ApiException &&
+    (e.status == 408 || e.status == 502 || e.status == 504);
 
 class AppNotice {
   AppNotice(this.text, {this.warning = false});
@@ -355,20 +452,64 @@ class SvoiController {
     final all = (group.value['servers'] as List? ?? [])
         .map((s) => ServerEntry(Map<String, dynamic>.from(s)))
         .toList();
-    final visible = all.where((s) {
-      final scope = s.json['subscriptionCore']?.toString() ?? '';
-      if (scope.isNotEmpty) {
-        return scope == activeCore;
-      }
+    final fallbackSources = <String>{};
+    final usableCores = <String, Set<String>>{};
+    final visible = <ServerEntry>[];
+    for (final s in all) {
+      final source = s.json['subscriptionId']?.toString() ?? '';
       final native = s.json['sourceProfileCore']?.toString() ?? '';
-      if (native.isNotEmpty) return native == activeCore;
-      return activeCore == 'xray' ||
-          !remoteIDs.contains(s.json['subscriptionId']);
-    }).toList();
+      final compatible = (s.json['compatibleCores'] as List?)
+          ?.whereType<String>()
+          .toSet();
+      final choices = usableCores.putIfAbsent(source, () => <String>{});
+      if (native.isNotEmpty) {
+        choices.add(native);
+      } else if (compatible != null) {
+        choices.addAll(compatible);
+      } else if (s.json['protocol'] == 'anytls') {
+        choices.addAll(['sing-box', 'mihomo']);
+      } else {
+        choices.add('xray');
+      }
+      final scope = s.json['subscriptionCore']?.toString() ?? '';
+      final matches = scope.isNotEmpty
+          ? scope == activeCore
+          : native.isNotEmpty
+          ? native == activeCore
+          : activeCore == 'xray' || !remoteIDs.contains(source);
+      if (!matches) {
+        if (scope == 'xray' &&
+            native.isEmpty &&
+            s.json['fullProfile'] != true &&
+            compatible?.contains(activeCore) == true) {
+          visible.add(s);
+          fallbackSources.add(source);
+        }
+        continue;
+      }
+      if ((compatible != null && !compatible.contains(activeCore)) ||
+          (activeCore == 'xray' && s.json['protocol'] == 'anytls')) {
+        visible.add(
+          ServerEntry({
+            ...s.json,
+            'coreUnavailable': true,
+            'coreAvailabilityNote': s.json['protocol'] == 'anytls'
+                ? 'Для AnyTLS выберите sing-box или Mihomo.'
+                : 'Этот узел доступен через Xray.',
+          }),
+        );
+      } else {
+        visible.add(s);
+      }
+    }
     final unavailableSources = <String>{};
     for (final source in sources) {
       final id = source['id'].toString();
-      if (visible.any((s) => s.json['subscriptionId'] == id)) continue;
+      final entries = visible.where((s) => s.json['subscriptionId'] == id);
+      if (entries.isNotEmpty) {
+        if (!entries.any((s) => s.availableForCore)) unavailableSources.add(id);
+        continue;
+      }
       unavailableSources.add(id);
       final candidates = all
           .where((s) => s.json['subscriptionId'] == id)
@@ -409,6 +550,8 @@ class SvoiController {
                 .where((v) => v.json['subscriptionId'] == s['id'])
                 .length,
             'coreUnavailable': unavailableSources.contains(s['id']),
+            'usingLinks': fallbackSources.contains(s['id']),
+            'availableCores': usableCores[s['id']]?.toList() ?? <String>[],
           };
           final note = sourceAvailabilityNote(projected);
           if (note != null) projected['coreAvailabilityNote'] = note;
@@ -445,7 +588,23 @@ class SvoiController {
   String? sourceAvailabilityNote(Map<String, dynamic>? source) {
     if (source == null) return null;
     final variant = (source['variants'] as Map?)?[activeCore] as Map?;
+    if (source['usingLinks'] == true) {
+      return 'Используются совместимые ссылки из подписки.';
+    }
     if (source['coreUnavailable'] == true) {
+      final choices = (source['availableCores'] as List? ?? [])
+          .where((core) => core != activeCore)
+          .map(
+            (core) => switch (core) {
+              'mihomo' => 'Mihomo',
+              'xray' => 'Xray',
+              _ => core.toString(),
+            },
+          )
+          .join(' / ');
+      if (choices.isNotEmpty && (variant != null || source['remote'] != true)) {
+        return 'Для $activeCore нет подходящего варианта. Доступно через $choices.';
+      }
       if (variant == null && source['remote'] == true) {
         return 'Обновите подписку, чтобы получить вариант для $activeCore.';
       }
@@ -464,6 +623,7 @@ class SvoiController {
   }
 
   final probeCounts = ValueNotifier((0, 0));
+  bool retryingProbes = false;
   final probeProgress = ValueNotifier<String>('');
   final probing = ValueNotifier<bool>(false);
   final probes = <String, ValueNotifier<ProbeState>>{};
@@ -730,17 +890,25 @@ class SvoiController {
           : s.id == lastUsed.value
           ? 1
           : 2;
-      final priority = rank(a).compareTo(rank(b));
-      if (priority != 0) return priority;
       if (latency) {
         int ms(ServerEntry s) {
           final result = probes[s.id]?.value;
-          return result?.error == null ? result?.latency ?? 1 << 30 : 1 << 30;
+          if (!s.availableForCore || result?.error != null) return 1 << 30;
+          return result?.latency ?? 1 << 30;
         }
 
-        final diff = ms(a).compareTo(ms(b));
+        final left = ms(a), right = ms(b);
+        if (left != (1 << 30) && right != (1 << 30)) {
+          final first = probes[a.id]!.value.tcp;
+          if (first != probes[b.id]!.value.tcp) {
+            return first == _sortTcpFirst ? -1 : 1;
+          }
+        }
+        final diff = left.compareTo(right);
         if (diff != 0) return diff;
       }
+      final priority = rank(a).compareTo(rank(b));
+      if (priority != 0) return priority;
       return positions[a.id]!.compareTo(positions[b.id]!);
     });
     return list;
@@ -1013,7 +1181,21 @@ class SvoiController {
         for (final source in subscriptions.value)
           if (!before.contains(source['id'])) source['id'].toString(),
       }, added: true);
-      notify('Подписка или профиль добавлены');
+      final added = subscriptions.value
+          .where((s) => !before.contains(s['id']))
+          .firstOrNull;
+      final warnings = (added?['report']?['warnings'] as List? ?? [])
+          .whereType<String>();
+      final limit = warnings
+          .where((s) => s.startsWith('Импортированы первые'))
+          .firstOrNull;
+      final note = added?['coreUnavailable'] == true
+          ? sourceAvailabilityNote(added)
+          : null;
+      notify(
+        limit ?? note ?? 'Подписка или профиль добавлены',
+        warning: limit != null,
+      );
     } finally {
       importing.value = false;
     }
@@ -1287,6 +1469,7 @@ class SvoiController {
       if (value.value.busy) value.value = value.value.withBusy(false);
     }
     probing.value = false;
+    retryingProbes = false;
     if (wasProbing) probeProgress.value = 'Проверка остановлена';
   }
 
@@ -1323,99 +1506,166 @@ class SvoiController {
     return fallback;
   }
 
-  Future<void> probe(List<ServerEntry> list) async {
-    list = list.where(_serverAvailable).toList(growable: false);
+  Future<Map<String, dynamic>> requestProbe(
+    String path,
+    RequestCancellation cancellation,
+  ) async {
+    for (var attempt = 0; ; attempt++) {
+      if (_closed || cancellation.cancelled) {
+        throw ApiException('Проверка отменена.');
+      }
+      try {
+        return await api.request(
+          path,
+          method: 'POST',
+          cancellation: cancellation,
+        );
+      } on ApiException catch (error) {
+        final retry = error.status == 429
+            ? attempt < 3
+            : error is LocalTransportException && attempt == 0;
+        if (!retry || cancellation.cancelled) {
+          rethrow;
+        }
+        await Future<void>.delayed(Duration(milliseconds: 120 << attempt));
+      }
+    }
+  }
+
+  bool _sortTcpFirst = false;
+
+  Future<void> probe(List<ServerEntry> list, {bool tcp = false}) async {
+    final method = tcp ? 'TCP' : 'GET';
+    final endpoint = tcp ? 'tcp' : 'probe';
+    final ids = servers.value
+        .where((s) => s.availableForCore)
+        .map((s) => s.id)
+        .toSet();
+    list = list
+        .where(
+          (s) =>
+              s.availableForCore &&
+              (!tcp || s.supportsTcpCheck) &&
+              ids.remove(s.id),
+        )
+        .toList(growable: false);
     if (probing.value ||
         list.isEmpty ||
-        connection.value['available'] != true) {
+        !tcp && connection.value['available'] != true) {
       return;
     }
     final generation = ++_probeGeneration;
+    _sortTcpFirst = tcp;
     final settings = preferences.value['probe'] as Map? ?? {};
     final parallel = ((settings['parallel'] as num?)?.toInt() ?? 4).clamp(
       1,
       10,
     );
-    final timeout = ((settings['timeoutSeconds'] as num?)?.toInt() ?? 4).clamp(
-      1,
-      15,
-    );
+    final timeout = tcp
+        ? 2
+        : ((settings['timeoutSeconds'] as num?)?.toInt() ?? 4).clamp(1, 15);
     probeCounts.value = (0, list.length);
     probing.value = true;
     probeProgress.value =
         '0 из ${list.length} · до $parallel одновременно · лимит $timeout с';
-    var next = 0, done = 0;
-    Future<void> worker() async {
-      while (next < list.length && generation == _probeGeneration && !_closed) {
-        final server = list[next++], cancellation = RequestCancellation();
-        final url = probeUrlFor(server);
-        final result = probes.putIfAbsent(
-          server.id,
-          () => ValueNotifier(const ProbeState()),
+    var passed = 0, recovered = 0, setup = 0, timeouts = 0, busySlots = 0;
+    bool active() => generation == _probeGeneration && !_closed;
+    Future<bool> check(ServerEntry server, bool retry) async {
+      final cancellation = RequestCancellation();
+      final url = tcp ? null : probeUrlFor(server);
+      final result = probes.putIfAbsent(
+        server.id,
+        () => ValueNotifier(const ProbeState()),
+      );
+      _requests.add(cancellation);
+      result.value = result.value.withBusy(true);
+      try {
+        final response =
+            await requestProbe(
+              'servers/${Uri.encodeComponent(server.id)}/$endpoint',
+              cancellation,
+            ).timeout(
+              Duration(seconds: timeout + 7),
+              onTimeout: () {
+                cancellation.cancel();
+                throw ApiException(
+                  'Локальный сервис не завершил проверку. Повторите попытку.',
+                );
+              },
+            );
+        if (!active()) return false;
+        result.value = ProbeState.measured(
+          response,
+          tcp: tcp,
+          retried: retry,
+          url: url,
         );
-        _requests.add(cancellation);
-        result.value = result.value.withBusy(true);
-        try {
-          final response = await api
-              .request(
-                'servers/${Uri.encodeComponent(server.id)}/probe',
-                method: 'POST',
-                cancellation: cancellation,
-              )
-              .timeout(
-                Duration(seconds: timeout + 7),
-                onTimeout: () {
-                  cancellation.cancel();
-                  throw ApiException(
-                    'Локальный сервис не завершил проверку. Повторите попытку.',
-                  );
-                },
-              );
-          if (generation == _probeGeneration) {
-            result.value = ProbeState(
-              latency: response['latency'],
-              checkedAt: DateTime.now(),
-              url: response['url'] as String? ?? url,
-            );
-          }
-        } catch (e) {
-          if (generation == _probeGeneration) {
-            result.value = ProbeState(
-              error: e.toString(),
-              setupError: e is ApiException && e.status == 503,
-              failureKind: e is ApiException
-                  ? switch (e.status) {
-                      422 => 'unsupported',
-                      504 => 'timeout',
-                      429 => 'busy',
-                      _ => 'network',
-                    }
-                  : 'network',
-              checkedAt: DateTime.now(),
-              url: url,
-            );
-          }
-        } finally {
-          _requests.remove(cancellation);
+        passed++;
+        if (retry) recovered++;
+      } catch (e) {
+        if (!active()) return false;
+        final repeat = !tcp && !retry && retryableProbeError(e);
+        if (!repeat && e is ApiException) {
+          if (e.status == 408 || e.status == 422 || e.status == 503) setup++;
+          if (e.status == 504) timeouts++;
+          if (e.status == 429) busySlots++;
         }
-        if (generation == _probeGeneration) {
-          done++;
-          probeCounts.value = (done, list.length);
-          probeProgress.value =
-              '$done из ${list.length} · GET через профиль · до $parallel одновременно · лимит $timeout с';
-        }
+        result.value = ProbeState(
+          error: e.toString(),
+          tcp: tcp,
+          retried: retry,
+          setupError: e is ApiException && (e.status == 408 || e.status == 503),
+          failureKind: e is ApiException
+              ? switch (e.status) {
+                  408 => 'startupTimeout',
+                  422 => 'unsupported',
+                  503 => 'setup',
+                  504 => 'timeout',
+                  429 => 'busy',
+                  _ => 'network',
+                }
+              : 'network',
+          checkedAt: DateTime.now(),
+          url: url,
+        );
+        return repeat;
+      } finally {
+        _requests.remove(cancellation);
       }
+      return false;
     }
 
     try {
-      await Future.wait(
-        List.generate(
-          list.length < parallel ? list.length : parallel,
-          (_) => worker(),
-        ),
+      await runProbeBatch(
+        items: list,
+        parallel: parallel,
+        active: active,
+        check: check,
+        progress: (done, total, retry) {
+          retryingProbes = retry;
+          probeCounts.value = (done, total);
+          probeProgress.value =
+              '${retry ? "Повтор · " : ""}$done из $total · $method · до $parallel одновременно · лимит $timeout с';
+        },
       );
     } finally {
-      if (generation == _probeGeneration) probing.value = false;
+      if (generation == _probeGeneration) {
+        retryingProbes = false;
+        final done = list.length;
+        probeCounts.value = (done, done);
+        probing.value = false;
+        final failed = done - passed - setup - timeouts - busySlots;
+        final summary = [
+          'Ответили $passed из $done',
+          if (recovered > 0) 'из них со второй попытки $recovered',
+          if (timeouts > 0) 'тайм-аут $timeouts',
+          if (failed > 0) 'ошибка $method $failed',
+          if (setup > 0) 'ошибка ядра $setup',
+          if (busySlots > 0) 'занято $busySlots',
+        ].join(' · ');
+        probeProgress.value = '$summary · $method · лимит $timeout с';
+        if (done > 1) notify('$method · $summary');
+      }
       probeRevision.value++;
       await _saveLibrary();
     }

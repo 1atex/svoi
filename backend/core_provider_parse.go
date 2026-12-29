@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"math"
 	"net/http"
@@ -15,7 +16,7 @@ import (
 
 const nativeProviderMaxBytes = 4 << 20
 const nativeProviderMaxDepth = 64
-const nativeProviderMaxNodes = 100000
+const nativeProviderMaxNodes = 300000
 
 // Parsing stores the complete provider graph. Runtime validation and local
 // listener normalization happen separately, before a core is allowed to start.
@@ -66,6 +67,15 @@ func parseSubscriptionWithFormat(data []byte, format string) (ParsedSubscription
 		return ParsedSubscription{}, err
 	}
 	profile, objectOK := value.(map[string]any)
+	if rows, ok := value.([]any); ok && len(rows) > 0 && obj(rows[0])["type"] != nil && obj(rows[0])["server"] != nil {
+		for _, raw := range rows {
+			row := obj(raw)
+			if row["type"] == nil || row["server"] == nil || row["protocol"] != nil || row["outbounds"] != nil {
+				return ParsedSubscription{}, fail(422, "Ожидается однородный список прокси Mihomo")
+			}
+		}
+		profile, objectOK = object{"proxies": rows}, true
+	}
 	if !objectOK {
 		return nativeProviderLegacy(data, format)
 	}
@@ -97,6 +107,14 @@ func parseSubscriptionWithFormat(data []byte, format string) (ParsedSubscription
 			return nativeProviderLegacy(data, format)
 		}
 	}
+	warnings := []string{}
+	if core == "mihomo" && independentMihomoList(profile) {
+		nodes := profile["proxies"].([]any)
+		if len(nodes) > subscriptionNodeLimit {
+			profile["proxies"] = nodes[:subscriptionNodeLimit]
+			warnings = append(warnings, fmt.Sprintf("Импортированы первые %d серверов Mihomo. Остальные пропущены из-за лимита.", subscriptionNodeLimit))
+		}
+	}
 	server, err := nativeProviderServer(profile, core)
 	if err != nil {
 		return ParsedSubscription{}, err
@@ -113,7 +131,7 @@ func parseSubscriptionWithFormat(data []byte, format string) (ParsedSubscription
 	if encoded {
 		label += " (Base64)"
 	}
-	return ParsedSubscription{MetadataHeaders: headers, Servers: []ServerConfig{server}, Format: label, Warnings: []string{}}, nil
+	return ParsedSubscription{MetadataHeaders: headers, Servers: []ServerConfig{server}, Format: label, Warnings: warnings}, nil
 }
 
 func nativeProviderLegacy(data []byte, requested string) (ParsedSubscription, error) {
@@ -331,8 +349,8 @@ func nativeProviderServer(profile object, core string) (ServerConfig, error) {
 			continue
 		}
 		nodes++
-		if nodes > 2000 {
-			return ServerConfig{}, fail(413, "В профиле больше 2000 узлов")
+		if nodes > subscriptionNodeLimit {
+			return ServerConfig{}, fail(413, "Превышен лимит узлов. Профиль с зависимостями нельзя обрезать без потери маршрутов")
 		}
 		if !seen[kind] {
 			seen[kind] = true

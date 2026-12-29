@@ -61,7 +61,7 @@ class _ProbeSettingsPanelState extends State<ProbeSettingsPanel> {
       final locked = widget.c.busy.value || widget.c.probing.value;
       return Section(
         'Проверка задержки',
-        subtitle: 'SVOI измеряет время ответа тестового адреса через выбранный сервер.',
+        subtitle: 'Показываем лучший из двух GET через сервер. Наведите на задержку, чтобы увидеть оба замера и время установки HTTPS-соединения.',
         children: [
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
@@ -203,7 +203,7 @@ class _ProbeSettingsPanelState extends State<ProbeSettingsPanel> {
           ),
           const SizedBox(height: 12),
           Text(
-            'Отсчёт начинается после запуска ядра. Обычно достаточно 4 одновременных проверок. Тест TCP доступен в меню сервера.',
+            'После первого прохода повторно проверяем узлы без ответа. Тайм-аут действует на один проход после запуска ядра. TCP проверяется отдельно в меню сервера.',
             style: TextStyle(
               color: appColors(context).muted,
               fontSize: 12.5,

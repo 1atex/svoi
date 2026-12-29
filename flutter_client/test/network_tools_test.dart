@@ -33,6 +33,9 @@ class NetworkBackend extends ConnectionBackend {
             'servers': ['192.0.2.1'],
           },
         ],
+        'doh': [
+          {'name': 'Google · DoH', 'address': 'https://dns.google/resolve'},
+        ],
         'candidates': [
           {'name': 'Cloudflare', 'address': '1.1.1.1'},
           {'name': 'Google', 'address': '8.8.8.8'},
@@ -154,10 +157,11 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Google · DoH'), findsOneWidget);
       await tester.tap(find.text('Сравнить DNS'));
       await tester.pump();
       expect(api.checks.length, 3);
-      api.pending[0].complete({
+      api.pending[1].complete({
         'success': 6,
         'total': 6,
         'medianMs': 10,
@@ -165,10 +169,12 @@ void main() {
       });
       await tester.pump();
       expect(find.textContaining('Медиана 10.0'), findsOneWidget);
+      expect(find.text('Применить для адаптера'), findsNothing);
       await tester.tap(find.text('Остановить'));
       await tester.pump();
-      expect(api.checks.skip(1).every((r) => r.cancelled), true);
-      api.pending[1].complete({
+      expect(api.checks[0].cancelled, true);
+      expect(api.checks.skip(2).every((r) => r.cancelled), true);
+      api.pending[0].complete({
         'success': 6,
         'total': 6,
         'medianMs': 99,

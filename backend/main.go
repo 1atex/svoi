@@ -27,7 +27,7 @@ import (
 )
 
 var appVersion = "0.4.0-prebeta.3"
-var nativeVersion = "0.7.1-rc.5"
+var nativeVersion = "0.7.1-rc.6"
 
 //go:embed web/*
 var assets embed.FS
@@ -264,7 +264,7 @@ func snapshot(g *Group, d *Member) map[string]any {
 	}
 	servers := make([]ServerInfo, 0, len(g.Servers))
 	for _, server := range groupServerViews(g) {
-		servers = append(servers, server.ServerInfo)
+		servers = append(servers, publicServerInfo(g, server))
 	}
 	return map[string]any{"id": g.ID, "name": g.Name, "identity": g.Identity, "devices": devices, "self": d.Device.ID, "owner": d.Device.Owner, "subscriptionHost": host, "lastRefresh": g.LastRefresh, "servers": servers, "subscriptions": publicSubscriptions(g)}
 }
@@ -404,6 +404,10 @@ func (a *App) dispatch(w http.ResponseWriter, r *http.Request) error {
 		for _, server := range groupServerViews(g) {
 			if server.ID == id {
 				core := server.SourceProfileCore
+				if server.Protocol == "anytls" && core == "" && a.engine != nil {
+					core = a.engine.Status().Core
+					server = bindSubscriptionFallback(g, core, server)
+				}
 				if core == "" {
 					core = "xray"
 				}

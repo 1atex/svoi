@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/1atex/svoi/releases/tag/v0.7.1-rc.5"><img src="https://img.shields.io/badge/release-0.7.1--rc.5-e7b96a?style=flat-square&labelColor=19191e" alt="Последний релиз"></a>
+  <a href="https://github.com/1atex/svoi/releases/tag/v0.7.1-rc.6"><img src="https://img.shields.io/badge/release-0.7.1--rc.6-e7b96a?style=flat-square&labelColor=19191e" alt="Последний релиз"></a>
   <img src="https://img.shields.io/badge/Windows-x64-e7b96a?style=flat-square&labelColor=19191e" alt="Windows x64">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-e7b96a?style=flat-square&labelColor=19191e" alt="Лицензия MIT"></a>
   <img src="https://img.shields.io/badge/Flutter-Dart-e7b96a?style=flat-square&labelColor=19191e" alt="Flutter">
@@ -37,11 +37,13 @@
 
 | Платформа | Версия | Загрузка |
 | :--- | :--- | :--- |
-| Windows 10/11 · x64 | [0.7.1 RC5](https://github.com/1atex/svoi/releases/tag/v0.7.1-rc.5) | [Установщик](https://github.com/1atex/svoi/releases/download/v0.7.1-rc.5/SVOI-0.7.1-rc.5-windows-x64-setup.exe) · [Portable ZIP](https://github.com/1atex/svoi/releases/download/v0.7.1-rc.5/SVOI-0.7.1-rc.5-windows-x64.zip) |
+| Windows 10/11 · x64 | [0.7.1 RC6](https://github.com/1atex/svoi/releases/tag/v0.7.1-rc.6) | [Установщик](https://github.com/1atex/svoi/releases/download/v0.7.1-rc.6/SVOI-0.7.1-rc.6-windows-x64-setup.exe) · [Portable ZIP](https://github.com/1atex/svoi/releases/download/v0.7.1-rc.6/SVOI-0.7.1-rc.6-windows-x64.zip) |
 | Android 8+ | [Preview 15](https://github.com/1atex/svoi/releases/tag/android-v0.1.0-preview.15) | [APK для телефонов ARM64](https://github.com/1atex/svoi/releases/download/android-v0.1.0-preview.15/SVOI-Android-0.1.0-preview.15-arm64.apk) · [APK x86_64](https://github.com/1atex/svoi/releases/download/android-v0.1.0-preview.15/SVOI-Android-0.1.0-preview.15-x64.apk) |
 | Linux · x64 | [0.7.1 RC5](https://github.com/1atex/svoi/releases/tag/linux-v0.7.1-rc.5) | [DEB](https://github.com/1atex/svoi/releases/download/linux-v0.7.1-rc.5/SVOI-0.7.1-rc.5-linux-amd64.deb) · [Архив tar.gz](https://github.com/1atex/svoi/releases/download/linux-v0.7.1-rc.5/SVOI-0.7.1-rc.5-linux-x64.tar.gz) |
 | macOS · Apple Silicon | [0.7.1 RC3](https://github.com/1atex/svoi/releases/tag/macos-v0.7.1-rc.3) | [DMG](https://github.com/1atex/svoi/releases/download/macos-v0.7.1-rc.3/SVOI-0.7.1-rc.3-macos-arm64.dmg) |
 | iOS 16+ · arm64 | [Preview 10](https://github.com/1atex/svoi/releases/tag/ios-v0.1.0-preview.10) | [IPA для самостоятельной подписи](https://github.com/1atex/svoi/releases/download/ios-v0.1.0-preview.10/SVOI-0.1.0-preview.10-ios-arm64-unsigned.ipa) · [Исходники для Mac](https://github.com/1atex/svoi/releases/download/ios-v0.1.0-preview.10/SVOI-0.1.0-preview.10-ios-source.zip) |
+
+**Windows RC6.** Из файла можно добавить подписку Mihomo в формате YAML. Для списка ссылок лимит составляет 5 000 уникальных серверов. При превышении лимита SVOI сохраняет первые 5 000 и показывает предупреждение. Добавлен импорт WireGuard. Для AnyTLS выберите sing-box или Mihomo. [Все изменения RC6](https://svoi.space/changelog/?platform=windows&version=0.7.1-rc.6)
 
 **Android.** При первом подключении разрешите VPN и уведомления. Добавьте виджет «SVOI VPN» на рабочий стол или плитку в быстрые настройки. Нажатие на название сервера в виджете открывает список. В уведомлении видны активный сервер, таймер, кнопки «Сменить сервер» и «Отключить». [Инструкция для Android](https://github.com/1atex/svoi/blob/android-preview/docs/ANDROID.md)
 
@@ -72,6 +74,12 @@
 
 В **Dev Mode** можно проверить узлы подписки через Xray, посмотреть историю IP и экспортировать конфигурации без маршрутизации в JSON или ссылки. Экспорт может содержать ключи доступа. Храните его как саму подписку.
 
+### Как найти сервер с низкой задержкой
+
+Нажмите **Проверить задержку** под списком. SVOI выполняет до двух GET-запросов через выбранное ядро и показывает меньшее из успешных значений. Наведите курсор на результат, чтобы увидеть оба замера и время установки HTTPS-соединения. Если сервер не ответил, SVOI повторит проверку после первого прохода.
+
+После групповой проверки список сортируется по задержке. Включите **Только с ответом**, чтобы скрыть недоступные узлы. В меню рядом с кнопкой можно проверить TCP до сервера. Такой тест не подтверждает работу VPN.
+
 ## Возможности Windows
 
 | Подключения | Управление |
@@ -92,13 +100,13 @@ Hysteria2: ссылки `hy2://` и `hysteria2://`, TLS, Salamander и пере�
 
 ## Первый запуск в Windows
 
-1. **Установите SVOI.** [Установщик Windows x64](https://github.com/1atex/svoi/releases/download/v0.7.1-rc.5/SVOI-0.7.1-rc.5-windows-x64-setup.exe) уже содержит Xray, Wintun и необходимые библиотеки. WebView2 не нужен.
+1. **Установите SVOI.** [Установщик Windows x64](https://github.com/1atex/svoi/releases/download/v0.7.1-rc.6/SVOI-0.7.1-rc.6-windows-x64-setup.exe) уже содержит Xray, Wintun и необходимые библиотеки. WebView2 не нужен.
 2. **Добавьте свою подписку.** Вставьте ссылку или импортируйте конфигурацию из файла / текста.
 3. **Выберите сервер и подключитесь.** На новой установке выбран TUN («Все приложения»). Для него нужны права администратора. Сохранённый выбор режима при обновлении не меняется.
 
 **Экономия памяти на Windows.** Стрелка вниз в заголовке сворачивает SVOI в трей. Через несколько секунд приложение очищает кэш интерфейса. В разделе **Настройки → Автоматизация** можно включить **Экономичный режим в трее**. Тогда через 30 секунд SVOI выгрузит интерфейс, сохранив работу VPN. Открытые диалоги и незавершённые операции могут отложить выгрузку. Возврат из трея займёт немного дольше. Пункт «Отключить и выйти» завершает соединение.
 
-Предпочитаете без установки? [Скачайте portable ZIP](https://github.com/1atex/svoi/releases/download/v0.7.1-rc.5/SVOI-0.7.1-rc.5-windows-x64.zip), распакуйте **весь архив** и запустите `svoi.exe`.
+Предпочитаете без установки? [Скачайте portable ZIP](https://github.com/1atex/svoi/releases/download/v0.7.1-rc.6/SVOI-0.7.1-rc.6-windows-x64.zip), распакуйте **весь архив** и запустите `svoi.exe`.
 
 Установщик предлагает запуск после установки. Ярлык на рабочем столе и запуск от имени администратора включены по умолчанию; флажки можно снять. При запуске с повышенными правами Windows покажет запрос UAC.
 
@@ -108,7 +116,7 @@ Hysteria2: ссылки `hy2://` и `hysteria2://`, TLS, Salamander и пере�
 
 ## Обновления
 
-- **Windows RC5** проверяет версии через GitHub. Автоматическую загрузку можно включить в настройках. Перед установкой SVOI проверяет подпись и SHA-256, затем останавливает соединение и показывает ход установки. После перезапуска подключитесь заново.
+- **Windows RC6** проверяет версии через [svoi.space](https://svoi.space/updates.json). Если сайт недоступен, SVOI обращается к GitHub. Автоматическую загрузку можно включить в настройках. Перед установкой SVOI проверяет подпись и SHA-256, затем останавливает соединение и показывает ход установки. После перезапуска подключитесь заново.
 - **Android Preview 15** проверяет версию через [svoi.space](https://svoi.space/updates.json). Если сайт недоступен, приложение обращается к GitHub. APK загружается из GitHub Releases. Перед установкой проверяются размер, контрольная сумма и подпись. Preview 15 можно установить поверх Preview 14.
 - **Linux, iOS и macOS** обновляются вручную. В Linux RC5 проверка версии доступна в настройках. В iOS Preview 10 откройте «Настройки → О приложении → Проверить обновления».
 

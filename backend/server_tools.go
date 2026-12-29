@@ -43,15 +43,7 @@ func (a *App) serverToolsAPI(w http.ResponseWriter, r *http.Request) error {
 		a.mu.Unlock()
 		return err
 	}
-	var server ServerConfig
-	found := false
-	for _, s := range groupServerViews(g) {
-		if s.ID == parts[0] {
-			server = s
-			found = true
-			break
-		}
-	}
+	server, found := lookupServer(g, parts[0], parts[1] == "probe" || parts[1] == "tcp")
 	probeSettings := serverProbeSettings(a.localSettings().Probe, g, server)
 	if a.engine != nil {
 		server = bindSubscriptionFallback(g, a.engine.Status().Core, server)
@@ -114,10 +106,13 @@ func (a *App) serverToolsAPI(w http.ResponseWriter, r *http.Request) error {
 	defer func() { <-a.probeSlots }()
 	settings.URL = probeSettings.URL
 	if parts[1] == "tcp" {
+		if server.Protocol == "wireguard" {
+			return fail(400, "WireGuard использует UDP. Выберите проверку через профиль.")
+		}
 		if isHysteriaServer(server.ServerInfo) {
 			return fail(400, "Hysteria2 работает через UDP. Используйте проверку задержки через профиль вместо TCP-теста.")
 		}
-		if server.FullProfile || server.Address == "" || server.Port < 1 || server.Port > 65535 {
+		if (server.FullProfile && !server.ProfileNode) || server.Address == "" || server.Port < 1 || server.Port > 65535 {
 			return fail(400, "У полного профиля может быть несколько узлов. Используйте GET-проверку через профиль.")
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
@@ -134,7 +129,7 @@ func (a *App) serverToolsAPI(w http.ResponseWriter, r *http.Request) error {
 	if !a.engine.Status().Available {
 		return fail(503, "Выбранное ядро недоступно. Установите полный пакет SVOI вместе с ядрами.")
 	}
-	latency, err := probeServer(r.Context(), a.engine, server, settings)
+	timings, err := probeServer(r.Context(), a.engine, server, settings)
 	if err != nil {
 		var preparation apiError
 		if errors.As(err, &preparation) {
@@ -145,11 +140,16 @@ func (a *App) serverToolsAPI(w http.ResponseWriter, r *http.Request) error {
 		}
 		return fail(502, "GET-запрос через профиль не прошёл. Сервер, маршрут или адрес проверки недоступен.")
 	}
-	writeJSON(w, 200, map[string]any{"latency": latency, "checkedAt": time.Now().UTC(), "method": "GET", "url": settings.URL})
+	writeJSON(w, 200, struct {
+		*probeTimings
+		CheckedAt time.Time `json:"checkedAt"`
+		Method    string    `json:"method"`
+		URL       string    `json:"url"`
+	}{timings, time.Now().UTC(), "GET", settings.URL})
 	return nil
 }
 
-func probeServer(ctx context.Context, base *Engine, server ServerConfig, options ...ProbeSettings) (int64, error) {
+func probeServer(ctx context.Context, base *Engine, server ServerConfig, options ...ProbeSettings) (*probeTimings, error) {
 	settings := ProbeSettings{}
 	if len(options) > 0 {
 		settings = options[0]
@@ -159,21 +159,23 @@ func probeServer(ctx context.Context, base *Engine, server ServerConfig, options
 		base.mu.Unlock()
 	}
 	if err := validateProbeSettings(&settings); err != nil {
-		return 0, err
+		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
-		return 0, err
+		return nil, err
 	}
 	server, err := prepareProviderNodeProbe(server)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	dir, err := os.MkdirTemp(base.dir, "probe-")
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	defer os.RemoveAll(dir)
 	probe := base.probeEngine(dir)
+	probe.localProbe = true
+	probe.probeSOCKS = !server.FullProfile && len(server.Profile) == 0 && server.SourceProfileCore == ""
 	probe.checkURL = settings.URL
 	// The probe context owns its deadline; avoid racing the HTTP client's
 	// independent timer and misclassifying a real timeout as a generic failure.
@@ -181,22 +183,27 @@ func probeServer(ctx context.Context, base *Engine, server ServerConfig, options
 	defer probe.Stop()
 	startup, cancelStartup := context.WithTimeout(ctx, 5*time.Second)
 	err = probe.startContext(startup, server, "local")
+	startupErr := startup.Err()
 	cancelStartup()
 	if err != nil {
 		if ctx.Err() != nil {
-			return 0, ctx.Err()
+			return nil, ctx.Err()
+		}
+		if errors.Is(startupErr, context.DeadlineExceeded) {
+			return nil, fail(408, "Ядро не успело запуститься за 5 с. Задержка сервера не измерена.")
 		}
 		var preparation apiError
 		if probe.coreID() != "xray" && errors.As(err, &preparation) && preparation.status == 422 {
-			return 0, err
+			return nil, err
 		}
-		return 0, fail(503, "Не удалось подготовить выбранное ядро к проверке. Лимит запуска — 5 с; это не результат задержки сервера.")
+		return nil, fail(503, "Не удалось подготовить выбранное ядро к проверке. Лимит запуска — 5 с; это не результат задержки сервера.")
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(settings.TimeoutSeconds)*time.Second)
 	defer cancel()
-	latency, err := probe.Check(ctx)
-	if ctx.Err() != nil {
-		return 0, ctx.Err()
+	timings := &probeTimings{}
+	_, err = probe.measure(ctx, timings)
+	if ctx.Err() != nil && (err != nil || errors.Is(ctx.Err(), context.Canceled)) {
+		return nil, ctx.Err()
 	}
-	return latency, err
+	return timings, err
 }

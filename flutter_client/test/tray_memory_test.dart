@@ -9,12 +9,13 @@ import 'package:svoi_flutter/main.dart';
 import 'package:svoi_flutter/release_notice.dart';
 
 class UpgradeNotice extends ReleaseNoticeStore {
-  UpgradeNotice() : super(File('unused')) {
+  UpgradeNotice([this.version = '0.7.1-rc.5']) : super(File('unused')) {
     loaded = true;
     onboardingPending = true;
   }
+  final String version;
   @override
-  String get installedVersion => '0.7.1-rc.5';
+  String get installedVersion => version;
   @override
   Future<void> completeOnboarding({bool reviewedRelease = false}) async {
     onboardingPending = !reviewedRelease;
@@ -38,6 +39,48 @@ void main() {
     await next.load('0.7.1-rc.5');
     expect(next.onboardingPending, isFalse);
     expect(next.pendingVersion, isNull);
+  });
+
+  testWidgets('RC5 upgrade shows the Windows RC6 changes at large text size', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final c = SvoiController(DemoBackend());
+    final notices = UpgradeNotice('0.7.1-rc.6');
+    await tester.pumpWidget(
+      AppearanceScope(
+        store: AppearanceStore(),
+        child: MaterialApp(
+          theme: svoiTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.5)),
+            child: child!,
+          ),
+          home: OnboardingHost(
+            store: notices,
+            controller: c,
+            child: const Scaffold(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('SVOI 0.7.1 RC6  ·  Windows'), findsOneWidget);
+    expect(find.text('Точнее измеряем задержку'), findsOneWidget);
+    expect(find.text('До 5 000 серверов в подписке'), findsOneWidget);
+    expect(find.text('AnyTLS и WireGuard'), findsOneWidget);
+    expect(find.byType(Switch), findsNothing);
+    await tester.tap(find.text('Готово'));
+    await tester.pumpAndSettle();
+    expect(notices.onboardingPending, isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(tester.takeException(), isNull);
+    await c.close();
+    notices.dispose();
   });
 
   testWidgets('tray cleanup, retry and fast restore use one timer each', (

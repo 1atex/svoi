@@ -121,7 +121,14 @@ void main() {
       await c.initialize();
       c.connection.value = {...c.connection.value, 'available': true};
       final server = c.servers.value.first;
-      await c.probe([server]);
+      final pending = c.probe([server]);
+      if (item.key == 429) {
+        await tester.pump();
+        for (final ms in [120, 240, 480]) {
+          await tester.pump(Duration(milliseconds: ms));
+        }
+      }
+      await pending;
       final state = c.probes[server.id]!.value;
       expect(
         ProbeState.fromJson(state.toJson()).withBusy(false).failureLabel,

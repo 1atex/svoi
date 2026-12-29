@@ -120,7 +120,7 @@ func decodeTransfer(code string) (Group, error) {
 		if err := validateResponseFormat(source.ResponseFormat); err != nil {
 			return Group{}, err
 		}
-		if !validText(source.Name, 60) || len(source.Configs) > 2000 {
+		if !validText(source.Name, 60) || len(source.Configs) > subscriptionNodeLimit {
 			return Group{}, fail(400, "Некорректный источник в профиле")
 		}
 		if source.URL != "" {

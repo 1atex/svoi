@@ -9,6 +9,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"os"
 	"os/exec"
@@ -17,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -58,6 +61,8 @@ type Engine struct {
 	redactions    []string
 	checkURL      string
 	checkTimeout  time.Duration
+	localProbe    bool
+	probeSOCKS    bool
 	ipURL         string
 	ipCancel      context.CancelFunc
 	ipRevision    uint64
@@ -216,7 +221,7 @@ func credentialStrings(v any) []string {
 	case map[string]any:
 		for k, v := range x {
 			switch strings.ToLower(k) {
-			case "id", "uuid", "username", "password", "pass", "auth", "auth_str", "auth-str", "obfs-password", "obfs_password", "private_key", "private-key", "token", "secret", "authorization", "proxy-authorization", "cookie", "access-token", "api-key", "api_key":
+			case "id", "uuid", "username", "password", "pass", "auth", "auth_str", "auth-str", "obfs-password", "obfs_password", "private_key", "private-key", "secretkey", "presharedkey", "pre_shared_key", "pre-shared-key", "token", "secret", "authorization", "proxy-authorization", "cookie", "access-token", "api-key", "api_key":
 				if s, ok := v.(string); ok && len(s) > 3 {
 					all = append(all, s)
 				}
@@ -314,6 +319,9 @@ func (e *Engine) startContext(parent context.Context, server ServerConfig, mode 
 	validate.Stdout = validationOutput
 	validate.Stderr = validationOutput
 	if err = validate.Run(); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		for _, line := range validationOutput.Status().Logs {
 			_, _ = e.Write([]byte(line + "\n"))
 		}
@@ -348,7 +356,11 @@ func (e *Engine) startContext(parent context.Context, server ServerConfig, mode 
 	e.redactions = credentialStrings(outbound)
 	e.mu.Unlock()
 	cmd := exec.Command(e.binary, coreArgs(e.coreID(), "run", path, e.dir)...)
-	prepareXrayCommand(cmd)
+	if e.localProbe && mode == "local" && runtime.GOOS == "windows" {
+		hideCommand(cmd)
+	} else {
+		prepareXrayCommand(cmd)
+	}
 	cmd.Dir = filepath.Dir(e.binary)
 	engineReady, cleanupReady, err := prepareEngineReadiness(cmd, e.coreID(), e.dir)
 	if err != nil {
@@ -520,7 +532,11 @@ func (e *Engine) stopLocked() error {
 		select {
 		case <-e.done:
 		default:
-			if err := interruptXray(e.cmd); err != nil {
+			if e.localProbe && e.restoreProxy == nil && e.tunDevice == "" && runtime.GOOS == "windows" {
+				if err := e.cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+					return fmt.Errorf("не удалось завершить проверку: %w", err)
+				}
+			} else if err := interruptXray(e.cmd); err != nil {
 				_, _ = e.Write([]byte("Не удалось отправить " + coreName(e.coreID()) + " сигнал завершения: " + err.Error()))
 			}
 			timer := time.NewTimer(5 * time.Second)
@@ -573,6 +589,93 @@ func (e *Engine) stopLocked() error {
 	return restoreErr
 }
 func (e *Engine) Check(ctx context.Context) (int64, error) {
+	return e.measure(ctx, nil)
+}
+
+type probeTimings struct {
+	Latency        int64  `json:"latency"`
+	FirstLatency   int64  `json:"firstLatency"`
+	SecondLatency  *int64 `json:"secondLatency,omitempty"`
+	ConnectLatency *int64 `json:"connectLatency,omitempty"`
+	Reused         bool   `json:"reused,omitempty"`
+}
+
+func measureGET(client *http.Client, req *http.Request, timings *probeTimings) (time.Duration, error) {
+	ctx := req.Context()
+	var elapsed time.Duration
+	if timings != nil {
+		*timings = probeTimings{}
+	}
+	for attempt := 0; ; attempt++ {
+		var gotConn atomic.Pointer[httptrace.GotConnInfo]
+		var connect atomic.Int64
+		start := time.Now()
+		current, cancel := context.WithCancel(ctx)
+		if timings != nil {
+			current = httptrace.WithClientTrace(current, &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) {
+				connect.Store(time.Since(start).Milliseconds())
+				gotConn.Store(&info)
+			}})
+		}
+		resp, err := client.Do(req.Clone(current))
+		elapsed = time.Since(start)
+		transient := errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET)
+		if err == nil {
+			if resp.StatusCode < 200 || resp.StatusCode >= 400 {
+				err = fmt.Errorf("HTTP %d", resp.StatusCode)
+				transient = resp.StatusCode == 502 || resp.StatusCode == 503 || resp.StatusCode == 504
+			}
+			if err == nil && timings != nil {
+				timings.FirstLatency = elapsed.Milliseconds()
+				if gotConn.Load() != nil && req.URL.Scheme == "https" {
+					ms := connect.Load()
+					timings.ConnectLatency = &ms
+				}
+				drained := resp.Body == http.NoBody
+				if !drained && resp.ContentLength <= 65536 {
+					timer := time.AfterFunc(150*time.Millisecond, cancel)
+					n, readErr := io.Copy(io.Discard, io.LimitReader(resp.Body, 65537))
+					drained = timer.Stop() && readErr == nil && n <= 65536
+				}
+				resp.Body.Close()
+				cancel()
+				if drained && ctx.Err() == nil {
+					gotConn.Store(nil)
+					again := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(info httptrace.GotConnInfo) { gotConn.Store(&info) }})
+					secondStart := time.Now()
+					second, secondErr := client.Do(req.Clone(again))
+					duration := time.Since(secondStart)
+					if secondErr == nil {
+						second.Body.Close()
+						if second.StatusCode >= 200 && second.StatusCode < 400 {
+							ms := duration.Milliseconds()
+							timings.SecondLatency = &ms
+							if info := gotConn.Load(); info != nil {
+								timings.Reused = info.Reused
+							}
+							elapsed = min(elapsed, duration)
+						}
+					}
+				}
+				timings.Latency = elapsed.Milliseconds()
+				return elapsed, nil
+			}
+			resp.Body.Close()
+		}
+		cancel()
+		deadline, ok := ctx.Deadline()
+		if timings == nil || attempt != 0 || !transient || !ok || time.Until(deadline) < 350*time.Millisecond {
+			return elapsed, err
+		}
+		select {
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
+func (e *Engine) measure(ctx context.Context, timings *probeTimings) (int64, error) {
 	e.op.Lock()
 	s := e.Status()
 	if s.State != "running" {
@@ -594,7 +697,6 @@ func (e *Engine) Check(ctx context.Context) (int64, error) {
 	proxyURL, _ := url.Parse("http://127.0.0.1:" + strconv.Itoa(s.HTTPPort))
 	transport := &http.Transport{Proxy: http.ProxyURL(proxyURL), TLSHandshakeTimeout: 8 * time.Second}
 	if s.Mode == "tun" {
-
 		transport.Proxy = nil
 	}
 	defer transport.CloseIdleConnections()
@@ -607,18 +709,14 @@ func (e *Engine) Check(ctx context.Context) (int64, error) {
 	if err != nil {
 		return 0, fail(400, "Некорректный адрес проверки соединения")
 	}
-	start := time.Now()
-	resp, err := client.Do(req)
-	if err == nil {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
-		resp.Body.Close()
-		if resp.StatusCode < 200 || resp.StatusCode >= 400 {
-			err = fmt.Errorf("HTTP %d", resp.StatusCode)
-		}
+	if timings != nil && e.probeSOCKS && s.Mode == "local" && s.SocksPort > 0 && req.URL.Scheme == "http" {
+		transport.Proxy = http.ProxyURL(&url.URL{Scheme: "socks5", Host: net.JoinHostPort("127.0.0.1", strconv.Itoa(s.SocksPort))})
 	}
+	elapsed, err := measureGET(client, req, timings)
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if e.checkID != checkID || e.status.State != "running" || ctx.Err() != nil {
+	keepFirst := timings != nil && err == nil && errors.Is(ctx.Err(), context.DeadlineExceeded)
+	if e.checkID != checkID || e.status.State != "running" || (ctx.Err() != nil && !keepFirst) {
 		return 0, fail(409, "Проверка отменена: состояние подключения изменилось")
 	}
 	e.checkCancel = nil
@@ -630,7 +728,7 @@ func (e *Engine) Check(ctx context.Context) (int64, error) {
 		e.status.Error = "Проверка соединения не прошла: " + err.Error()
 		return 0, fail(502, e.status.Error)
 	}
-	e.status.Latency = time.Since(start).Milliseconds()
+	e.status.Latency = elapsed.Milliseconds()
 	e.status.Checked = true
 	e.status.Error = ""
 	return e.status.Latency, nil
@@ -653,8 +751,9 @@ func (a *App) engineAPI(w http.ResponseWriter, r *http.Request) error {
 	if r.Method == "POST" && r.URL.Path == "/api/connection/start" {
 		servers = groupServerViews(g)
 		probeSettings := a.localSettings().Probe
+		core := a.engine.Status().Core
 		for i := range servers {
-			servers[i] = bindSubscriptionFallback(g, a.engine.Status().Core, servers[i])
+			servers[i] = bindSubscriptionFallback(g, core, servers[i])
 			servers[i].RuntimeProbeURL = serverProbeSettings(probeSettings, g, servers[i]).URL
 		}
 	}

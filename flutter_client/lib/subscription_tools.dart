@@ -21,6 +21,9 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
   Map<String, dynamic> data = {};
   List<Map<String, dynamic>> rows = [];
   final results = <String, int?>{};
+  final measurements = <String, ProbeState>{};
+  int done = 0, total = 0;
+  bool retrying = false;
   final search = TextEditingController();
   final pending = <RequestCancellation>{};
   String query = '', error = '';
@@ -28,6 +31,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
   final failedSetup = <String>{};
   int generation = 0;
   int passed = 0;
+  bool byLatency = false, responsiveOnly = false;
   String get id => Uri.encodeComponent(widget.source['id'].toString());
   String get revision => data['revision'] as String;
   @override
@@ -55,6 +59,8 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
         data[widget.history ? 'entries' : 'nodes'] ?? [],
       );
       results.clear();
+      measurements.clear();
+      byLatency = responsiveOnly = false;
       failedSetup.clear();
       passed = 0;
     } catch (e) {
@@ -88,7 +94,9 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
     final current = ++generation;
     setState(() {
       running = true;
+      responsiveOnly = false;
       results.clear();
+      measurements.clear();
       failedSetup.clear();
       error = '';
       passed = 0;
@@ -97,46 +105,56 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
         ((widget.c.preferences.value['probe']?['parallel'] as num?)?.toInt() ??
                 4)
             .clamp(1, 10);
-    var cursor = 0;
-    Future<void> worker() async {
-      while (current == generation && cursor < rows.length) {
-        final node = rows[cursor++]['id'].toString();
+    bool active() => current == generation && mounted;
+    await runProbeBatch(
+      items: rows,
+      parallel: slots,
+      active: active,
+      progress: (count, length, retry) => setState(() {
+        done = count;
+        total = length;
+        retrying = retry;
+      }),
+      check: (item, retry) async {
+        final node = item['id'].toString();
         final token = RequestCancellation();
         pending.add(token);
-        int? ms;
         try {
-          final response = await widget.c.api.request(
+          final response = await widget.c.requestProbe(
             'library/probe?id=$id&revision=$revision&node=${Uri.encodeComponent(node)}',
-            method: 'POST',
-            cancellation: token,
+            token,
           );
-          ms = (response['latency'] as num?)?.toInt();
+          if (!active()) return false;
+          final value = ProbeState.measured(response, retried: retry);
+          measurements[node] = value;
+          results[node] = value.latency;
+          passed++;
         } catch (e) {
-          if (current != generation) return;
-          if (e is ApiException && e.status == 422) {
+          if (!active()) return false;
+          if (e is ApiException &&
+              (e.status == 422 || (retry && e.status == 408))) {
             failedSetup.add(node);
-          }
-          if (e is! ApiException || ![422, 502, 504].contains(e.status)) {
+          } else if (!retryableProbeError(e)) {
             setState(() {
               stop();
               error = e.toString();
             });
-            return;
+            return false;
           }
+          results[node] = null;
+          return !retry && retryableProbeError(e);
         } finally {
           pending.remove(token);
         }
-        if (current == generation && mounted) {
-          setState(() {
-            results[node] = ms;
-            if (ms != null) passed++;
-          });
-        }
-      }
+        return false;
+      },
+    );
+    if (mounted && current == generation) {
+      setState(() {
+        running = false;
+        byLatency = passed > 0;
+      });
     }
-
-    await Future.wait([for (var i = 0; i < slots; i++) worker()]);
-    if (mounted && current == generation) setState(() => running = false);
   }
 
   Future<void> save() async {
@@ -260,19 +278,22 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
               },
             )
           else
-            Text(
-              failedSetup.contains(node)
-                  ? 'Ошибка запуска'
-                  : ms != null
-                  ? '$ms мс'
-                  : results.containsKey(node)
-                  ? 'n/a'
-                  : '—',
-              style: TextStyle(
-                fontFeatures: const [FontFeature.tabularFigures()],
-                fontWeight: expressive && ms != null ? FontWeight.w700 : null,
-                color: ms != null ? colors.success : colors.muted,
-                fontSize: 13,
+            Tooltip(
+              message: measurements[node]?.timingDetails.join('\n') ?? '',
+              child: Text(
+                failedSetup.contains(node)
+                    ? 'Ошибка запуска'
+                    : ms != null
+                    ? '$ms мс'
+                    : results.containsKey(node)
+                    ? 'n/a'
+                    : '—',
+                style: TextStyle(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  fontWeight: expressive && ms != null ? FontWeight.w700 : null,
+                  color: ms != null ? colors.success : colors.muted,
+                  fontSize: 13,
+                ),
               ),
             ),
         ],
@@ -302,7 +323,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
     }
     final history = widget.history;
     final visible = query.isEmpty
-        ? rows
+        ? rows.toList()
         : rows
               .where(
                 (r) => [
@@ -314,6 +335,22 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                 ].whereType<String>().join(' ').toLowerCase().contains(query),
               )
               .toList();
+    if (!history && responsiveOnly) {
+      visible.removeWhere((r) => results[r['id']] == null);
+    }
+    if (!history && byLatency && !running) {
+      final positions = {
+        for (var i = 0; i < rows.length; i++) rows[i]['id']: i,
+      };
+      visible.sort((a, b) {
+        final diff = (results[a['id']] ?? 1 << 30).compareTo(
+          results[b['id']] ?? 1 << 30,
+        );
+        return diff == 0
+            ? positions[a['id']]!.compareTo(positions[b['id']]!)
+            : diff;
+      });
+    }
     final summary = history
         ? 'Адресов · ${rows.length}'
         : 'Узлов · ${rows.length}';
@@ -402,6 +439,37 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                                     ),
                                   ),
                                 ),
+                              if (!history && !running && passed > 0) ...[
+                                IconButton(
+                                  tooltip: 'По задержке',
+                                  isSelected: byLatency,
+                                  color: byLatency
+                                      ? colors.accent
+                                      : colors.muted,
+                                  onPressed: () =>
+                                      setState(() => byLatency = !byLatency),
+                                  icon: const SvoiIcon(
+                                    LucideIcons.arrowDownUp,
+                                    size: 16,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: responsiveOnly
+                                      ? 'Показать все узлы'
+                                      : 'Только с ответом',
+                                  isSelected: responsiveOnly,
+                                  color: responsiveOnly
+                                      ? colors.accent
+                                      : colors.muted,
+                                  onPressed: () => setState(
+                                    () => responsiveOnly = !responsiveOnly,
+                                  ),
+                                  icon: const SvoiIcon(
+                                    LucideIcons.listFilter,
+                                    size: 16,
+                                  ),
+                                ),
+                              ],
                               IconButton(
                                 tooltip: 'Обновить список',
                                 onPressed: running || saving
@@ -465,7 +533,9 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                 const SizedBox(height: 6),
                 if (running || !expressive && results.isNotEmpty)
                   LinearProgressIndicator(
-                    value: results.length / rows.length,
+                    value: running && total > 0
+                        ? done / total
+                        : results.length / rows.length,
                     minHeight: expressive ? 5 : 3,
                     color: colors.accent,
                     backgroundColor: colors.edge,
@@ -532,7 +602,7 @@ class _SubscriptionToolsState extends State<SubscriptionTools>
                 builder: (context, probing, _) => OutlinedButton.icon(
                   label: Text(
                     running
-                        ? 'Стоп · ${results.length}/${rows.length}'
+                        ? '${retrying ? 'Стоп · повтор' : 'Стоп'} · $done/$total'
                         : 'Проверить все',
                   ),
                   icon: SvoiIcon(
